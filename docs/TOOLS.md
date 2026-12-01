@@ -50,6 +50,28 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 
 第二段示例使用厚栅 PMOS 的源区对阱电压与开关案例的工程预算。给实际电路填写工艺器件、端压方向、上下限来源，以及窗口和所测事件。分别给需要检查的 VGS、VGD、VGB、VDS 和体端相关的有符号压差建立测试。原始数据缺行、重行、非有限值、时间窗不完整或时间步过大时，返回 `INVALID_VOLTAGE_DATA`，由报告标为 `BLOCKED`。摘要值与复算值不符则为 `MEASUREMENT_MISMATCH`。[SMIC18 原始工作点](../examples/smic18-ota-sizing/HEADROOM.md) · [SKY130 工程预算与模型有效范围](../examples/sky130-bootstrap-switch/README.md)
 
+## 只读导出与检查父级引线
+
+在已配置库映射和目标 PDK 的独立 Virtuoso 工程中，先生成要读取的单个 saved view 的 SKILL。为脚本和 JSON 指定新路径，将脚本交给该工程的 Virtuoso 进程加载。
+
+```sh
+python skills/paper-to-virtuoso/scripts/emit_audit_skill.py --lib DEMO --cell TB_OTA --view schematic --script build/read-ota.il --snapshot build/ota-snapshot.json --include-geometry
+```
+
+导出完成后日志出现 `VCS_AUDIT_SNAPSHOT_WRITTEN`。执行 SKILL 的工作目录须能解析 `--snapshot` 的路径，或直接写运行 Cadence 的主机上的绝对路径。用 `--view symbol` 可导出已保存的 symbol。快照保留实例 master、已保存属性和逐个端子网络，可作为 `audit_electrical.py` 的实际读回。加 `--include-geometry` 会记录 DBU、变换后的端口锚点与原生图形。
+
+检查父级首段线时，`directions.json` 用父级画面坐标填写要核对的端口。旋转、镜像后的锚点取自实际实例。
+
+```json
+{"XDUT":{"INP":"left","OUTP":"right","VDD":"up","VSS":"down"}}
+```
+
+```sh
+python skills/paper-to-virtuoso/scripts/audit_schematic_geometry.py --snapshot build/ota-snapshot.json --directions directions.json
+```
+
+程序报告斜线、不同网络的接触、交叉、重叠和指定端口的首段方向。返回 0 表示这些检查通过，1 表示有图形发现，2 表示输入无法检查。不同网名的交叉提示画面可能难读，电气连接仍以回读网名和网表为准。完整审图还需查看标签、器件留白和清晰度。
+
 ## 预览 18 个参考 symbol
 
 ```sh
