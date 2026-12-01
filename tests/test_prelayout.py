@@ -65,11 +65,12 @@ class PrelayoutCommands(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stderr or result.stdout)
         return json.loads(result.stdout)
 
-    def measure(self, path, plan, value, filename="measurement.txt"):
+    def measure(self, path, plan, value, filename="measurement.txt", *, preserve=False):
         test = plan["tests"][0]
         context = self.invoke("snapshot", path)["tests"][test["id"]]
         evidence = path.parent / filename
-        evidence.write_text(f"Synthetic test measure: {value} {test['unit']}\n", encoding="utf-8")
+        if not preserve:
+            evidence.write_text(f"Synthetic test measure: {value} {test['unit']}\n", encoding="utf-8")
         record = {
             "status": "measured",
             "context_sha256": context["context_sha256"],
@@ -230,6 +231,68 @@ class PrelayoutCommands(unittest.TestCase):
         (trial.parent/"diagnostic.txt").write_bytes(b"changed")
         diag = self.invoke("check",trial)["tests"][0]
         self.assertEqual((diag["role"],diag["status"]), ("diagnostic","CHANGED_EVIDENCE"))
+
+    def test_recompute_real_ota_saturation_margin_and_reject_missing_point(self):
+        root = Path(__file__).resolve().parents[1]
+        measured = (root / "examples/smic18-ota-sizing/headroom-points.csv").read_bytes()
+        axes = {"sample": [str(i) for i in range(1, 33)], "corner": ["tt", "ss", "ff"],
+                "input_cm_V": ["0.95", "1.10"], "command_V": ["-0.3", "0", "0.3"], "tail": ["MCTP", "MCTN"]}
+        for variant, expected, margin, negative in (("baseline", "FAIL", -8.485989317, 40),
+                                                       ("bias", "PASS", 9.774404364, 0)):
+            test = dict(self.comparator, analysis="dc", unit="mV",
+                        target={"source": "Nonnegative tail MOS saturation margin", "confirmed": True, "limits": {">=": 0}},
+                        recompute={"method": "mos_saturation_margin", "file": "points.csv",
+                                   "vds": variant+"_vds_mV", "vdsat": variant+"_vdsat_mV", "axes": axes})
+            path, plan = self.plan(variant, test)
+            points = path.parent / "points.csv"
+            points.write_bytes(measured)
+            self.measure(path, plan, margin, filename="points.csv", preserve=True)
+            row = self.invoke("check", path, expected=int(expected == "FAIL"))["tests"][0]
+            self.assertEqual(row["status"], expected)
+            proof = row["replay"]
+            self.assertEqual((proof["points"], proof["negative_margin_points"]), (1152, negative))
+            self.assertEqual(proof["worst_condition"], {"sample":"2","corner":"ss","input_cm_V":"0.95",
+                                                       "command_V":"-0.3","tail":"MCTP"})
+            lines = measured.splitlines(keepends=True)
+            for invalid in (lines[:-1], lines[:-1]+[lines[1]]):
+                points.write_bytes(b"".join(invalid))
+                self.measure(path, plan, margin, filename="points.csv", preserve=True)
+                row = self.invoke("check", path, expected=1)["tests"][0]
+                self.assertEqual((row["status"],row["disposition"]),("INVALID_VOLTAGE_DATA","BLOCKED"))
+
+    def test_signed_transient_margin_uses_window_and_rejects_missing_evidence(self):
+        test = dict(self.comparator, unit="mV",
+                    target={"source": "Asymmetric example limits", "confirmed": True, "limits": {">=": 0}},
+                    recompute={"method": "terminal_voltage_margin", "file": "trace.csv", "positive": "s_V",
+                               "negative": "b_V", "bounds_V": [-1.95, 0.2],
+                               "window_s": [0.5e-9, 2.5e-9], "max_step_s": 1.01e-9})
+        path, plan = self.plan("voltage", test)
+        trace = path.parent/"trace.csv"
+        header = "time_s,s_V,b_V\n"
+        data = ["0,0,1.2\n", "1e-9,1.1,1\n", "2e-9,1.25,1\n", "3e-9,1.05,1\n"]
+        trace.write_text(header+"".join(data), encoding="utf-8")
+        self.measure(path, plan, -49, filename=trace.name, preserve=True)
+        row = self.invoke("check", path, expected=1)["tests"][0]
+        self.assertEqual(row["status"],"MEASUREMENT_MISMATCH")
+        self.measure(path, plan, -50, filename=trace.name, preserve=True)
+        row = self.invoke("check", path, expected=1)["tests"][0]
+        self.assertEqual(row["status"], "FAIL")
+        self.assertEqual(row["replay"]["observed_V"], .25)
+        self.assertEqual(row["replay"]["time_s"], 2e-9)
+        self.assertEqual(row["replay"]["points_evaluated"], 4)
+        for invalid in (data[1:], data[:-1], data[:1]+data[2:], data[:2]+["2e-9,nan,1\n"]+data[3:]):
+            trace.write_text(header+"".join(invalid), encoding="utf-8")
+            self.measure(path, plan, -50, filename=trace.name, preserve=True)
+            row = self.invoke("check", path, expected=1)["tests"][0]
+            self.assertEqual(row["status"], "INVALID_VOLTAGE_DATA")
+        plan["tests"][0]["recompute"]["window_s"] = [2e-9,3e-9]
+        self.save(path, plan)
+        trace.write_text(header+"".join(data), encoding="utf-8")
+        self.measure(path, plan, -50, filename=trace.name, preserve=True)
+        row = self.invoke("check", path, expected=1)["tests"][0]
+        self.assertEqual(row["status"], "FAIL")
+        self.assertEqual(row["replay"]["time_s"], 2e-9)
+        self.assertEqual(row["replay"]["points_evaluated"], 2)
 
 
 if __name__ == "__main__":

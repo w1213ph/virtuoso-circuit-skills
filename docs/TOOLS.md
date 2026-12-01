@@ -33,6 +33,23 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 
 比较器入口位于 `examples/dynamic-comparator/`。通用工具位于 `skills/paper-to-virtuoso/scripts/`，可用 `--help` 查看参数。仓库检查脚本直接运行。
 
+## 从原始点复算器件电压余量
+
+沿用 `check_prelayout.py` 的 `snapshot` 和 `check`。先把 DUT 网表和测试台列入输入，固定要测的端子、网格或时间窗。保存原始数据后，在结果的 `evidence` 记录原波形及转换 CSV 的 SHA-256。将测试的 `target.limits` 设为 `{">=":0}` 可检查余量是否非负。
+
+- `mos_saturation_margin` 从直流工作点复算最小的 |VDS| − |VDSAT|。CSV 的识别列由 `axes` 指定，值按 CSV 原文匹配，要求每个组合恰好一行。两个电压列的后缀必须同结果单位一致，可用 `_V` 或 `_mV`。按同一电路把适用饱和要求的器件列进网格。输出给出最差工况、两项电压及负余量点数。
+- `terminal_voltage_margin` 用两个 `_V` 节点列计算有符号端压，先减 `negative` 再与 `bounds_V` 的上下限比较。CSV 的时间列为 `time_s`，采样严格递增，`window_s` 的两端须有数据覆盖。工具检查窗口内允许的最大采样间隔，在窗口的边界线性插值。输出指出最差时刻与端压，支持将余量报告为 V 或 mV。
+
+```json
+{"method":"mos_saturation_margin","file":"points.csv","vds":"vds_mV","vdsat":"vdsat_mV","axes":{"corner":["tt","ss","ff"],"device":["MCTP","MCTN"]}}
+```
+
+```json
+{"method":"terminal_voltage_margin","file":"step.csv","positive":"source_V","negative":"body_V","bounds_V":[-5.5,0.2],"window_s":[0,0.000018],"max_step_s":6.25001e-11}
+```
+
+第二段示例使用厚栅 PMOS 的源区对阱电压与开关案例的工程预算。给实际电路填写工艺器件、端压方向、上下限来源，以及窗口和所测事件。分别给需要检查的 VGS、VGD、VGB、VDS 和体端相关的有符号压差建立测试。原始数据缺行、重行、非有限值、时间窗不完整或时间步过大时，返回 `INVALID_VOLTAGE_DATA`，由报告标为 `BLOCKED`。摘要值与复算值不符则为 `MEASUREMENT_MISMATCH`。[SMIC18 原始工作点](../examples/smic18-ota-sizing/HEADROOM.md) · [SKY130 工程预算与模型有效范围](../examples/sky130-bootstrap-switch/README.md)
+
 ## 预览 18 个参考 symbol
 
 ```sh

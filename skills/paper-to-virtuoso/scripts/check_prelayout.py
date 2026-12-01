@@ -20,9 +20,10 @@ COMPARISONS = {
 
 NOISE_DENSITIES = {"V/sqrt(Hz)": "_V_per_sqrt_Hz", "V2/Hz": "_V2_per_Hz"}
 NOISE_RMS_UNITS = {"V RMS": 1, "mV RMS": 1e3, "uV RMS": 1e6, "nV RMS": 1e9}
+VOLTAGE_UNITS = {"V": 1, "mV": 1e3}
 
 
-def validate_recompute(spec, unit):
+def validate_noise(spec, unit):
     if not isinstance(spec, dict) or set(spec) != {"method", "file", "axis", "density", "density_unit", "band_Hz"}:
         raise ValueError("Specify method, file, axis, density, density_unit and band_Hz for raw replay")
     if spec["method"] != "band_noise_rms" or unit not in NOISE_RMS_UNITS:
@@ -34,6 +35,152 @@ def validate_recompute(spec, unit):
     band = spec["band_Hz"]
     if not isinstance(band, list) or len(band) != 2 or not all(finite_number(x) for x in band) or not 0 <= band[0] < band[1]:
         raise ValueError("band_Hz needs increasing nonnegative bounds in Hz")
+
+
+def validate_voltage(spec, unit):
+    fields = {"method", "file"}
+    if spec["method"] == "mos_saturation_margin":
+        if set(spec) != fields | {"vds", "vdsat", "axes"}:
+            raise ValueError("Declare vds, vdsat and axes for the saturation sweep")
+        axes = spec["axes"]
+        if not isinstance(axes, dict) or not axes or not all(text_present(k) for k in axes):
+            raise ValueError("Declare each identifying column in axes")
+        for key, values in axes.items():
+            if (not isinstance(values, list) or not values or not all(text_present(v) for v in values)
+                    or len(values) != len(set(values))):
+                raise ValueError(f"Expected distinct CSV strings for axis {key}")
+        columns = [spec["vds"], spec["vdsat"]]
+        if (not all(text_present(c) and c.endswith("_" + unit) for c in columns)
+                or columns[0] == columns[1] or any(c in axes for c in columns)):
+            raise ValueError("VDS and VDSAT must use distinct columns with the declared voltage unit suffix")
+    else:
+        if set(spec) != fields | {"positive", "negative", "bounds_V", "window_s", "max_step_s"}:
+            raise ValueError("Declare two node columns, signed bounds_V, window_s and max_step_s")
+        nodes = (spec["positive"], spec["negative"])
+        if not all(text_present(c) and c.endswith("_V") for c in nodes) or nodes[0] == nodes[1]:
+            raise ValueError("Expected distinct positive and negative node voltage columns ending in _V")
+        for key in ("bounds_V", "window_s"):
+            interval = spec[key]
+            if (not isinstance(interval, list) or len(interval) != 2 or not all(finite_number(x) for x in interval)
+                    or interval[0] >= interval[1]):
+                raise ValueError(f"{key} needs two increasing finite values")
+        if spec["window_s"][0] < 0 or not finite_number(spec["max_step_s"]) or spec["max_step_s"] <= 0:
+            raise ValueError("Time window must start at nonnegative time with positive maximum step")
+
+
+def validate_recompute(spec, unit):
+    if not isinstance(spec, dict) or not text_present(spec.get("file")):
+        raise ValueError("Declare the recompute method and its raw evidence file")
+    method = spec.get("method")
+    if method == "band_noise_rms":
+        validate_noise(spec, unit)
+    elif method in ("mos_saturation_margin", "terminal_voltage_margin"):
+        if unit not in VOLTAGE_UNITS:
+            raise ValueError("Voltage margin requires a result unit of V or mV")
+        validate_voltage(spec, unit)
+    else:
+        raise ValueError("Unknown raw evidence recompute method")
+
+
+def voltage_rows(path, columns):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.DictReader(stream, strict=True)
+        header = rows.fieldnames or []
+        if len(header) != len(set(header)) or not set(columns) <= set(header):
+            raise ValueError("Missing or duplicate voltage data column")
+        for row in rows:
+            if None in row or any(v is None for v in row.values()):
+                raise ValueError(f"Incomplete CSV row at line {rows.line_num}")
+            yield row
+
+
+def voltage_sample(row, column):
+    value = float(row[column])
+    if not math.isfinite(value):
+        raise ValueError(f"Nonfinite value in {column}")
+    return value
+
+
+def mos_saturation_margin(path, spec, unit):
+    """Measure the smallest VDS minus VDSAT in magnitude over the declared DC grid."""
+    axes = spec["axes"]
+    expected = math.prod(len(values) for values in axes.values())
+    axis_values = [set(values) for values in axes.values()]
+    columns = list(axes) + [spec["vds"], spec["vdsat"]]
+    seen = set()
+    worst = None
+    below_zero = 0
+    for row in voltage_rows(path, columns):
+        point = tuple(row[key] for key in axes)
+        if point in seen or any(v not in values for v, values in zip(point, axis_values)):
+            raise ValueError(f"Duplicate or undeclared operating point: {point}")
+        seen.add(point)
+        vds, vdsat = (voltage_sample(row, name) for name in columns[-2:])
+        margin = abs(vds) - abs(vdsat)
+        below_zero += margin < 0
+        if worst is None or margin < worst[0]:
+            worst = margin, dict(zip(axes, point)), vds, vdsat
+    if len(seen) != expected:
+        raise ValueError(f"Incomplete operating point grid: measured {len(seen)} of {expected}")
+    margin, condition, vds, vdsat = worst
+    return margin, {"points": expected, "negative_margin_points": below_zero,
+                    "worst_condition": condition, "vds": vds, "vdsat": vdsat, "voltage_unit": unit}
+
+
+def terminal_voltage_margin(path, spec, unit):
+    """Find the least clearance to either signed voltage limit in the specified time window."""
+    low, high = spec["bounds_V"]
+    start, stop = spec["window_s"]
+    step = spec["max_step_s"]
+    columns = ("time_s", spec["positive"], spec["negative"])
+    worst = previous = None
+    points = 0
+
+    def observe(time, voltage):
+        nonlocal worst, points
+        margin = min(voltage - low, high - voltage)
+        if not math.isfinite(margin):
+            raise ValueError("Terminal voltage or margin exceeds the numeric range")
+        if worst is None or margin < worst[0]:
+            worst = margin, time, voltage
+        points += 1
+
+    for row in voltage_rows(path, columns):
+        time, positive, negative = (voltage_sample(row, name) for name in columns)
+        voltage = positive - negative
+        if not math.isfinite(voltage) or time < 0:
+            raise ValueError("Expected finite terminal voltage on a nonnegative time axis")
+        if time == start:
+            observe(time, voltage)
+        if previous is None:
+            if time > start:
+                raise ValueError("Waveform begins after the required window")
+        else:
+            t0, v0 = previous
+            if time <= t0:
+                raise ValueError("Waveform time must strictly increase")
+            left, right = max(start, t0), min(stop, time)
+            if left < right:
+                if time - t0 > step * (1 + 1e-6):
+                    raise ValueError("Waveform gap exceeds max_step_s inside the required window")
+                if t0 < start < time:
+                    fraction = (start - t0) / (time - t0)
+                    observe(start, (1 - fraction) * v0 + fraction * voltage)
+                if time <= stop:
+                    observe(time, voltage)
+                else:
+                    fraction = (stop - t0) / (time - t0)
+                    observe(stop, (1 - fraction) * v0 + fraction * voltage)
+        previous = time, voltage
+    if previous is None or previous[0] < stop or worst is None:
+        raise ValueError("Waveform does not cover the required time window")
+    margin, time, observed = worst
+    result = margin * VOLTAGE_UNITS[unit]
+    if not math.isfinite(result):
+        raise ValueError("Voltage margin exceeds the numeric range")
+    return result, {"points_evaluated": points, "time_s": time, "observed_V": observed,
+                    "terminal_columns": list(columns[1:]), "bounds_V": [low, high],
+                    "window_s": [start, stop]}
 
 
 def band_noise_rms(path, spec, unit):
@@ -276,15 +423,25 @@ def review_measurement(test, context, result, directory, hashes):
     replay = {}
     if "recompute" in test:
         spec = test["recompute"]
+        method = spec["method"]
+        noise = method == "band_noise_rms"
         if spec["file"] not in evidence:
-            return {"status": "MISSING_EVIDENCE", "file": spec["file"], "detail": "Bind the measured spectrum to this result."}
+            detail = "Bind the measured spectrum to this result." if noise else "Bind the raw voltage data to this result."
+            return {"status": "MISSING_EVIDENCE", "file": spec["file"], "detail": detail}
         try:
-            computed, record = band_noise_rms(directory / spec["file"], spec, test["unit"])
+            recompute = {"band_noise_rms": band_noise_rms, "mos_saturation_margin": mos_saturation_margin,
+                         "terminal_voltage_margin": terminal_voltage_margin}[method]
+            computed, record = recompute(directory / spec["file"], spec, test["unit"])
+            if not noise:
+                record = {"method": method, "file": spec["file"], **record}
         except (OSError, csv.Error, ValueError, OverflowError) as error:
-            return {"status": "INVALID_SPECTRUM", "file": spec["file"], "detail": str(error)}
+            return {"status": "INVALID_SPECTRUM" if noise else "INVALID_VOLTAGE_DATA",
+                    "file": spec["file"], "detail": str(error)}
         if not math.isclose(computed, value, rel_tol=1e-6):
+            detail = ("Check the selected port, band and ASD versus PSD representation." if noise
+                      else "Check the selected device, operating conditions and voltage convention.")
             return {"status": "MEASUREMENT_MISMATCH", "reported": value, "recomputed": computed,
-                    "replay": record, "detail": "Check the selected port, band and ASD versus PSD representation."}
+                    "replay": record, "detail": detail}
         value = computed
         replay["replay"] = record
     target = test.get("target")
