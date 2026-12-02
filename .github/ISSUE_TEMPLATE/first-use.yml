@@ -48,15 +48,15 @@ body:
   - type: input
     id: environment
     attributes:
-      label: 使用的仓库版本、工具和耗时
-      description: 可以填 Git 提交短码、Xschem/ngspice 版本和大约用时。工具还没装好时写明进行到了哪里。
+      label: 使用的版本、输出目录和耗时
+      description: 记录 Git 提交短码或 ZIP 版本、工具版本和相对输出目录。工具准备与设计复算分别记录用时，卡在安装时只填已完成部分。
     validations:
       required: true
   - type: textarea
     id: observations
     attributes:
       label: 你在电路或测试台中看到了什么？
-      description: 可写打开的核心与父级、负载和实际测量节点、所用器件表行与 W/L，以及哪个工况决定了取舍。如果卡住，请写最后一步和当时看到的现象。
+      description: 填 Xschem 原生图或浏览器预览、打开的核心或测试台、负载与实际测量节点。如果卡住，请写最后一步和看到的现象。
     validations:
       required: true
   - type: textarea

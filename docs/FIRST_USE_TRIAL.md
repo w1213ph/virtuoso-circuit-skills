@@ -1,12 +1,16 @@
 # 第一次用一个 agent 为 ADC 设计电路
 
-在空目录把仓库链接和下列任意一道题交给一个能读写工程、运行命令的 agent。用 Linux、Python 3、Xschem 和 ngspice 可以本地生成和前仿，也可以在自己的 GitHub fork 提交规格。请记录实际打开的是原生编辑器还是预览图。[项目仓库](https://github.com/w1213ph/virtuoso-circuit-skills)
+第一次试用可以从下面的偏置支路开始。把整段需求复制给一个能读写文件、运行命令的 agent。准备好 Linux、Python 3、Xschem 和 ngspice 后即可生成和前仿。想先看一次可打开的交付，可以下载同一题的示例包。[项目仓库](https://github.com/w1213ph/virtuoso-circuit-skills) · [下载示例](#先打开一份做好的电路)
 
 ## 偏置支路
 
-> 我要给 ADC 复制外部 8 µA 参考电流，输出支路向地拉电流。参考节点接 **275 fF**，输出在 **0.40–1.20 V** 时电流误差最多 **8%**。输出固定在 **0.80 V**，参考电流达到 99% 后，希望 **40 ns** 内进入并保持在稳态值的 **±1%**。请分别试 SKY130 和 GF180 的三组示例工况。在每种工艺里，选两管栅面积最小的达标版本；如果都超限，请指出哪次测量说明了原因。给我可以打开的图和可以复算的结果。
+> 请用 `w1213ph/virtuoso-circuit-skills` 从新目录给 ADC 设计一条偏置支路。把外部 8 µA 参考电流复制到向地拉电流的支路。参考节点接 **275 fF**。输出在 **0.40–1.20 V** 时，电流误差最多 **8%**。输出固定在 **0.80 V** 时，从参考电流达到 99% 起算，输出电流要在 **40 ns** 内进入并保持在稳态值的 **±1%**。请分别试 SKY130 和 GF180 的三组示例工况，选各自搜索范围内两管栅面积最小的达标版本。一个工艺全部超限时，保留诊断版并指出决定结论的那条波形。交付可编辑的核心和测试台，告诉我如何打开、哪个节点接 275 fF，以及怎样从原始数据复算结果。
 
-**从空目录重新设计**时，让 agent 检出仓库，并在有 Python 3、Xschem 和 ngspice 的 Linux 环境中，从仓库根目录运行下面的命令。首次运行会下载锁定版本的模型。`first-use.json` 对应上面的 275 fF、40 ns 规格。
+拿到交付后，自己打开两种工艺的测试台，找到 `IREF`、`IOUT` 和 `VSS`。按报告复算至少一项判定，并记下打开的是 Xschem 原生图还是浏览器里的预览。
+
+### 从空目录重新设计
+
+让 agent 在新工作目录检出仓库，记下提交号，再从仓库根目录逐条执行。首次 `run` 会下载锁定版本的模型。`first-use.json` 对应上面的 275 fF、40 ns 规格。每次重新设计使用一个尚不存在的 `--out` 目录，后续 `verify` 和 `open` 使用同一个目录。
 
 ```sh
 python3 examples/cross-pdk-current-mirror/transfer.py run --optimize --requirements examples/cross-pdk-current-mirror/first-use.json --out work/adc-bias-first-use
@@ -15,9 +19,11 @@ python3 examples/cross-pdk-current-mirror/transfer.py open sky130 bench --out wo
 python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out work/adc-bias-first-use
 ```
 
-请逐条执行。`run` 和 `verify` 返回 `0` 时，两种工艺都找到达标尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，仍可打开诊断图和复算。返回 `2` 时，检查命令输出中的输入、工具或证据问题。`open` 自动定位达标或诊断版本，`--locate` 只打印可编辑文件路径。查看 `work/adc-bias-first-use/RESULTS.md`，找到每种工艺的 `IREF` 负载、`IOUT` 测量节点，以及报告链接的最差原始波形。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
+`run` 和 `verify` 返回 `0` 时，两种工艺都找到达标尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，可以继续打开诊断图。返回 `2` 时，看命令输出中的输入、工具或证据问题。`open` 自动定位达标或诊断版，`--locate` 只打印可编辑文件路径。用 `work/adc-bias-first-use/RESULTS.md` 找到测量指标、限制工况以及要复算的原始数据。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
 
-**要先看一次交付**，直接下载这道题的 ZIP，解压并用浏览器打开 `index.html`。可以点开实际测试台、最差工况的误差曲线和原始数据。在解压目录运行 `python bias.py` 复算，Windows 也只需 Python 3。冻结示例的 GF180 建立时间超过 40 ns，因此这份包正常复算时返回 `1`。改规格重新建图时，修改包内的 `my-bias.json` 并按页面命令运行。试用记录请注明采用的起点。[下载 275 fF 实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
+### 先打开一份做好的电路
+
+下载这道题的 ZIP，解压并用浏览器打开 `index.html`。可以查看测试台预览、最差工况的误差曲线和原始数据。在解压目录运行 `python bias.py` 复算，Windows 也只需 Python 3。包中 GF180 的建立时间超过 40 ns，因此复算返回 `1`。改规格重新建图时，修改包内的 `my-bias.json` 并按页面命令运行。[下载 275 fF 实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
 
 ## 采样驱动器
 
@@ -37,9 +43,9 @@ python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out wor
 
 | 要记录的事 | 你实际看到或做了什么 |
 |---|---|
-| 起点 | 从空目录生成、下载后改规格重跑，还是仅复核已有工程？记录仓库提交、已装工具和大约用时。 |
+| 起点 | 从空目录生成、下载后改规格重跑，还是仅复核已有工程？记录仓库提交或 ZIP 版本、工具版本和相对输出目录。工具准备与设计复算分别记录大约用时。 |
 | 从需求到测试台 | 哪些条件需要你确认？在实际测试台的哪个节点读到了负载值？ |
-| 打开电路 | 打开了哪个版本的核心和父级？指出输入、输出以及实际测量节点。 |
+| 打开电路 | 记录所看版本的核心和测试台路径、用 Xschem 原生图还是浏览器预览，并指出实际测量节点。 |
 | 工艺与取舍 | W/L 取自哪一行器件表？面积统计了哪些器件？哪条波形决定了取舍？ |
 | 独立复核 | 记录你实际使用的复算命令、返回结果，以及能定位到原始数据的路径。 |
 | 需要帮助的地方 | 哪一步向维护者求助、得到了什么提示？全程自己完成可填 0 次。 |
