@@ -1,0 +1,16 @@
+v {xschem version=3.4.4 file_version=1.2}
+G {}
+K {type=primitive
+format="@name @pinlist sky130_fd_pr__res_high_po_0p35 w=@w l=@l mult=@mult"
+template="name=X1 w=1 l=1 mf=1 mult=1 m=1"}
+V {}
+S {}
+E {}
+L 4 -30 0 -15 0 {}
+B 4 -15 -7 15 7 {}
+L 4 15 0 30 0 {}
+L 4 0 7 0 25 {}
+B 5 -32.5 -2.5 -27.5 2.5 {name=P dir=inout}
+B 5 27.5 -2.5 32.5 2.5 {name=N dir=inout}
+B 5 -2.5 22.5 2.5 27.5 {name=B dir=inout}
+T {@name} -23 -27 0 0 0.17 0.17 {}

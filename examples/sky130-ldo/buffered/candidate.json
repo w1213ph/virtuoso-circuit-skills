@@ -1,0 +1,13 @@
+{
+  "topology": "buffered",
+  "pass_units": 16,
+  "tail_scale": 1,
+  "pair_width": 10,
+  "comp_pF": 3,
+  "zero_kohm": 25,
+  "driver_scale": 3,
+  "outer_pF": 24,
+  "output_zero_kohm": 820,
+  "fb_kohm": 24,
+  "physical": true
+}

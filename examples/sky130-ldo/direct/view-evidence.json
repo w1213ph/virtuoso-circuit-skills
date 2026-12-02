@@ -1,0 +1,91 @@
+{
+  "xschem": "XSCHEM V3.4.4",
+  "parent_leads": {
+    "VIN": {
+      "anchor": [
+        450.0,
+        230.0
+      ],
+      "end": [
+        450,
+        130
+      ],
+      "direction": [
+        0,
+        -1
+      ]
+    },
+    "VREF": {
+      "anchor": [
+        325.0,
+        315.0
+      ],
+      "end": [
+        158,
+        315
+      ],
+      "direction": [
+        -1,
+        0
+      ]
+    },
+    "VOUT": {
+      "anchor": [
+        575.0,
+        315.0
+      ],
+      "end": [
+        720,
+        315
+      ],
+      "direction": [
+        1,
+        0
+      ]
+    },
+    "VSS": {
+      "anchor": [
+        450.0,
+        400.0
+      ],
+      "end": [
+        450,
+        460
+      ],
+      "direction": [
+        0,
+        1
+      ]
+    }
+  },
+  "pictures_px": {
+    "LDO.sch.png": [
+      1840,
+      1250
+    ],
+    "LDO.sym.png": [
+      1840,
+      1250
+    ],
+    "TB_LDO.sch.png": [
+      1840,
+      1250
+    ]
+  },
+  "files": {
+    "LDO.sch": "8442ea42bd56a27896956941e703d26b98d45f283cb86a5f538f1a29b4e3726a",
+    "LDO.sym": "267e4cb74d1d4bb304168f25e81379d9c06557dad74211095a14486e82e6e558",
+    "TB_LDO.sch": "b3a0b95dafd39a11fa869c5c32a113bcdddcf6c15a16eeca61968895be2a4354",
+    "LDO_NMOS.sym": "e0cda66007660810944c2a5e617dd1ccf7c76beb1edb71ee6da293a04048501f",
+    "LDO_PMOS.sym": "a733bd469c08f4555c81cf225b3e5b6db48e2cfca7ca735b70a7ccec0d864965",
+    "LDO_POLY.sym": "085db5e64effea9a16daeb248f31a5cadc18444bfd2f54bd3d34eae6da21773b",
+    "LDO_MIM.sym": "840475653a8f080b6845e4d14be845479f5c146eb74c174088cf66e7ca0e262e",
+    "LDO_NET.sym": "39004e5e0c8c15cd9e69cac2274ee9d630a6582c2ed4464e28aac2c5e0c568e1",
+    "native_dut.spice": "5283c87707ab4e50b1285df89da57ba03e949ba038a409b9177ccc8799b73a4c",
+    "open.sh": "cf3ba6df614c1961d064195bed46f735af3d64505cb0db72db9db8523322f6f6",
+    "candidate.json": "a42875377fe917f174fb3224d19beb6c4f614bf764d35e9281bd520d1cc5ae80",
+    "LDO.sch.png": "03735f7f972ec889f55f23eb12f73488fbf90bc7c75c250962d0ae37b4a899cb",
+    "LDO.sym.png": "0817dad5f7e91d5a3f8f68dae26e00c3ca5873a18b05a2b8791ac8fa75b02ddc",
+    "TB_LDO.sch.png": "ee908ee36afaa239a9567f65199e512c0ebb920774850518dcedc36dcb58b04a"
+  }
+}

@@ -1,0 +1,558 @@
+{
+  "refine-baseline": {
+    "original_case": "load/ss_85C_1.5V_10uA_47nF_0.1ohm",
+    "coarse_step_us": 0.05,
+    "refined_step_us": 0.025,
+    "coarse_wave_sha256": "96c26ce7e463df18203503edaa49f3619d6f10eb1753b72499699da5cb45cc86",
+    "refined_wave_sha256": "d87b02c6fd8840ef879f811c00c40c74d2f7cfcb08db418f89d0507ba4362ad9",
+    "coarse_worst_terminal": [
+      0.03355566895800011,
+      "xptail",
+      "DS"
+    ],
+    "refined_worst_terminal": [
+      0.0335556744729999,
+      "xptail",
+      "DS"
+    ],
+    "largest_terminal_extremum_change_V": 2.831896000032863e-06,
+    "largest_change_device": "xpass",
+    "largest_change_pair": "GD",
+    "coarse": {
+      "up": {
+        "settling_us": 65.125,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.07602199797499987
+      },
+      "down": {
+        "settling_us": 120.02499999999998,
+        "settling_met": false,
+        "peak_absolute_error_V": 0.08177808433600009
+      },
+      "checks": {
+        "up_peak": true,
+        "up_settling": true,
+        "down_peak": true,
+        "down_settling": false
+      },
+      "points": 12060,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.0096034371352,
+            "min_at_s": 0.000401,
+            "max_V": -0.5394250321432,
+            "max_at_s": 0.000495525,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -0.3760219979749999,
+            "min_at_s": 0.000208925,
+            "max_V": -0.21822191566399995,
+            "max_at_s": 0.000426375,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -0.7082567838250999,
+            "min_at_s": 0.000401175,
+            "max_V": -0.2763545852903,
+            "max_at_s": 0.000510825
+          },
+          "GB": {
+            "min_V": -1.0096034371352,
+            "min_at_s": 0.000401,
+            "max_V": -0.5394250321432,
+            "max_at_s": 0.000495525
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 0.0,
+            "max_V": 0.0,
+            "max_at_s": 0.0,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.21822191566399995,
+            "min_at_s": 0.000426375,
+            "max_V": 0.3760219979749999,
+            "max_at_s": 0.000208925
+          }
+        }
+      },
+      "outside_model_ranges": []
+    },
+    "refined": {
+      "up": {
+        "settling_us": 65.11250000000001,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.07602180423899996
+      },
+      "down": {
+        "settling_us": 119.98749999999995,
+        "settling_met": false,
+        "peak_absolute_error_V": 0.08177799178099998
+      },
+      "checks": {
+        "up_peak": true,
+        "up_settling": true,
+        "down_peak": true,
+        "down_settling": false
+      },
+      "points": 24100,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.0096034368372,
+            "min_at_s": 0.000401,
+            "max_V": -0.5394252825669,
+            "max_at_s": 0.0004955125,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -0.376021804239,
+            "min_at_s": 0.0002089125,
+            "max_V": -0.21822200821900006,
+            "max_at_s": 0.0004263875,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -0.7082596157211,
+            "min_at_s": 0.0004011625,
+            "max_V": -0.27635480384760003,
+            "max_at_s": 0.0005108125
+          },
+          "GB": {
+            "min_V": -1.0096034368372,
+            "min_at_s": 0.000401,
+            "max_V": -0.5394252825669,
+            "max_at_s": 0.0004955125
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 0.0,
+            "max_V": 0.0,
+            "max_at_s": 0.0,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.21822200821900006,
+            "min_at_s": 0.0004263875,
+            "max_V": 0.376021804239,
+            "max_at_s": 0.0002089125
+          }
+        }
+      },
+      "outside_model_ranges": []
+    }
+  },
+  "refine-final-load": {
+    "original_case": "load/ss_85C_1.5V_10uA_47nF_1ohm",
+    "coarse_step_us": 0.05,
+    "refined_step_us": 0.025,
+    "coarse_wave_sha256": "24ee58545f462f8316938ef3d525ab38cf86398664698c546f8ebf7e8a8a8eb9",
+    "refined_wave_sha256": "d6c72125a6f7aa475c547fff08b4b918fd6481557e48b97d4aecf4c346ce6973",
+    "coarse_worst_terminal": [
+      0.04700898586600011,
+      "xptail",
+      "DS"
+    ],
+    "refined_worst_terminal": [
+      0.04700899474299991,
+      "xptail",
+      "DS"
+    ],
+    "largest_terminal_extremum_change_V": 5.729374999985382e-06,
+    "largest_change_device": "xpass",
+    "largest_change_pair": "GD",
+    "coarse": {
+      "up": {
+        "settling_us": 52.724999999999994,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.06363566030599999
+      },
+      "down": {
+        "settling_us": 72.72500000000002,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.057572989834000055
+      },
+      "checks": {
+        "up_peak": true,
+        "up_settling": true,
+        "down_peak": true,
+        "down_settling": true
+      },
+      "points": 12060,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.0105126901649,
+            "min_at_s": 0.000216225,
+            "max_V": -0.582227787755,
+            "max_at_s": 0.000464025,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -0.36363566030600003,
+            "min_at_s": 0.000207275,
+            "max_V": -0.242427010166,
+            "max_at_s": 0.000419775,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -0.7043754008761001,
+            "min_at_s": 0.000401125,
+            "max_V": -0.3103832988223,
+            "max_at_s": 0.000474175
+          },
+          "GB": {
+            "min_V": -1.0105126901649,
+            "min_at_s": 0.000216225,
+            "max_V": -0.582227787755,
+            "max_at_s": 0.000464025
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 0.0,
+            "max_V": 0.0,
+            "max_at_s": 0.0,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.242427010166,
+            "min_at_s": 0.000419775,
+            "max_V": 0.36363566030600003,
+            "max_at_s": 0.000207275
+          }
+        }
+      },
+      "outside_model_ranges": []
+    },
+    "refined": {
+      "up": {
+        "settling_us": 52.712500000000034,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.0636356474019999
+      },
+      "down": {
+        "settling_us": 72.71250000000003,
+        "settling_met": true,
+        "peak_absolute_error_V": 0.05757288334600008
+      },
+      "checks": {
+        "up_peak": true,
+        "up_settling": true,
+        "down_peak": true,
+        "down_settling": true
+      },
+      "points": 24100,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.0105126688043,
+            "min_at_s": 0.0002162375,
+            "max_V": -0.5822280856014,
+            "max_at_s": 0.0004640125,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -0.36363564740199994,
+            "min_at_s": 0.0002072875,
+            "max_V": -0.24242711665399996,
+            "max_at_s": 0.0004197625,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -0.7043811302511,
+            "min_at_s": 0.0004011125,
+            "max_V": -0.3103835535974,
+            "max_at_s": 0.0004741625
+          },
+          "GB": {
+            "min_V": -1.0105126688043,
+            "min_at_s": 0.0002162375,
+            "max_V": -0.5822280856014,
+            "max_at_s": 0.0004640125
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 0.0,
+            "max_V": 0.0,
+            "max_at_s": 0.0,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.24242711665399996,
+            "min_at_s": 0.0004197625,
+            "max_V": 0.36363564740199994,
+            "max_at_s": 0.0002072875
+          }
+        }
+      },
+      "outside_model_ranges": []
+    }
+  },
+  "refine-final-startup": {
+    "original_case": "startup/ff_-20C_1.89V_1000uA_47nF_0.1ohm_1us",
+    "coarse_step_us": 0.05,
+    "refined_step_us": 0.025,
+    "coarse_wave_sha256": "f4a1d15735e7c0d1401d4440d2d3abd96f42ccea44b685b22544de1ce61d4eb4",
+    "refined_wave_sha256": "c09adaecace5af674127827dd12552209832db265f540a3b02a6ee0a73eb57a2",
+    "coarse_worst_terminal": [
+      6.660267599129996e-05,
+      "xptail",
+      "DS"
+    ],
+    "refined_worst_terminal": [
+      2.923747095180001e-05,
+      "xptail",
+      "DS"
+    ],
+    "largest_terminal_extremum_change_V": 0.0013756859456999226,
+    "largest_change_device": "xnout",
+    "largest_change_pair": "GD",
+    "coarse": {
+      "startup": {
+        "settling_us": 2.791259751433,
+        "settling_met": true
+      },
+      "peak_output_V": 1.201271828019,
+      "checks": {
+        "startup": true,
+        "overshoot": true
+      },
+      "points": 4100,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.8887639884422418,
+            "min_at_s": 1.011839485958e-06,
+            "max_V": -0.0002521198699269,
+            "max_at_s": 5e-10,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -1.7810827800087,
+            "min_at_s": 1e-06,
+            "max_V": -0.0009449871545370683,
+            "max_at_s": 5e-10,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -1.0462164112237,
+            "min_at_s": 3.50730629143e-06,
+            "max_V": 0.173150953417787,
+            "max_at_s": 6.036033288733e-07
+          },
+          "GB": {
+            "min_V": -1.8887639884422418,
+            "min_at_s": 1.011839485958e-06,
+            "max_V": -0.0002521198699269,
+            "max_at_s": 5e-10
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 5e-10,
+            "max_V": 0.0,
+            "max_at_s": 5e-10,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.0009449871545370683,
+            "min_at_s": 5e-10,
+            "max_V": 1.7810827800087,
+            "max_at_s": 1e-06
+          }
+        }
+      },
+      "outside_model_ranges": []
+    },
+    "refined": {
+      "startup": {
+        "settling_us": 2.7751252162770004,
+        "settling_met": true
+      },
+      "peak_output_V": 1.20127182962,
+      "checks": {
+        "startup": true,
+        "overshoot": true
+      },
+      "points": 8101,
+      "pass_device": {
+        "model": "sky130_fd_pr__pfet_01v8",
+        "pins_DGSB": [
+          "vout",
+          "gate",
+          "vin",
+          "vin"
+        ],
+        "terminals": {
+          "GS": {
+            "min_V": -1.888785258355348,
+            "min_at_s": 1.009197357436e-06,
+            "max_V": -0.00011464059562999997,
+            "max_at_s": 2.5e-10,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "DS": {
+            "min_V": -1.781084524133,
+            "min_at_s": 1e-06,
+            "max_V": -0.00047248877375796793,
+            "max_at_s": 2.5e-10,
+            "bounds_V": [
+              -1.95,
+              0
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "GD": {
+            "min_V": -1.04679302691985,
+            "min_at_s": 3.500125216277e-06,
+            "max_V": 0.17307780025797,
+            "max_at_s": 6.071396842132e-07
+          },
+          "GB": {
+            "min_V": -1.888785258355348,
+            "min_at_s": 1.009197357436e-06,
+            "max_V": -0.00011464059562999997,
+            "max_at_s": 2.5e-10
+          },
+          "BS": {
+            "min_V": 0.0,
+            "min_at_s": 2.5e-10,
+            "max_V": 0.0,
+            "max_at_s": 2.5e-10,
+            "bounds_V": [
+              -0.1,
+              1.95
+            ],
+            "outside_by_V": 0,
+            "bounds_source": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html"
+          },
+          "BD": {
+            "min_V": 0.00047248877375796793,
+            "min_at_s": 2.5e-10,
+            "max_V": 1.781084524133,
+            "max_at_s": 1e-06
+          }
+        }
+      },
+      "outside_model_ranges": []
+    }
+  }
+}

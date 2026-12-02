@@ -18,6 +18,7 @@
 | 从需求搭建或继续工程 | 拆分模块、设计工程辅助电路、集成真实接口并验证 | [工程搭建提示](docs/AI_START.md#从功能需求搭建或继续工程) |
 | 优化结构或参数 | 定位限制、筛选敏感变量、按成本验证候选与多指标取舍 | [优化提示](docs/AI_START.md#优化已有电路的性能) |
 | 设计低失真采样开关 | 用真实时钟和保持电容比较传输门和自举开关，复算失真，定位上电端压超限，比较电容面积 | [SKY130 采样开关与原生测试台](examples/sky130-bootstrap-switch/README.md) |
+| 设计模拟电源稳压器 | 在同一规格比较两种 LDO，检查低压满载、轻载环路和卸载恢复，量化补偿电容面积 | [SKY130 LDO 原理图与前仿](examples/sky130-ldo/README.md) |
 | 让放大器驱动 ADC | 按采样精度和负载选择镜像与开关尺寸，在选中电路上复算三工况误差，检查随机失配后还有多少样本达标 | [下载含 32 个失配样本的 8 位工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-driver-8bit-mismatch-v1/adc-driver-8bit-mismatch.zip) · [按需求建图](examples/sky130-adc-driver/README.md) · [按失配改尺寸](examples/sky130-adc-driver/MATCHING.md) |
 | 设计可编程增益级 | 从控制位追到传输门，在后级输入测四档增益和切码建立时间，同时比较电流和器件面积 | [可直接复跑的 SKY130 增益级](examples/sky130-programmable-gain/README.md) |
 | 给放大器做失调修调 | 用实际开关和电阻测每个码能修正多少，每个样本校准一次，检查换温度、输入共模和输出指令后的误差 | [SMIC18 修调原理图与测试台](examples/smic18-ota-sizing/TRIM.md) |

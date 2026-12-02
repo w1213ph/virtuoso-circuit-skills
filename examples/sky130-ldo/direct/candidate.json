@@ -1,0 +1,11 @@
+{
+  "topology": "direct",
+  "pass_units": 16,
+  "tail_scale": 1,
+  "pair_width": 18,
+  "comp_pF": 22,
+  "zero_kohm": 1300,
+  "fb_kohm": 16,
+  "fb_upper_ratio": 0.992,
+  "physical": true
+}

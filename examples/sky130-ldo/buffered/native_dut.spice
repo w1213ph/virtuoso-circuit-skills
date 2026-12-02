@@ -1,0 +1,44 @@
+.subckt LDO VIN VREF VOUT VSS
+XPBIAS BP BP VIN VIN sky130_fd_pr__pfet_01v8 w=1.5 l=1.5 nf=1 ad=0.45 as=0.45 pd=3.6 ps=3.6 m=1
+XPTAIL TAIL BP VIN VIN sky130_fd_pr__pfet_01v8 w=1.5 l=1.5 nf=1 ad=0.45 as=0.45 pd=3.6 ps=3.6 m=1
+XIN1 MIR VREF TAIL VIN sky130_fd_pr__pfet_01v8 w=10 l=1 nf=1 ad=3 as=3 pd=20.6 ps=20.6 m=1
+XNREF MIR MIR VSS VSS sky130_fd_pr__nfet_01v8 w=4 l=1 nf=1 ad=1.2 as=1.2 pd=8.6 ps=8.6 m=1
+XIN2 PRE FBSENSE TAIL VIN sky130_fd_pr__pfet_01v8 w=10 l=1 nf=1 ad=3 as=3 pd=20.6 ps=20.6 m=1
+XNOUT PRE MIR VSS VSS sky130_fd_pr__nfet_01v8 w=4 l=1 nf=1 ad=1.2 as=1.2 pd=8.6 ps=8.6 m=1
+XPASS VOUT GATE VIN VIN sky130_fd_pr__pfet_01v8 w=5 l=0.15 nf=1 ad=1.5 as=1.5 pd=10.6 ps=10.6 m=16
+XPDRV GATE PRE VIN VIN sky130_fd_pr__pfet_01v8 w=12 l=0.5 nf=1 ad=3.6 as=3.6 pd=24.6 ps=24.6 m=1
+XNDRV GATE BN VSS VSS sky130_fd_pr__nfet_01v8 w=6 l=1 nf=1 ad=1.8 as=1.8 pd=12.6 ps=12.6 m=1
+XPBN BN BP VIN VIN sky130_fd_pr__pfet_01v8 w=1.5 l=1.5 nf=1 ad=0.45 as=0.45 pd=3.6 ps=3.6 m=1
+XNBN BN BN VSS VSS sky130_fd_pr__nfet_01v8 w=2 l=1 nf=1 ad=0.6 as=0.6 pd=4.6 ps=4.6 m=1
+XBIAS1 BP BIAS_1 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS2 BIAS_1 BIAS_2 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS3 BIAS_2 BIAS_3 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS4 BIAS_3 BIAS_4 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS5 BIAS_4 VSS VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XFB11 VOUT FBSENSE VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=21.044399 mult=1
+XFB21 FBSENSE VSS VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=21.044399 mult=1
+XCOMPR1 PRE COMP_R VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=21.943348 mult=1
+XCOMP COMP_R GATE sky130_fd_pr__cap_mim_m3_1 w=19.36 l=19.36 mf=1 m=4
+XOUTERR1 GATE OUTERR_1 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR2 OUTERR_1 OUTERR_2 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR3 OUTERR_2 OUTERR_3 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR4 OUTERR_3 OUTERR_4 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR5 OUTERR_4 OUTERR_5 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR6 OUTERR_5 OUTERR_6 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR7 OUTERR_6 OUTERR_7 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR8 OUTERR_7 OUTERR_8 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR9 OUTERR_8 OUTERR_9 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR10 OUTERR_9 OUTERR_10 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR11 OUTERR_10 OUTERR_11 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR12 OUTERR_11 OUTERR_12 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR13 OUTERR_12 OUTERR_13 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR14 OUTERR_13 OUTERR_14 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR15 OUTERR_14 OUTERR_15 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR16 OUTERR_15 OUTERR_16 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR17 OUTERR_16 OUTERR_17 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR18 OUTERR_17 OUTERR_18 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR19 OUTERR_18 OUTERR_19 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR20 OUTERR_19 OUTERR_20 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTERR21 OUTERR_20 OUTER_R VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.571443 mult=1
+XOUTER OUTER_R VOUT sky130_fd_pr__cap_mim_m3_1 w=20 l=20 mf=1 m=30
+.ends LDO
