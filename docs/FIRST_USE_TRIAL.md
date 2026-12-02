@@ -6,7 +6,18 @@
 
 > 我要给 ADC 复制外部 8 µA 参考电流，输出支路向地拉电流。参考节点接 **275 fF**，输出在 **0.40–1.20 V** 时电流误差最多 **8%**。输出固定在 **0.80 V**，参考电流达到 99% 后，希望 **40 ns** 内进入并保持在稳态值的 **±1%**。请分别试 SKY130 和 GF180 的三组示例工况。在每种工艺里，选两管栅面积最小的达标版本；如果都超限，请指出哪次测量说明了原因。给我可以打开的图和可以复算的结果。
 
-**要先看一次交付**，直接下载这道题的 ZIP，解压并用浏览器打开 `index.html`。可以点开实际测试台、最差工况的误差曲线和原始数据。打开解压目录的终端运行 `python bias.py`，Windows 也只需 Python 3。要重新设计，修改工程内的 `my-bias.json`，再按页面中的命令生成新的测试台。试用记录请注明采用了哪种起点。[下载 275 fF 实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
+**从空目录重新设计**时，让 agent 检出仓库，并在有 Python 3、Xschem 和 ngspice 的 Linux 环境中，从仓库根目录运行下面的命令。首次运行会下载锁定版本的模型。`first-use.json` 对应上面的 275 fF、40 ns 规格。
+
+```sh
+python3 examples/cross-pdk-current-mirror/transfer.py run --optimize --requirements examples/cross-pdk-current-mirror/first-use.json --out work/adc-bias-first-use
+python3 examples/cross-pdk-current-mirror/transfer.py verify --out work/adc-bias-first-use
+python3 examples/cross-pdk-current-mirror/transfer.py open sky130 bench --out work/adc-bias-first-use
+python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out work/adc-bias-first-use
+```
+
+请逐条执行。`run` 和 `verify` 返回 `0` 时，两种工艺都找到达标尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，仍可打开诊断图和复算。返回 `2` 时，检查命令输出中的输入、工具或证据问题。`open` 自动定位达标或诊断版本，`--locate` 只打印可编辑文件路径。查看 `work/adc-bias-first-use/RESULTS.md`，找到每种工艺的 `IREF` 负载、`IOUT` 测量节点，以及报告链接的最差原始波形。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
+
+**要先看一次交付**，直接下载这道题的 ZIP，解压并用浏览器打开 `index.html`。可以点开实际测试台、最差工况的误差曲线和原始数据。在解压目录运行 `python bias.py` 复算，Windows 也只需 Python 3。冻结示例的 GF180 建立时间超过 40 ns，因此这份包正常复算时返回 `1`。改规格重新建图时，修改包内的 `my-bias.json` 并按页面命令运行。试用记录请注明采用的起点。[下载 275 fF 实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
 
 ## 采样驱动器
 

@@ -164,6 +164,8 @@ class OpenMirrorTests(unittest.TestCase):
         effective, defaults = workflow.load_requirements(source)
         self.assertEqual(defaults, ["reference_load_fF"])
         self.assertEqual(effective["assumed_fields"], ["reference_load_fF"])
+        source.write_text(json.dumps(request), encoding="utf-8-sig")
+        self.assertEqual(workflow.load_requirements(source)[0], effective)
         source.write_text(json.dumps(effective), encoding="utf-8")
         self.assertEqual(workflow.load_requirements(source)[0], effective)
         with self.assertRaisesRegex(ValueError, "conflicts"):

@@ -1,7 +1,9 @@
 """Size and simulate the same ADC bias interface in SKY130 and GF180MCU, or replay its evidence."""
 import argparse
 import json
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +13,7 @@ sys.path.insert(0, str(SHARED))
 
 import fetch_models
 import mos_table
+import native
 import run as mirror
 import sizing_search as search
 import transfer_bench as bench
@@ -24,6 +27,7 @@ LENGTHS = search.LENGTHS
 WIDTH_RANGE = search.WIDTH_RANGE
 TARGET = 15.0
 DEFAULT_REQ = SHARED / "adc-bias.example.json"
+VIEW_FILES = {"bench": "TB_BIAS_MIRROR.sch", "core": "BIAS_MIRROR.sch", "symbol": "BIAS_MIRROR.sym"}
 # Hash of the SKY130 wrapper generated from this revision's checksummed upstream options.
 SKY130_LIBRARY_SHA256 = "c30ecfba52f7afa906e5542fb457449877281d757d1ec2b871f345c4b02cd15a"
 
@@ -190,6 +194,19 @@ def verify(out):
     return report
 
 
+def locate_view(out, process, kind):
+    data = read_json(out / "summary.json")["processes"][process]
+    name = data["selected"] or data.get("diagnostic")
+    if name is None:
+        raise ValueError("No selected or diagnostic schematic for {}. See {}".format(process, out / "RESULTS.md"))
+    if not isinstance(name, str) or Path(name).name != name or name in ("", ".", "..") or name not in data["designs"]:
+        raise ValueError("Invalid candidate in summary.json for " + process)
+    view = (out / process / name / "views" / VIEW_FILES[kind]).resolve()
+    if out not in view.parents or not view.is_file():
+        raise ValueError("Missing native view inside the output directory: " + str(view))
+    return view, bool(data["selected"])
+
+
 def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action")
@@ -200,11 +217,24 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
     run_cli.add_argument("--gf180-models", type=Path, help="Offline upstream GF180 tree matching gf180-models.lock.json")
     run_cli.add_argument("--out", type=Path, required=True, help="New output directory")
     commands.add_parser("verify", help="Recompute from the artifact using only Python").add_argument("--out", type=Path, required=True)
+    open_cli = commands.add_parser("open", help="Open the selected or diagnostic native view in Xschem")
+    open_cli.add_argument("process", choices=tuple(name for name, *_ in PROCESSES))
+    open_cli.add_argument("view", choices=tuple(VIEW_FILES), nargs="?", default="bench")
+    open_cli.add_argument("--out", type=Path, required=True, help="Existing design output directory")
+    open_cli.add_argument("--locate", action="store_true", help="Print the editable file path without launching Xschem")
     args = parser.parse_args(argv)
     if not args.action:
         parser.error("Choose run or verify")
     try:
         args.out = args.out.expanduser().resolve()
+        if args.action == "open":
+            view, qualified = locate_view(args.out, args.process, args.view)
+            print("{}: {}".format("PASS" if qualified else "OVER LIMIT", view), flush=True)
+            if not args.locate:
+                xschem = mirror.resolve_tool(os.environ.get("XSCHEM", "xschem"))
+                env = dict(os.environ, MIRROR_SCHEMATIC_DIR=str(view.parent))
+                subprocess.run([xschem, "--tcl", native.TCL_PATH, str(view)], cwd=str(view.parent), env=env, check=True)
+            return 0
         summary = run(args) if args.action == "run" else verify(args.out)
         for proc, data in summary["processes"].items():
             print(proc, "selected:", data["selected"], "| measured MOS points:", sum(data["points"].values()))
@@ -221,7 +251,7 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
             elif "search" in summary:
                 print("  No candidate inside the allowed width range.")
         return 0 if summary["qualified_in_both"] else 1
-    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, subprocess.SubprocessError) as exc:
         parser.exit(2, str(exc) + "\n")
 
 

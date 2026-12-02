@@ -50,9 +50,11 @@
 ```sh
 python3 examples/cross-pdk-current-mirror/transfer.py run --optimize --requirements examples/cross-pdk-current-mirror/sizing.example.json --out work/my-bias
 python3 examples/cross-pdk-current-mirror/transfer.py verify --out work/my-bias
-sh work/my-bias/sky130/open.sh bench
-sh work/my-bias/gf180/open.sh core
+python3 examples/cross-pdk-current-mirror/transfer.py open sky130 bench --out work/my-bias
+python3 examples/cross-pdk-current-mirror/transfer.py open gf180 core --out work/my-bias
 ```
+
+`open` 可查看达标候选，也可打开全部超限时的诊断候选。没有仿真的合法候选时，从 `RESULTS.md` 查看被排除的宽度。`--locate` 可在无图形环境的终端直接打印可编辑文件路径。请逐条执行上面的命令，搜索结果为退出码 `1` 时，仍可复算和开图。
 
 每种工艺在两档 L 上试 10、12、15、18、20、22 V⁻¹ 六个 gm/ID 目标。由本工艺实测 ID/W 算出的 W 按 0.05 µm 取整，跳过不在 0.50–20 µm 内的宽度，合并相同 W/L。每个合法尺寸都生成原理图并测三个工况，只在这些尺寸里选总栅面积最小的达标者。以下为 ngspice 39 的前仿结果。
 

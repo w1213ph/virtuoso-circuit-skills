@@ -13,7 +13,8 @@ def views(process, data):
     name = data["selected"] or data.get("diagnostic")
     if name:
         label = "qualified" if data["selected"] else "over-limit"
-        for kind, cell in (("core", "BIAS_MIRROR.sch"), ("symbol", "BIAS_MIRROR.sym"), ("bench", "TB_BIAS_MIRROR.sch")):
+        for kind in ("core", "symbol", "bench"):
+            cell = transfer.VIEW_FILES[kind]
             view = Path(process, name, "views", cell)
             yield kind, view, "{}-{}-{}-{}.png".format(process, name, label, kind)
 

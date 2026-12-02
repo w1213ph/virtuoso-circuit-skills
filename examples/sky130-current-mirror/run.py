@@ -29,7 +29,7 @@ MEASUREMENT_FIELDS = {"ratio": ("reference_uA", "max_error_pct"),
 
 
 def load_requirements(path, reference_uA=None, max_error_pct=None):
-    supplied = json.loads(path.read_text(encoding="utf-8")) if path else {}
+    supplied = json.loads(path.read_text(encoding="utf-8-sig")) if path else {}
     if not isinstance(supplied, dict) or set(supplied) - set(DEFAULTS) - {"purpose", "assumed_fields"}:
         raise ValueError("Expected a requirements object with fields: " + ", ".join(["purpose", *DEFAULTS, "assumed_fields"]))
     previous_assumptions = supplied.pop("assumed_fields", [])

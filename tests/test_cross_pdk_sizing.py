@@ -1,4 +1,5 @@
 import sys
+import json
 import struct
 import tempfile
 import unittest
@@ -12,11 +13,27 @@ import native
 import preview
 import project
 import sizing_search
+import transfer
 import transfer_models
 from mos_model import GF180, SKY130
 
 
 class CrossPdkSizingTests(unittest.TestCase):
+    def test_open_locates_diagnostic_view_in_a_previous_run_without_a_process_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            file = root / "gf180/short-g18/views/TB_BIAS_MIRROR.sch"
+            file.parent.mkdir(parents=True)
+            file.touch()
+            data = {"selected": None, "diagnostic": "short-g18", "designs": {"short-g18": {}}}
+            summary = root / "summary.json"
+            summary.write_text(json.dumps({"processes": {"gf180": data}}))
+            self.assertEqual(transfer.locate_view(root, "gf180", "bench"), (file, False))
+            data["diagnostic"] = "../outside"
+            summary.write_text(json.dumps({"processes": {"gf180": data}}))
+            with self.assertRaisesRegex(ValueError, "Invalid candidate"):
+                transfer.locate_view(root, "gf180", "bench")
+
     def test_preview_inventory_binds_each_png_to_the_measured_run_and_editable_view(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
