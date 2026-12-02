@@ -36,10 +36,15 @@ def build(folder, site, sizes):
 
 
 def views(folder, site, sizes):
-    script, expected = sources(site["pdk_library"], sizes)
+    pdk = site["pdk_library"]
+    script, expected = sources(pdk, sizes)
     pin_maps = interfaces(sizes)
-    if (folder / "build.il").read_text(encoding="utf-8") != script:
-        raise ValueError("Native drawing source differs from the frozen sizes")
+    recorded = (folder / "build.il").read_text(encoding="utf-8")
+    if recorded != script:
+        # Older archives used the same devices and wires with different note coordinates.
+        legacy, _ = sources(pdk, dict(sizes, legacy_passive_notes=True))
+        if recorded != legacy:
+            raise ValueError("Native drawing source differs from the frozen sizes")
     log = (folder / "build.log").read_text(encoding="utf-8", errors="replace")
     if "FDOTA_BUILD_OK" not in log:
         raise ValueError("Native build did not finish")

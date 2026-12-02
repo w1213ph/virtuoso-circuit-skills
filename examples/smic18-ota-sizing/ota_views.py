@@ -227,8 +227,12 @@ def output_stage(d):
         dim = "{:g}u".format(d.sizes["plate_um"])
         d.device("CC" + side, d.pdk, "mim2", (xp, 5.625), "R0", {"PLUS": node, "MINUS": z},
                  dict(calculatedParam="Capacitance", w=dim, l=dim, m="1"), True)
-        d.text(xp+0.15, 5.4, "CC{}  {:g} um square".format(side, d.sizes["plate_um"]), 0.095)
-        d.resistor("RZ" + side, (xp, 4.25), z, out, d.sizes["null_ohm"])
+        # Reserve the space around the PCell for its own CDF labels.
+        note_x = 0.5 if sign < 0 else 15.6875
+        if d.sizes.get("legacy_passive_notes"):
+            note_x = xp + 0.15
+        d.text(note_x, 5.4, "CC{}  {:g} um square".format(side, d.sizes["plate_um"]), 0.095)
+        d.resistor("RZ" + side, (xp, 4.25), z, out, d.sizes["null_ohm"], label_x=note_x)
         d.wire((xp, 6.5), (xp, 5.625))
         d.wire((xp, 5.25), (xp, 4.25), net=z, label=(xp, 4.75))
         d.wire((xp, 3.875), (xp, 3))
@@ -273,7 +277,8 @@ def common_mode(d):
     if bridge:
         d.wire((3.25, 7.5), (10, 7.5), (16, 7.5), (16.75, 7.5))
         d.wire((16, 7.5), (16, 6.625), (17, 6.625))
-        d.resistor("RREC", (10, 7), "RCG", "PG", bridge, label_x=10.5, width_um=1)
+        note_x = 10.5 if d.sizes.get("legacy_passive_notes") else 10.875
+        d.resistor("RREC", (10, 7), "RCG", "PG", bridge, label_x=note_x, width_um=1)
         d.wire((10, 7.5), (10, 7))
         d.wire((10, 6.625), (10, 6))
     d.wire((3, 6), (13, 6), net="PG", label=(5, 6))
