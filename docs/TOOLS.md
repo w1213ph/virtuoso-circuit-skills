@@ -50,6 +50,32 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 
 第二段示例使用厚栅 PMOS 的源区对阱电压与开关案例的工程预算。给实际电路填写工艺器件、端压方向、上下限来源，以及窗口和所测事件。分别给需要检查的 VGS、VGD、VGB、VDS 和体端相关的有符号压差建立测试。原始数据缺行、重行、非有限值、时间窗不完整或时间步过大时，返回 `INVALID_VOLTAGE_DATA`，由报告标为 `BLOCKED`。摘要值与复算值不符则为 `MEASUREMENT_MISMATCH`。[SMIC18 原始工作点](../examples/smic18-ota-sizing/HEADROOM.md) · [SKY130 工程预算与模型有效范围](../examples/sky130-bootstrap-switch/README.md)
 
+## 从完整工况表复算 PVT 和 Monte Carlo
+
+在已有 `check_prelayout.py` 计划的 `recompute` 中声明要验收的全部组合。CSV 中的轴值按文本匹配，`1.80` 和 `1.8` 是不同标签。若若干值绑在一起，例如某个模型角同时绑定电压、温度，使用一列唯一工况名，另在测试条件或输入文件中记录其完整定义。每个组合须有且仅有一行，有测值时填 `run_status=measured`，求解失败时填 `run_failed` 并留空数值列。结果的 `evidence` 绑定 CSV 和相关仿真证据的 SHA-256。
+
+以下计划片段从同一负载的多个工况取最大的建立时间，测试的 `unit` 使用 `ns`，硬指标用上限。检查最小相位裕度时用 `"sense":"min"` 和下限。双边约束可分别声明最小值和最大值两个测试。
+
+```json
+{"method":"pvt_worst_case","file":"pvt.csv","axes":{"condition":["tt_1p80_27","ss_1p62_85","ff_1p80_n40"]},"value":"settling_ns","sense":"max"}
+```
+
+Monte Carlo 的 CSV 包含 `draw_id`。一个 ID 对应一组实际抽样参数，跨工况沿用同一 ID。先冻结工况、校准规则、抽样参数与分母，再在 `metrics` 给每个参与判定的测值定义单位和限值。预先声明实际计划使用的样本集合。每个样本的所有工况和全部指标通过才计为一个联合通过，测试的 `unit` 用 `%`，`target.limits` 填所需通过比例。
+
+```json
+{
+  "method": "mc_statistics",
+  "file": "draws.csv",
+  "axes": {"draw_id": ["seed-1", "seed-2"], "condition": ["tt", "ss"]},
+  "metrics": {
+    "offset_mV": {"unit": "mV", "limits": {">=": -1, "<=": 1}},
+    "power_uW": {"unit": "uW", "limits": {">": 0, "<=": 25.22}}
+  }
+}
+```
+
+报告列出失败样本及超限的工况。求解失败留在分母并阻断验收，缺行、重行、超出声明的轴和非有限数值也会阻断。每个工况的均值、样本标准差、均值 ±3σ 和 Cpk 使用完成了全部工况的样本。单边限值只计算对应方向的能力指数。样本数不足时标准差为空，标准差为零或指标包含等值要求时 Cpk 为空。分布描述和能力指数供诊断，实测判定使用逐样本的联合通过率。95% Wilson 区间只有在各抽样结果可以视为相互独立且同分布时才用于推断。对两版设计做配对比较时，先核对抽样参数向量及对应关系，再用 `paired_outcomes.py` 计算保住、新增和丢失的通过样本。[OTA 的配对复算与实际校准条件](../examples/smic18-ota-sizing/HEADROOM.md)
+
 ## 只读导出与检查父级引线
 
 在已配置库映射和目标 PDK 的独立 Virtuoso 工程中，先生成要读取的单个 saved view 的 SKILL。为脚本和 JSON 指定新路径，将脚本交给该工程的 Virtuoso 进程加载。

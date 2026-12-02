@@ -8,6 +8,7 @@ import json
 import math
 import operator
 from pathlib import Path
+import statistics
 
 
 COMPARISONS = {
@@ -21,6 +22,7 @@ COMPARISONS = {
 NOISE_DENSITIES = {"V/sqrt(Hz)": "_V_per_sqrt_Hz", "V2/Hz": "_V2_per_Hz"}
 NOISE_RMS_UNITS = {"V RMS": 1, "mV RMS": 1e3, "uV RMS": 1e6, "nV RMS": 1e9}
 VOLTAGE_UNITS = {"V": 1, "mV": 1e3}
+SWEEP_METHODS = ("pvt_worst_case", "mc_statistics")
 
 
 def validate_noise(spec, unit):
@@ -43,12 +45,7 @@ def validate_voltage(spec, unit):
         if set(spec) != fields | {"vds", "vdsat", "axes"}:
             raise ValueError("Declare vds, vdsat and axes for the saturation sweep")
         axes = spec["axes"]
-        if not isinstance(axes, dict) or not axes or not all(text_present(k) for k in axes):
-            raise ValueError("Declare each identifying column in axes")
-        for key, values in axes.items():
-            if (not isinstance(values, list) or not values or not all(text_present(v) for v in values)
-                    or len(values) != len(set(values))):
-                raise ValueError(f"Expected distinct CSV strings for axis {key}")
+        validate_axes(axes)
         columns = [spec["vds"], spec["vdsat"]]
         if (not all(text_present(c) and c.endswith("_" + unit) for c in columns)
                 or columns[0] == columns[1] or any(c in axes for c in columns)):
@@ -68,6 +65,41 @@ def validate_voltage(spec, unit):
             raise ValueError("Time window must start at nonnegative time with positive maximum step")
 
 
+def validate_axes(axes):
+    if not isinstance(axes, dict) or not axes or not all(text_present(k) for k in axes):
+        raise ValueError("Declare each identifying column in axes")
+    for key, values in axes.items():
+        if (not isinstance(values, list) or not values or not all(text_present(v) for v in values)
+                or len(values) != len(set(values))):
+            raise ValueError(f"Expected distinct CSV strings for axis {key}")
+
+
+def validate_coverage(spec, unit):
+    common = {"method", "file", "axes"}
+    if spec["method"] == "pvt_worst_case":
+        if set(spec) != common | {"value", "sense"} or spec["sense"] not in ("min", "max"):
+            raise ValueError("Declare the value column and min or max sense for the PVT grid")
+        if not text_present(spec["value"]):
+            raise ValueError("Expected a named PVT measurement column")
+        columns = [spec["value"]]
+    else:
+        if set(spec) != common | {"metrics"} or unit != "%":
+            raise ValueError("Declare Monte Carlo metrics and use % for the joint pass rate")
+        metrics = spec["metrics"]
+        if not isinstance(metrics, dict) or not metrics:
+            raise ValueError("Declare at least one Monte Carlo metric")
+        for name, metric in metrics.items():
+            if (not text_present(name) or not isinstance(metric, dict) or set(metric) != {"unit", "limits"}
+                    or not text_present(metric["unit"]) or not valid_limits(metric["limits"])):
+                raise ValueError("Every Monte Carlo metric needs a CSV column, unit and numerical limits")
+        columns = list(metrics)
+    validate_axes(spec["axes"])
+    if (set(columns).intersection(spec["axes"]) or "run_status" in {*spec["axes"], *columns}
+            or ("draw_id" in spec["axes"]) != (spec["method"] == "mc_statistics")
+            or "draw_id" in columns):
+        raise ValueError("Axes and metrics need distinct columns. Reserve draw_id for the Monte Carlo axis")
+
+
 def validate_recompute(spec, unit):
     if not isinstance(spec, dict) or not text_present(spec.get("file")):
         raise ValueError("Declare the recompute method and its raw evidence file")
@@ -78,52 +110,159 @@ def validate_recompute(spec, unit):
         if unit not in VOLTAGE_UNITS:
             raise ValueError("Voltage margin requires a result unit of V or mV")
         validate_voltage(spec, unit)
+    elif method in SWEEP_METHODS:
+        validate_coverage(spec, unit)
     else:
         raise ValueError("Unknown raw evidence recompute method")
 
 
-def voltage_rows(path, columns):
+def measurement_rows(path, columns):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.DictReader(stream, strict=True)
         header = rows.fieldnames or []
         if len(header) != len(set(header)) or not set(columns) <= set(header):
-            raise ValueError("Missing or duplicate voltage data column")
+            raise ValueError("Missing or duplicate measurement data column")
         for row in rows:
             if None in row or any(v is None for v in row.values()):
                 raise ValueError(f"Incomplete CSV row at line {rows.line_num}")
             yield row
 
 
-def voltage_sample(row, column):
+def numeric_sample(row, column):
     value = float(row[column])
     if not math.isfinite(value):
         raise ValueError(f"Nonfinite value in {column}")
     return value
 
 
+def complete_grid(path, axes, columns):
+    """Yield each declared combination exactly once and reject partial evidence."""
+    expected = math.prod(len(values) for values in axes.values())
+    axis_values = [set(values) for values in axes.values()]
+    seen = set()
+    for row in measurement_rows(path, [*axes, *columns]):
+        point = tuple(row[key] for key in axes)
+        if point in seen or any(v not in values for v, values in zip(point, axis_values)):
+            raise ValueError(f"Duplicate or undeclared operating point: {dict(zip(axes, point))}")
+        seen.add(point)
+        yield point, row
+    if len(seen) != expected:
+        raise ValueError(f"Incomplete operating point grid: measured {len(seen)} of {expected}")
+
+
+def measured_grid(path, axes, metrics):
+    for point, row in complete_grid(path, axes, ["run_status", *metrics]):
+        if row["run_status"] == "measured":
+            yield point, {name: numeric_sample(row, name) for name in metrics}
+        elif row["run_status"] == "run_failed" and all(row[name] == "" for name in metrics):
+            yield point, None
+        else:
+            raise ValueError(f"Use measured values or mark the point run_failed with empty metrics: {point}")
+
+
+def pvt_worst_case(path, spec, unit):
+    axes, column = spec["axes"], spec["value"]
+    worst = None
+    failures = []
+    measured = 0
+    direction = -1 if spec["sense"] == "max" else 1
+    for point, values in measured_grid(path, axes, [column]):
+        if values is None:
+            failures.append(dict(zip(axes, point)))
+            continue
+        measured += 1
+        candidate = direction * values[column], point
+        if worst is None or candidate < worst:
+            worst = candidate
+    value = None if worst is None else worst[0] * direction
+    record = {"measured_points": measured, "failed_points": failures, "measurement_unit": unit,
+              "worst_measured_condition": None if worst is None else dict(zip(axes, worst[1])),
+              "worst_measured_value": value}
+    return (None if failures else value), record
+
+
+def distribution(values, metric):
+    mean = statistics.mean(values)
+    sigma = statistics.stdev(values) if len(values) > 1 else None
+    if sigma is not None and not math.isfinite(sigma):
+        raise ValueError("Sample standard deviation exceeds the numeric range")
+    interval = None if sigma is None else [mean - 3 * sigma, mean + 3 * sigma]
+    limits = metric["limits"]
+    cpk = None
+    if sigma:
+        gaps = [threshold - mean if op in ("<", "<=") else mean - threshold for op, threshold in limits.items()]
+        if "==" not in limits:
+            cpk = min(gaps) / (3 * sigma)
+        if not all(math.isfinite(v) for v in interval+([] if cpk is None else [cpk])):
+            raise ValueError("Sample statistics exceed the numeric range")
+    return {"unit": metric["unit"], "n": len(values), "mean": mean, "sample_sigma": sigma,
+            "mean_plus_minus_3sigma": interval, "cpk": cpk}
+
+
+def wilson_95(successes, total):
+    """Two-sided Wilson interval for independent Bernoulli outcomes, in percent."""
+    rate = successes / total
+    z = 1.959963984540054
+    center = rate + z*z/(2*total)
+    half = z * math.sqrt((rate*(1-rate) + z*z/(4*total))/total)
+    scale = 100/(1 + z*z/total)
+    return [0 if not successes else scale*(center-half), 100 if successes == total else scale*(center+half)]
+
+
+def mc_statistics(path, spec, _unit):
+    axes, metrics = spec["axes"], spec["metrics"]
+    draw_axis = list(axes).index("draw_id")
+    conditions = [column for column in axes if column != "draw_id"]
+    failures = {}
+    solver_failures = []
+    samples = {}
+    for point, values in measured_grid(path, axes, metrics):
+        draw = point[draw_axis]
+        condition = point[:draw_axis]+point[draw_axis+1:]
+        where = dict(zip(conditions, condition))
+        if values is None:
+            solver_failures.append({"draw_id": draw, **where})
+            failures.setdefault(draw, []).append({"conditions": where, "reason": "run_failed"})
+            continue
+        samples.setdefault(condition, {})[draw] = values
+        missed = {name: value for name, value in values.items() if not meets_limits(value, metrics[name]["limits"])}
+        if missed:
+            failures.setdefault(draw, []).append({"conditions": where, "failed_metrics": missed})
+    draws = axes["draw_id"]
+    rejected_solver = {row["draw_id"] for row in solver_failures}
+    measured_draws = set(draws) - rejected_solver
+    descriptions = []
+    for condition, by_draw in sorted(samples.items()):
+        if not measured_draws:
+            break
+        descriptions.append({"conditions": dict(zip(conditions, condition)),
+                             "metrics": {name: distribution([by_draw[d][name] for d in draws if d in measured_draws], metric)
+                                         for name, metric in metrics.items()}})
+    passing = len(draws) - len(failures)
+    value = 100 * passing / len(draws)
+    return value, {"draws": len(draws), "fully_measured_draws": len(measured_draws), "joint_passed": passing,
+                   "joint_pass_rate_percent": value,
+                   "failed_draws": failures, "failed_runs": solver_failures,
+                   "wilson_95_percent_if_independent": wilson_95(passing, len(draws)),
+                   "statistics_by_condition": descriptions}
+
+
 def mos_saturation_margin(path, spec, unit):
     """Measure the smallest VDS minus VDSAT in magnitude over the declared DC grid."""
     axes = spec["axes"]
-    expected = math.prod(len(values) for values in axes.values())
-    axis_values = [set(values) for values in axes.values()]
-    columns = list(axes) + [spec["vds"], spec["vdsat"]]
-    seen = set()
+    columns = (spec["vds"], spec["vdsat"])
     worst = None
     below_zero = 0
-    for row in voltage_rows(path, columns):
-        point = tuple(row[key] for key in axes)
-        if point in seen or any(v not in values for v, values in zip(point, axis_values)):
-            raise ValueError(f"Duplicate or undeclared operating point: {point}")
-        seen.add(point)
-        vds, vdsat = (voltage_sample(row, name) for name in columns[-2:])
+    points = 0
+    for point, row in complete_grid(path, axes, columns):
+        vds, vdsat = (numeric_sample(row, name) for name in columns)
         margin = abs(vds) - abs(vdsat)
         below_zero += margin < 0
+        points += 1
         if worst is None or margin < worst[0]:
             worst = margin, dict(zip(axes, point)), vds, vdsat
-    if len(seen) != expected:
-        raise ValueError(f"Incomplete operating point grid: measured {len(seen)} of {expected}")
     margin, condition, vds, vdsat = worst
-    return margin, {"points": expected, "negative_margin_points": below_zero,
+    return margin, {"points": points, "negative_margin_points": below_zero,
                     "worst_condition": condition, "vds": vds, "vdsat": vdsat, "voltage_unit": unit}
 
 
@@ -145,8 +284,8 @@ def terminal_voltage_margin(path, spec, unit):
             worst = margin, time, voltage
         points += 1
 
-    for row in voltage_rows(path, columns):
-        time, positive, negative = (voltage_sample(row, name) for name in columns)
+    for row in measurement_rows(path, columns):
+        time, positive, negative = (numeric_sample(row, name) for name in columns)
         voltage = positive - negative
         if not math.isfinite(voltage) or time < 0:
             raise ValueError("Expected finite terminal voltage on a nonnegative time axis")
@@ -236,6 +375,15 @@ def finite_number(value):
         return math.isfinite(value)
     except OverflowError:
         return False
+
+
+def valid_limits(limits):
+    return (isinstance(limits, dict) and bool(limits)
+            and all(op in COMPARISONS and finite_number(value) for op, value in limits.items()))
+
+
+def meets_limits(value, limits):
+    return all(COMPARISONS[op](value, threshold) for op, threshold in limits.items())
 
 
 def check_paths(paths, label):
@@ -337,8 +485,13 @@ def load_plan(path):
         limits = target.get("limits")
         if not isinstance(target.get("confirmed"), bool) or not isinstance(limits, dict) or not limits:
             raise ValueError(f"{test_id}: target requires confirmed and numeric limits")
-        if any(op not in COMPARISONS or not finite_number(value) for op, value in limits.items()):
+        if not valid_limits(limits):
             raise ValueError(f"{test_id}: invalid operator or limit")
+        spec = test.get("recompute", {})
+        if spec.get("method") == "pvt_worst_case":
+            allowed = ("<", "<=") if spec["sense"] == "max" else (">", ">=")
+            if any(op not in allowed for op in limits):
+                raise ValueError(f"{test_id}: bound must match PVT sense. Check the lower and upper bounds separately.")
     if plan["results"].keys() - ids:
         raise ValueError("Every result must reference a test ID in the plan")
     required_sweeps(plan)
@@ -414,32 +567,43 @@ def review_measurement(test, context, result, directory, hashes):
             return {"status": "MISSING_EVIDENCE", "file": name}
         if actual_hash != recorded_hash:
             return {"status": "CHANGED_EVIDENCE", "file": name}
-    if result.get("status") == "run_failed" and text_present(result.get("reason")):
+    spec = test.get("recompute")
+    method = spec["method"] if spec else None
+    coverage = method in SWEEP_METHODS
+    run_failed = result.get("status") == "run_failed" and text_present(result.get("reason"))
+    if run_failed and not coverage:
         return {"status": "RUN_FAILED", "detail": result["reason"]}
     value = result.get("value")
-    if result.get("status") != "measured" or not finite_number(value) or result.get("unit") != test["unit"]:
+    if not run_failed and (result.get("status") != "measured" or not finite_number(value) or result.get("unit") != test["unit"]):
         return {"status": "INVALID_MEASUREMENT"}
 
     replay = {}
-    if "recompute" in test:
-        spec = test["recompute"]
-        method = spec["method"]
+    if spec:
         noise = method == "band_noise_rms"
         if spec["file"] not in evidence:
-            detail = "Bind the measured spectrum to this result." if noise else "Bind the raw voltage data to this result."
+            detail = "Bind the measured spectrum to this result." if noise else "Bind the measured CSV to this result."
             return {"status": "MISSING_EVIDENCE", "file": spec["file"], "detail": detail}
         try:
             recompute = {"band_noise_rms": band_noise_rms, "mos_saturation_margin": mos_saturation_margin,
-                         "terminal_voltage_margin": terminal_voltage_margin}[method]
+                         "terminal_voltage_margin": terminal_voltage_margin, "pvt_worst_case": pvt_worst_case,
+                         "mc_statistics": mc_statistics}[method]
             computed, record = recompute(directory / spec["file"], spec, test["unit"])
             if not noise:
                 record = {"method": method, "file": spec["file"], **record}
         except (OSError, csv.Error, ValueError, OverflowError) as error:
-            return {"status": "INVALID_SPECTRUM" if noise else "INVALID_VOLTAGE_DATA",
-                    "file": spec["file"], "detail": str(error)}
+            invalid = {"band_noise_rms": "INVALID_SPECTRUM", "pvt_worst_case": "INVALID_SWEEP_DATA",
+                       "mc_statistics": "INVALID_SWEEP_DATA"}.get(method, "INVALID_VOLTAGE_DATA")
+            return {"status": invalid, "file": spec["file"], "detail": str(error)}
+        if coverage and (run_failed or computed is None or record.get("failed_runs")):
+            return {"status": "RUN_FAILED", "replay": record,
+                    "detail": result["reason"] if run_failed else "At least one required simulation did not return a measurement."}
         if not math.isclose(computed, value, rel_tol=1e-6):
-            detail = ("Check the selected port, band and ASD versus PSD representation." if noise
-                      else "Check the selected device, operating conditions and voltage convention.")
+            if noise:
+                detail = "Check the selected port, band and ASD versus PSD representation."
+            elif coverage:
+                detail = "Check the measurement units, sampled conditions and limits."
+            else:
+                detail = "Check the selected device, operating conditions and voltage convention."
             return {"status": "MEASUREMENT_MISMATCH", "reported": value, "recomputed": computed,
                     "replay": record, "detail": detail}
         value = computed
@@ -449,12 +613,12 @@ def review_measurement(test, context, result, directory, hashes):
         review = {"status": "DIAGNOSTIC_MEASURED", "value": value, **replay}
         if target and target["confirmed"]:
             review["limits"] = target["limits"]
-            review["within_limits"] = all(COMPARISONS[op](value, limit) for op, limit in target["limits"].items())
+            review["within_limits"] = meets_limits(value, target["limits"])
         return review
     if target is None or not target["confirmed"]:
         return {"status": "TARGET_UNCONFIRMED", "value": value, **replay}
     limits = target["limits"]
-    passed = all(COMPARISONS[op](value, threshold) for op, threshold in limits.items())
+    passed = meets_limits(value, limits)
     return {"status": "PASS" if passed else "FAIL", "value": value, "limits": limits, **replay}
 
 

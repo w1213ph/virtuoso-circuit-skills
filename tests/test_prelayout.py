@@ -1,4 +1,4 @@
-"""Exercise the pre-layout command against small, explicitly synthetic fixtures."""
+"""Exercise the pre-layout command against synthetic inputs and saved circuit measurements."""
 
 import hashlib
 import json
@@ -293,6 +293,77 @@ class PrelayoutCommands(unittest.TestCase):
         self.assertEqual(row["status"], "FAIL")
         self.assertEqual(row["replay"]["time_s"], 2e-9)
         self.assertEqual(row["replay"]["points_evaluated"], 2)
+
+    def test_pvt_recomputes_extreme_and_checks_actual_data_coverage(self):
+        spec = {"method": "pvt_worst_case", "file": "pvt.csv",
+                "axes": {"corner": ["tt", "ss"], "supply_V": ["1.62","1.80"]}, "value": "delay_ns", "sense": "max"}
+        path, plan = self.plan("pvt", dict(self.comparator, recompute=spec))
+        data = path.parent / spec["file"]
+        points = ["tt,1.62,measured,7", "tt,1.80,measured,6", "ss,1.62,measured,9", "ss,1.80,measured,8"]
+
+        def report(rows, value):
+            data.write_text("corner,supply_V,run_status,delay_ns\n"+"\n".join(rows)+"\n", encoding="utf-8")
+            self.measure(path, plan, value, filename=data.name, preserve=True)
+            return self.invoke("check", path, expected=1)["tests"][0]
+
+        result = report(points, 9)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["replay"]["worst_measured_condition"], {"corner":"ss","supply_V":"1.62"})
+        self.assertEqual(report(points, 8)["status"], "MEASUREMENT_MISMATCH")
+        for bad in (points[:-1], points[:-1]+[points[0]], points[:-1]+["ff,1.8,measured,8"],
+                    points[:-1]+["ss,1.80,measured,inf"]):
+            self.assertEqual(report(bad, 9)["status"], "INVALID_SWEEP_DATA")
+        failed = report(points[:-1]+["ss,1.80,run_failed,"], 9)
+        self.assertEqual((failed["status"],failed["disposition"]), ("RUN_FAILED","BLOCKED"))
+        self.assertEqual(failed["replay"]["failed_points"], [{"corner":"ss","supply_V":"1.80"}])
+        summary = plan["results"][self.comparator["id"]]
+        summary.pop("value")
+        summary.update(status="run_failed", reason="SS, 1.80 V failed to converge")
+        self.save(path, plan)
+        blocked = self.invoke("check", path, expected=1)["tests"][0]
+        self.assertEqual(blocked["replay"]["measured_points"], 3)
+        self.assertEqual(blocked["detail"], summary["reason"])
+        plan["tests"][0]["recompute"]["sense"] = "min"
+        self.save(path, plan)
+        rejected = subprocess.run([sys.executable,str(SCRIPT),"snapshot","--plan",str(path)],capture_output=True)
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn(b"bound must match", rejected.stderr)
+
+    def test_mc_counts_paired_conditions_per_draw_and_preserves_solver_failures(self):
+        spec = {"method":"mc_statistics","file":"mc.csv","axes":{"corner":["tt","ss"],"draw_id":["a","b","c"]},
+                "metrics":{"error_mV":{"unit":"mV","limits":{"<=":3}},
+                           "power_uW":{"unit":"uW","limits":{"<=":4}}}}
+        target = {"source":"Synthetic yield budget","confirmed":True,"limits":{">=":33}}
+        path, plan = self.plan("mc", dict(self.comparator, unit="%", recompute=spec, target=target))
+        data = path.parent / spec["file"]
+        points = ["tt,a,measured,2,1","ss,a,measured,3,1",
+                  "tt,b,measured,4,1","ss,b,measured,2,2",
+                  "tt,c,measured,2,2","ss,c,measured,2,5"]
+
+        def report(rows, code):
+            data.write_text("corner,draw_id,run_status,error_mV,power_uW\n"+"\n".join(rows)+"\n", encoding="utf-8")
+            self.measure(path,plan,100/3,filename=data.name,preserve=True)
+            return self.invoke("check",path,expected=code)["tests"][0]
+
+        passing = report(list(reversed(points)), 0)
+        self.assertEqual((passing["status"],passing["value"]), ("PASS",100/3))
+        replay = passing["replay"]
+        self.assertEqual((replay["draws"],replay["joint_passed"],replay["fully_measured_draws"]), (3,1,3))
+        self.assertEqual(replay["failed_draws"]["b"], [{"conditions":{"corner":"tt"},"failed_metrics":{"error_mV":4}}])
+        self.assertAlmostEqual(replay["wilson_95_percent_if_independent"][0], 6.149, places=3)
+        by_corner = {entry["conditions"]["corner"]:entry["metrics"] for entry in replay["statistics_by_condition"]}
+        self.assertAlmostEqual(by_corner["tt"]["error_mV"]["sample_sigma"], (4/3)**.5)
+        self.assertAlmostEqual(by_corner["tt"]["error_mV"]["cpk"], 1/(9*(4/3)**.5))
+        self.assertEqual(report(points[:-1], 1)["status"], "INVALID_SWEEP_DATA")
+        self.assertEqual(report(points[:-1]+[points[0]], 1)["status"], "INVALID_SWEEP_DATA")
+        blocked = report(points[:-1]+["ss,c,run_failed,,"], 1)["replay"]
+        self.assertEqual(blocked["joint_pass_rate_percent"], 100/3)
+        self.assertEqual(blocked["failed_runs"], [{"draw_id":"c","corner":"ss"}])
+        self.assertEqual(blocked["fully_measured_draws"], 2)
+        self.assertEqual(report(points[:-1]+["ss,c,run_failed,0,0"], 1)["status"], "INVALID_SWEEP_DATA")
+        many_failed = report([*points[:2], "tt,b,run_failed,,", points[3], points[4], "ss,c,run_failed,,"], 1)
+        self.assertEqual(many_failed["status"], "RUN_FAILED")
+        self.assertEqual(many_failed["replay"]["statistics_by_condition"][0]["metrics"]["error_mV"]["sample_sigma"], None)
 
 
 if __name__ == "__main__":
