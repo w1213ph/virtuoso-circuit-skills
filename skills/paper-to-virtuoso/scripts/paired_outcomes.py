@@ -1,8 +1,12 @@
 """Count changes in joint acceptance on the same physical mismatch draws."""
 
 
-def compare_passes(before, after):
-    """Each input supplies (verified draw identity, Boolean joint verdict), in any order."""
+def compare_passes(before, after, *, include_keys=False):
+    """Compare (verified draw or condition key, Boolean verdict) pairs, in any order.
+
+    The default result contains only counts. Set include_keys to also get sorted
+    gained_keys and lost_keys for the verdicts that changed.
+    """
     def collect(rows):
         found = {}
         for identity, passed in rows:
@@ -18,7 +22,11 @@ def compare_passes(before, after):
         raise ValueError("The two candidates must cover the same nonempty set of actual draws")
     names = {(True, True): "kept_pass", (False, True): "gained_pass",
              (True, False): "lost_pass", (False, False): "both_failed"}
-    outcomes = dict.fromkeys(names.values(), 0)
+    keys_by_outcome = {name: [] for name in names.values()}
     for identity, prior in original.items():
-        outcomes[names[prior, candidate[identity]]] += 1
+        keys_by_outcome[names[prior, candidate[identity]]].append(identity)
+    outcomes = {name: len(keys) for name, keys in keys_by_outcome.items()}
+    if include_keys:
+        outcomes["gained_keys"] = sorted(keys_by_outcome["gained_pass"])
+        outcomes["lost_keys"] = sorted(keys_by_outcome["lost_pass"])
     return outcomes

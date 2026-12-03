@@ -175,12 +175,13 @@ def qualification(root,ota,cmfb,robust,site,search,order,fresh,holdout):
         batches[str(seed)] = comparison(prior,current)
         before_draws = joint_verdicts(prior)
         after_draws = joint_verdicts(current)
-        changes = compare_passes(before_draws,after_draws)
+        changes = compare_passes(before_draws,after_draws,include_keys=True)
+        gained = set(changes.pop("gained_keys"))
+        lost = set(changes.pop("lost_keys"))
         print("Paired joint decisions",seed,changes,flush=True)
-        after_by_id = dict(after_draws)
-        for i,(draw,was_passing) in enumerate(before_draws,1):
-            if was_passing != after_by_id[draw]:
-                print("Seed {} native draw {:03d}: {}".format(seed,i,"lost pass" if was_passing else "gained pass"),flush=True)
+        for i,(draw,_) in enumerate(before_draws,1):
+            if draw in gained or draw in lost:
+                print("Seed {} native draw {:03d}: {}".format(seed,i,"lost pass" if draw in lost else "gained pass"),flush=True)
         residuals[str(seed)] = dict(before=constant_offset_residual(prior),after=constant_offset_residual(current))
         tested[seed] = set(current["tt-950"]["ids"])
     used = {v for cases in old.values() for v in cases["tt-950"]["ids"]}

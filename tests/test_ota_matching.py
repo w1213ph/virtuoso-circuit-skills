@@ -84,6 +84,21 @@ class SampleDiagnostics(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_passes([],[])
 
+    def test_net_improvement_reports_the_previously_passing_condition_that_regressed(self):
+        before = [("draw-a/startup", True), ("draw-b/startup", True),
+                  ("draw-c/startup", False), ("draw-d/startup", False)]
+        after = [("draw-d/startup", True), ("draw-b/startup", True),
+                 ("draw-a/startup", False), ("draw-c/startup", True)]
+        counts = dict(kept_pass=1, gained_pass=2, lost_pass=1, both_failed=0)
+        self.assertEqual(compare_passes(before, after), counts)
+        self.assertEqual(compare_passes(reversed(before), after, include_keys=True), {
+            **counts,
+            "gained_keys": ["draw-c/startup", "draw-d/startup"],
+            "lost_keys": ["draw-a/startup"],
+        })
+        with self.assertRaises(ValueError):
+            compare_passes(before, after[:-1] + [("draw-e/startup", True)], include_keys=True)
+
     @staticmethod
     def cases(scale=1.0):
         def run(v):

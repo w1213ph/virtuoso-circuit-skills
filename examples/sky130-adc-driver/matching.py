@@ -28,17 +28,25 @@ def read(path):
 
 
 def paired_progress(data, spec, vectors):
+    def identity(seed):
+        return json.dumps(vectors[seed], sort_keys=True, separators=(",", ":"), allow_nan=False)
+
     def verdicts(rows):
         for seed, row in rows.items():
-            identity = json.dumps(vectors[seed], sort_keys=True, separators=(",", ":"), allow_nan=False)
-            yield identity, check_row(row, spec)
+            yield identity(seed), check_row(row, spec)
 
     result = {}
     for phase, name in (("validation", data["trained_candidate"]), ("confirmation", data["final_candidate"])):
         banks = data[phase]
         if not banks or name is None:
             continue
-        result[phase] = compare_passes(verdicts(banks["original"]["rows"]), verdicts(banks[name]["rows"]))
+        before = banks["original"]["rows"]
+        outcomes = compare_passes(verdicts(before), verdicts(banks[name]["rows"]), include_keys=True)
+        seed_by_key = {identity(seed): int(seed) for seed in before}
+        for outcome in ("gained", "lost"):
+            keys = outcomes.pop(f"{outcome}_keys")
+            outcomes[f"{outcome}_seeds"] = sorted(seed_by_key[key] for key in keys)
+        result[phase] = outcomes
     return result
 
 
