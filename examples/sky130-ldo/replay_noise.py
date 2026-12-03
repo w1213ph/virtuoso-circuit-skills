@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE.parents[1] / "skills/paper-to-virtuoso/scripts"))
 from check_prelayout import band_noise_rms
 
 
-def main():
+def replay():
     evidence = json.loads((HERE / "noise-evidence.json").read_bytes())
     measurements = json.loads((HERE / "development-review.json").read_bytes())
     case = max(measurements["direct"]["cases"]["noise"], key=lambda row: row["output_noise_uV_RMS"])
@@ -22,7 +22,12 @@ def main():
     value, _details = band_noise_rms(spectrum, spec, "uV RMS")
     if not math.isclose(value, case["output_noise_uV_RMS"], rel_tol=1e-7):
         raise ValueError("Saved noise and integrated spectrum disagree")
-    print(f"{case['folder']}  {value:.6f} uV RMS  {'PASS' if value <= 200 else 'FAIL'}")
+    return case["folder"], value
+
+
+def main():
+    folder, value = replay()
+    print(f"{folder}  {value:.6f} uV RMS  {'PASS' if value <= 200 else 'FAIL'}")
     return int(value > 200)
 
 
