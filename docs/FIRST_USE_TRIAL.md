@@ -33,6 +33,8 @@ python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out wor
 
 也可以继续要求 agent 把这份 8 位工程做到达标。记录先改哪一支电流镜、哪次测量促使它再改开关，以及达标后付出的栅面积。若从已经优化好的压缩包开始，请在记录中注明是复核成品还是换了规格重新设计。[优化版与可编辑电路](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-driver-precision-v1/adc-driver-8bit-optimized.zip)
 
+手上已有达标尺寸时，可以先让 agent 只改采样电容并复测，再与相同新负载下重新定尺寸的方案比较。记录决定下一步的实际工况和波形。[按已有电路修改负载](../examples/sky130-adc-driver/README.md#change-load)
+
 ## 尝试独立设计一个稳压器
 
 > 请带我比较仓库里的两种 SKY130 低压差稳压器。输入为 1.50–1.89 V，输出为 1.20 V，负载为 10 µA–1 mA。帮我在测试台找到输出测量点和外部电容，按同一组工况核对原先通过、后来恢复和出现退化的项目，并从输出频谱复算一次噪声。最后告诉我你会选哪个版本，哪条实测结果决定了选择。

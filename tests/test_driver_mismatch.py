@@ -28,6 +28,22 @@ class DriverMismatch(unittest.TestCase):
         self.assertEqual([n for n,_,_ in trials], ["reference","zero","seed-37","seed-38","repeat"])
         self.assertEqual(trials[2][2],trials[-1][2])
 
+    def test_wrapped_mos_multiplicity_matches_the_single_line_deck(self):
+        values = draw(37)
+        lines = [n+" "+pins+" sky130_fd_pr__"+pol+"fet_01v8 w=6 l=1 ps=4 m=3" for n,(pins,pol) in DEVICES.items()]
+        clock = "VCLK CLK 0 PWL(0 0\n+ 1n 1.8)"
+        native = "\n".join([clock, *lines, ".end", ""])
+        continued = native.replace(" ps=4 m=3", "\n+ ps=4\n  + m=3", 1)
+        expected = wrap_native(native, values)
+        actual = wrap_native(continued, values)
+        self.assertEqual(actual, expected)
+        self.assertIn(clock, actual)
+        self.assertIn("ps=4 m=3 mult=3", actual)
+        self.assertNotEqual(actual, wrap_native(continued, draw(None)))
+        for malformed in ("\n+ ps=4", " m=2\n+ ps=4 m=3", "\n+ ps=4 m="):
+            with self.subTest(continuation=malformed), self.assertRaisesRegex(ValueError,"MOS multiplicity"):
+                wrap_native(continued.replace("\n+ ps=4\n  + m=3", malformed), values)
+
     def test_shared_mismatch_and_wrong_effective_area_fail_calibration(self):
         sizing = {"devices":{"XIP":[6,1,4], "XLA":[7.5,1,9]}}
         names, currents = [], []

@@ -36,6 +36,22 @@
 
 对于其他规格，程序先从实测 gm/ID 表得到两组初始尺寸。如果已经有达标方案，就在这两组中选型。两组都超限时，分别在短、长沟道负载中比较等比拆分及输出支路增减一到两个单元。每种长度选出静态误差最小的一组，再试两组与三组并联开关。每个被比较的尺寸均重新生成原生图、网表和双向瞬态。18 项判定保留跟踪、保持和稳定性要求，静态扫描只用于定位误差和选择下一步。
 
+<a id="change-load"></a>
+## 已有达标电路时怎样改采样电容
+
+以已发布的 1.25 pF 工程为起点。解压后运行 `python sample.py` 复算原结果，在 `evidence/status.json` 摘出 `selected`，再打开对应目录里的 `views/ADRV_SAMPLER.sch`，找到接在 `SAMPLE` 和 `VSS` 之间的 `CSH`。[下载 8 位实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-driver-precision-v1/adc-driver-8bit-optimized.zip)
+
+> 请在新目录沿用已选电路的 `sizing.json`，用同一工艺模型、三组工况、输入电平、时钟和仿真设置，只把 `CSH` 改为 1.50 pF。生成可编辑的图和测试台网表，核对新旧网表的电气差异，再从原始波形复测双向跟踪、保持，及两个开关状态下的相位裕度。若超限，先给出最差工况和原始波形路径。在开关关断前的同一时刻读 `OUT` 和 `SAMPLE`，用放大器输出与目标之差、开关两端压差定位下一步。复用 `driver.py` 的建图和 `run.py` 的单候选测量流程。
+
+需要比较重新定尺寸的方案时，在解压目录把 `my-driver.json` 的 `sample_cap_pF` 改为 `1.5`，在 Linux 上执行以下两条命令。`run --optimize` 会按新负载重新计算放大器与开关尺寸。
+
+```sh
+python3 sample.py run --optimize --out load-150
+python3 sample.py verify --out load-150
+```
+
+用同为 1.50 pF 的两份测量比较 18 项判定、最差工况、放大器和开关的总栅面积，以及静态电流。改负载前的结果用于定位变化来源。确认三个确定性工况均通过后，再冻结新电路检查慢角失配。[双向采样的验收方法](#怎样在采样电容上验收)
+
 ## 从空目录开始
 
 已有标称设计，想知道慢角失配后该改哪只管，可以直接从公开工艺重建尺寸优化案例。它保留第一次改型失手的波形，并将最终原理图与未参与选型的样本一起交付。[按失配和面积优化采样驱动器](MATCHING.md)
@@ -55,7 +71,7 @@ sh work/adc-driver/candidate/open.sh bench
 sh work/adc-driver/candidate/open.sh sampler
 ```
 
-若要从源码改条件，复制 `requirements.example.json`，修改后用 `--requirements 新文件 --out 新目录` 重跑。若已有本仓库电流镜案例的运行目录，可加 `--models work/mirror/models --reuse-lut work/mirror/characterization`。程序校验模型、工况、查表输入、求解器和原始数据后复用器件表，两版驱动器均重新网表化和仿真。新工程在仿真前记录所有可编辑图和符号。复算会重读实际器件曲线、还原定尺寸与激励，并检查归档图与测量的一致性。在副本中改了采样电容后，可用同一入口重建测试台并重新测量。
+若要从源码改条件，复制 `requirements.example.json`，修改后用 `--requirements 新文件 --out 新目录` 重跑。若已有本仓库电流镜案例的运行目录，可加 `--models work/mirror/models --reuse-lut work/mirror/characterization`。程序校验模型、工况、查表输入、求解器和原始数据后复用器件表，两版驱动器均重新网表化和仿真。新工程在仿真前记录所有可编辑图和符号。复算会重读实际器件曲线、还原定尺寸与激励，并检查归档图与测量的一致性。需沿用已有尺寸时，可以先做[单独改变采样电容的复测](#change-load)。
 
 ## 由采样需求推导设计指标
 

@@ -41,26 +41,44 @@ def trial_names(first, count):
 def wrapper(name, model, geometry, values):
     # M scales the DC branch current in ngspice. The upstream card uses a
     # separate mult parameter in its local mismatch equations, sqrt(L*W*mult).
-    mult, = [kv.split("=")[1] for kv in geometry.split() if kv.lower().startswith("m=")]
+    multipliers = [kv.partition("=")[2] for kv in geometry.split() if kv.lower().startswith("m=")]
+    require(len(multipliers) == 1 and multipliers[0], "Expected one MOS multiplicity for " + name)
+    mult = multipliers[0]
     return [
         ".subckt "+name+" d g s b",
         *[".param {}__{}_slope_spectre={:.12g}".format(model, k, v) for k, v in values.items()],
         "Xdevice d g s b {} {} mult={}".format(model, geometry, mult), ".ends "+name]
 
 
+def native_statements(native):
+    statement = []
+    for line in native.splitlines():
+        if statement and not line.lstrip().startswith("+"):
+            yield statement
+            statement = []
+        statement.append(line)
+    if statement:
+        yield statement
+
+
 def wrap_native(native, values):
     seen, definitions, body = set(), [], []
-    for line in native.splitlines():
-        words = line.split(None, 6)
-        if words and words[0] in DEVICES:
-            name, d, g, s, b, model, geometry = words
-            require(name not in seen and model.lower() == "sky130_fd_pr__"+DEVICES[name][1]+"fet_01v8",
-                    "Unexpected MOS instance " + name)
-            seen.add(name)
-            label = "MM_"+name
-            definitions.extend(wrapper(label, model, geometry, values[name]))
-            line = " ".join((name, d, g, s, b, label))
-        body.append(line)
+    for first, *continuations in native_statements(native):
+        words = first.split(None, 1)
+        if not words or words[0] not in DEVICES:
+            body.extend([first, *continuations])
+            continue
+        suffixes = [line.lstrip()[1:].strip() for line in continuations]
+        require(all(suffixes), "Empty MOS continuation for " + words[0])
+        words = " ".join([first, *suffixes]).split(None, 6)
+        require(len(words) == 7, "Incomplete MOS instance " + words[0])
+        name, d, g, s, b, model, geometry = words
+        require(name not in seen and model.lower() == "sky130_fd_pr__"+DEVICES[name][1]+"fet_01v8",
+                "Unexpected MOS instance " + name)
+        seen.add(name)
+        label = "MM_"+name
+        definitions.extend(wrapper(label, model, geometry, values[name]))
+        body.append(" ".join((name, d, g, s, b, label)))
     require(seen == set(DEVICES) and body[-1].strip().lower()==".end", "Incomplete native driver hierarchy")
     return "\n".join(body[:-1]+definitions+[".end", ""])
 
