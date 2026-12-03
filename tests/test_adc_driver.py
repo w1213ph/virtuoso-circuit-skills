@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 CASE=ROOT/"examples/sky130-adc-driver"
@@ -68,6 +69,26 @@ class SamplingDriverTests(unittest.TestCase):
                     "track":{"phase_margin_deg":track_pm},"hold":{"phase_margin_deg":hold_pm}}
         rows = {"ss":case(4, .2, .6, 70, 72), "ff":case(2, .3, 5, 80, 65)}
         self.assertEqual(limiting_measurements(rows), (("ss","up",4),("ff","down",5),("ff","hold",65)))
+
+    def test_replay_accepts_legacy_reports_without_the_disposition_field(self):
+        # The CLI imports a local run.py. Keep it isolated from other example tests.
+        with patch.dict(sys.modules), patch.object(sys, "path", [str(CASE), *sys.path]):
+            sys.modules.pop("run", None)
+            from verify_results import review_matches_archive
+
+        track = {"id": "ss.up.track", "status": "PASS", "value": 1.7, "reference_sha256": "a" * 64}
+        hold = {"id": "ss.up.hold", "status": "PASS", "value": 1.2, "reference_sha256": "b" * 64}
+        current = {"status": "RECORDED_LIMITS_MET", "tests": [
+            dict(track, disposition="PASS"), dict(hold, disposition="PASS"),
+        ]}
+        legacy = {"status": "RECORDED_LIMITS_MET", "tests": [track, hold]}
+        self.assertTrue(review_matches_archive(current, current))
+        self.assertTrue(review_matches_archive(current, legacy))
+
+        for change in ({"value": 1.8}, {"status": "FAIL"}, {"reference_sha256": "c" * 64}, {"disposition": "PASS"}):
+            with self.subTest(change=change):
+                altered = {**legacy, "tests": [dict(track, **change), hold]}
+                self.assertFalse(review_matches_archive(current, altered))
 
     def test_dc_screen_uses_all_nine_signed_capacitor_levels_and_checked_clock(self):
         def write(clkb, count):

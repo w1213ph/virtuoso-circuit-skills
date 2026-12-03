@@ -37,7 +37,9 @@ python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out wor
 
 > 请带我比较仓库里的两种 SKY130 低压差稳压器。输入为 1.50–1.89 V，输出为 1.20 V，负载为 10 µA–1 mA。帮我在测试台找到输出测量点和外部电容，按同一组工况核对原先通过、后来恢复和出现退化的项目，并从输出频谱复算一次噪声。最后告诉我你会选哪个版本，哪条实测结果决定了选择。
 
-下载仓库后，在仓库根目录运行下面两条命令。第一条从已有缓冲驱动版出发评估直接驱动版，第二条反过来核对会失去哪些原通过工况。读取退出码 0 和表格后，按 `--json` 列出的工况键在测量归档中定位数值。复核只需要 Python 3。
+先下载并解压包含这道练习的开发分支。已有本地克隆时，使用 `codex/prelayout-voltage-evidence` 分支。进入含有 `examples` 文件夹的仓库根目录，确认能找到 `examples/sky130-ldo/review.py`。[下载练习所在分支 ZIP](https://github.com/w1213ph/virtuoso-circuit-skills/archive/refs/heads/codex/prelayout-voltage-evidence.zip)
+
+用 Python 3 运行下面两条命令。第一条从已有缓冲驱动版出发评估直接驱动版，第二条反过来核对会失去哪些原通过工况。读取退出码 0 和表格后，按 `--json` 列出的工况键在测量归档中定位数值。
 
 ```sh
 python examples/sky130-ldo/review.py

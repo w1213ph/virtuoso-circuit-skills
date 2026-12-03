@@ -23,6 +23,17 @@ def require(value,message):
         raise ValueError(message)
 
 
+def review_matches_archive(replayed, archived):
+    if replayed == archived:
+        return True
+    # Older checked.json reports predate the disposition display field.
+    legacy_tests = [
+        {key: value for key, value in test.items() if key != "disposition"}
+        for test in replayed["tests"]
+    ]
+    return archived == {**replayed, "tests": legacy_tests}
+
+
 def checked_tables(out, recipe, version):
     root = out / "characterization"
     if version < 3 and not root.exists():
@@ -130,7 +141,7 @@ def verify(out, *, detailed=False):
                 require(checks.file_hash(out/p,hashes)==ctx["reference_files"]["../"+p],"Changed common input: "+p)
             require(math.isclose(values[idx],record["value"],rel_tol=1e-10,abs_tol=1e-9),"Raw measurement differs: "+idx)
         reviews[name]=checks.check(plan,stage,contexts,hashes)
-        require(reviews[name]==read(stage/"checked.json") and all(
+        require(review_matches_archive(reviews[name], read(stage/"checked.json")) and all(
             t["status"] in (("DIAGNOSTIC_MEASURED",) if t.get("role")=="diagnostic" else ("PASS","FAIL"))
             for t in reviews[name]["tests"]),
                 "Archived decisions or evidence differ: "+name)
