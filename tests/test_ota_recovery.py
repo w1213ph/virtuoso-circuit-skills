@@ -34,6 +34,17 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"sampling gap"):
             settling_window([0,1,3],[2,0,0],0,1,0,3,1)
 
+    def test_in_band_at_deadline_can_still_exit(self):
+        values = [3,0,0,-2,0,0]
+        baseline = settling_window(range(6),values,0,1,0,5)
+        report = settling_window(range(6),values,0,1,0,5,deadline_s=2.25)
+        detail = report.pop("deadline")
+        self.assertEqual(report,baseline)
+        self.assertEqual(detail,dict(time_s=2.25,signed_error=-.5,in_band=True,
+                                     exit_times_s=[3],peak_time_s=3,max_abs_error=2))
+        with self.assertRaisesRegex(ValueError,"Deadline"):
+            settling_window(range(6),values,0,1,0,5,deadline_s=5)
+
     def test_command_parity(self):
         self.assertEqual(common_components([-.3,0,.3],[12,5,4]),dict(zero=5,odd=-4,even=3))
         for cmd in ([.3,0,-.3],[-.3,.01,.3],[-.3,0,.29],[-.3,0]):
