@@ -1,120 +1,104 @@
-"""Functional drawing and labels for the intact FDOTA terminal interfaces."""
+"""Native presentation for the FDOTA cells, on the existing terminal anchors."""
 
 from schematic import pt, q
 
 
 def symbol_graphics(cell, interface):
-    """Return presentation-only SKILL; pins and selection geometry belong to the caller."""
+    """Draw device-layer artwork and labels aligned to the supplied OA terminals."""
     ops = []
 
     def line(*points):
         path = " ".join(pt(*point) for point in points)
         ops.append(f'dbCreateLine(cv list("device" "drawing") list({path}))')
 
-    def circle(x, y, radius):
-        ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
-            pt(x-radius,y-radius), pt(x+radius,y+radius)))
-
-    def label(x, y, text, size, role="logical label", justify="centerCenter", kind="normalLabel"):
+    def label(x, y, text, size=.1875, role="logical label", justify="centerCenter", kind="normalLabel"):
         ops.append('schCreateSymbolLabel(cv {} {} {} {} "R0" "roman" {} {})'.format(
-            pt(x,y), q(role), q(text), q(justify), size, q(kind)))
+            pt(x, y), q(role), q(text), q(justify), size, q(kind)))
 
-    def triangle(base, tip, mid, height):
-        line((base,mid-height),(base,mid+height),(tip,mid),(base,mid-height))
-
-    def wedge(left, right, left_half_height, right_half_height, title, size):
-        mid = 1.5
-        line((left,mid-left_half_height),(left,mid+left_half_height),
-             (right,mid+right_half_height),(right,mid-right_half_height),(left,mid-left_half_height))
-        label((left+right)/2,mid,title,size)
-
-    def sign(x, y, size=.040, positive=False):
-        line((x-size,y),(x+size,y))
+    def mark(x, y, positive=False):
+        line((x-.06875, y), (x+.06875, y))
         if positive:
-            line((x,y-size),(x,y+size))
+            line((x, y-.06875), (x, y+.06875))
+
+    def taper(left, right, left_radius, right_radius):
+        center = 1.5
+        front = ((right, center+right_radius), (right, center-right_radius)) if right_radius else ((right, center),)
+        line((left, center-left_radius), (left, center+left_radius), *front, (left, center-left_radius))
+
+        def edge(x, direction):
+            radius = left_radius + (right_radius-left_radius) * (x-left) / (right-left)
+            return center + direction * round(radius*160) / 160
+
+        return edge
+
+    def stems(ends):
+        for name, end in ends.items():
+            line(interface[name][1], end)
 
     kind = cell.removeprefix("FDOTA18_")
-    if kind in ("OTA", "OTA_STB"):
-        # Separate differential rails remain visible through both stages.
-        wedge(.68,1.60,.93,.5625,"gm",.165)
-        for y in (2,1):
-            line((0,y),(.68,y))
-            line((1.60,y),(1.96,y))
-            triangle(1.96,2.76,y,.25)
-            line((2.76,y),(4,y))
-        label(2.35,1.50,"Av",.157)
-        label(2.87,2.46,"OTA",.169)
-        line((2,3),(2,2.2375))
-        # The sensed average and reference enter separate signed inputs.
-        circle(2.48,.55,.221)
-        label(2.48,.55,"avg",.112)
-        triangle(1.89,1.32,.49,.22)
-        sign(1.84,.55)
-        sign(1.84,.43,positive=True)
-        label(1.64,.49,"CM",.080)
-        line((2.259,.55),(1.89,.55))
-        line((1,0),(1,.24),(2.10,.24),(2.10,.43),(1.89,.43))
-        line((1.32,.49),(1.09,.49),(1.09,.734))
-        line((2.87,1),(2.87,.65),(2.676,.65))
-        line((3.03,2),(3.03,1.0625))
-        line((3.03,.9375),(3.03,.45),(2.676,.45))
-        for x,y in ((2.87,1),(3.03,2)):
-            circle(x,y,.022)
-        line((3,0),(3,.30))
-        line((2.87,.30),(3.13,.30))
-    elif kind == "CMFB":
-        circle(.97,1.5,.59)
-        label(.97,1.5,"avg",.153)
-        for y in (2,1):
-            line((0,y),(.656,y))
-        triangle(1.82,3.43,1.5,.70)
-        line((1.56,1.5),(1.68,1.5),(1.68,1.76),(1.82,1.76))
-        line((.875,0),(.875,.49),(1.64,.49),(1.64,1.24),(1.82,1.24))
-        sign(1.96,1.76,.07)
-        sign(1.96,1.24,.07,positive=True)
-        label(2.41,1.51,"err",.155)
-        label(1.00,2.40,"CMFB",.155)
-        line((3.43,1.5),(4,1.5))
-        line((2,3),(2,2.122))
-        line((1.875,0),(1.875,.824))
-        line((3,0),(3,1.313))
-    elif kind == "INPUT":
-        wedge(.76,3.12,.94,.55,"gm",.205)
-        for y in (2,1):
-            line((0,y),(.76,y))
-            line((3.12,y),(4,y))
-        line((2,3),(2,2.235))
-        for x,y in ((.875,.579),(1.875,.744),(3,.930)):
-            line((x,0),(x,y))
+    if kind in {"OTA", "OTA_STB", "INPUT"}:
+        # A clipped amplifier keeps both output branches level and independent.
+        core = kind != "INPUT"
+        left, right = (.80, 3.20 if core else 3.075)
+        edge = taper(left, right, .975, .5 if core else .5625)
+        outputs = ("OUTP", "OUTN") if core else ("XP", "XN")
+        stems({"INP": (left, 2), "INN": (left, 1), outputs[0]: (right, 2), outputs[1]: (right, 1),
+               "VDD": (2, edge(2, 1)), "VSS": (3, edge(3, -1))})
+        if core:
+            stems({"VCM": (1, edge(1, -1))})
+            mark(2.625, 2, True)
+            mark(2.625, 1)
+        else:
+            stems({"BN": (1.875, edge(1.875, -1)), "PG": (.875, edge(.875, -1))})
+        mark(left+.225, 2, True)
+        mark(left+.225, 1)
+        label(1.91, 1.50, "OTA" if core else "gm")
     elif kind == "OUTPUT":
-        for y in (2,1):
-            line((0,y),(.96,y))
-            triangle(.96,2.56,y,.38)
-            line((2.56,y),(4,y))
-        label(1.76,1.50,"Av",.184)
-        line((2,3),(2,2.133))
-        line((1,0),(1,.6295))
-        line((3,0),(3,.51))
-        line((2.87,.51),(3.13,.51))
+        vss_x = interface["VSS"][1][0]
+        if vss_x == 3:
+            # Archived parents use the right-hand VSS placement.
+            left, output_x = .85, 3.2125
+            edge = taper(left, output_x, 1.10, .5)
+        else:
+            # Take each output off its sloping edge, clear of the supply stems.
+            left, tip, radius = .875, 3.375, 1.25
+            edge = taper(left, tip, radius, 0)
+            output_x = tip - .5 * (tip-left) / radius
+        stems({"XP": (left, 2), "XN": (left, 1), "OUTP": (output_x, 2), "OUTN": (output_x, 1),
+               "VDD": (2, edge(2, 1)), "BN": (1, edge(1, -1)), "VSS": (vss_x, edge(vss_x, -1))})
+        label(1.88, 1.50, "Av")
+    elif kind == "CMFB":
+        # Both output-sense inputs lower PG, while the VCM input raises it.
+        edge = taper(.80, 3.30, .975, 0)
+        stems({"OUTP": (.80, 2), "OUTN": (.80, 1), "PG": (3.30, 1.5),
+               "VDD": (2, edge(2, 1)), "VCM": (.875, edge(.875, -1)),
+               "BN": (1.875, edge(1.875, -1)), "VSS": (3, edge(3, -1))})
+        mark(1.045, 2)
+        mark(1.045, 1)
+        mark(1.06, .75, True)
+        label(1.85, 1.50, "CMFB")
     elif kind == "BIAS":
-        circle(2.50,1.50,.66)
-        label(2.50,1.50,"Vref",.242)
-        line((2,3),(2,1.931))
-        line((3,0),(3,1.069))
-        line((3.16,1.50),(4,1.50))
+        # Mark the DC bias voltage. The transistor-level circuit lives in the schematic view.
+        ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
+            pt(1.875, .875), pt(3.125, 2.125)))
+        stems({"VDD": (2, 1.875), "VSS": (3, 1.125), "BN": (3.125, 1.5)})
+        label(2.5, 1.78, "Vbias", .1625)
+        line((2.175, 1.525), (2.825, 1.525))
+        for start in (2.175, 2.4125, 2.65):
+            line((start, 1.375), (start+.175, 1.375))
     else:
         raise ValueError(f"Unknown FDOTA symbol {cell}")
 
-    for name, (_, (x,y), axis) in interface.items():
+    for name, (_, (x, y), axis) in interface.items():
         if axis[0]:
-            offset = .19 if axis[0]<0 else -.19
-            justify = "lowerLeft" if axis[0]<0 else "lowerRight"
-            label_y = y-.15 if kind=="CMFB" and name=="OUTN" else y+.071
-            label(x+offset,label_y,name,.101,"pin name",justify)
+            offset = .15 if axis[0] < 0 else -.15
+            justify = "lowerLeft" if axis[0] < 0 else "lowerRight"
+            label(x+offset, y+.08, name, .1125, "pin name", justify)
         elif name.startswith("T"):
-            line((x,y),(x,.145))
-            label(x+.055,.035,name,.086,"pin name","lowerLeft")
+            line((x, y), (x, .17))
+            label(x+.04, .04, name, .0875, "pin name", "lowerLeft")
         else:
-            label(x+.093,2.70 if axis[1]>0 else .11,name,.104,"pin name","lowerLeft")
-    label(3.92,3.035,"[@instanceName]",.102,"instance label","lowerRight","NLPLabel")
+            level = 2.78 if axis[1] > 0 else (.22 if "T0" in interface else .10)
+            label(x+.088, level, name, .1125, "pin name", "lowerLeft")
+    label(3.62, 3.125, "[@instanceName]", .1125, "instance label", "lowerRight", "NLPLabel")
     return ops

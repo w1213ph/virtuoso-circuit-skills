@@ -15,7 +15,7 @@ SHARED = Path(__file__).resolve().parents[1] / "dynamic-comparator"
 LEFT, RIGHT, TOP, BOTTOM = (-1, 0), (1, 0), (0, 1), (0, -1)
 
 
-def ports(left, right, bottom=()):
+def ports(left, right, bottom=(), *, vss_x=3):
     # Port order, origin and outward normal for both the symbol and its parent.
     result = {}
     for names, x, axis, direction in ((left, 0, LEFT, "input"), (right, 4, RIGHT, "output")):
@@ -24,13 +24,13 @@ def ports(left, right, bottom=()):
     for name, x in bottom:
         result[name] = ("input", (x, 0), BOTTOM)
     result["VDD"] = ("inputOutput", (2, 3), TOP)
-    result["VSS"] = ("inputOutput", (3, 0), BOTTOM)
+    result["VSS"] = ("inputOutput", (vss_x, 0), BOTTOM)
     return result
 
 
 INTERFACE = {
     BIAS: ports((), ("BN",)), INPUT: ports(("INP", "INN"), ("XP", "XN"), (("PG", 0.875), ("BN", 1.875))),
-    OUTPUT: ports(("XP", "XN"), ("OUTP", "OUTN"), (("BN", 1),)),
+    OUTPUT: ports(("XP", "XN"), ("OUTP", "OUTN"), (("BN", 1),), vss_x=2),
     CMFB: ports(("OUTP", "OUTN"), ("PG",), (("VCM", 0.875), ("BN", 1.875))),
     CORE: ports(("INP", "INN"), ("OUTP", "OUTN"), (("VCM", 1),)),
 }
@@ -38,12 +38,15 @@ INTERFACE[PROBED] = INTERFACE[CORE]
 
 
 def interfaces(sizes):
-    if "source_trim" not in sizes:
+    if "source_trim" not in sizes and not sizes.get("legacy_output_vss"):
         return INTERFACE
-    from ota_trim_views import CODE_PINS
     result = INTERFACE.copy()
-    for cell in (INPUT,CORE,PROBED):
-        result[cell] = dict(INTERFACE[cell],**{name:("input",(x,0),BOTTOM) for name,x in CODE_PINS})
+    if sizes.get("legacy_output_vss"):
+        result[OUTPUT] = dict(INTERFACE[OUTPUT], VSS=("inputOutput", (3, 0), BOTTOM))
+    if "source_trim" in sizes:
+        from ota_trim_views import CODE_PINS
+        for cell in (INPUT, CORE, PROBED):
+            result[cell] = dict(INTERFACE[cell], **{name: ("input", (x, 0), BOTTOM) for name, x in CODE_PINS})
     return result
 
 
@@ -436,6 +439,8 @@ def sources(pdk, sizes, *, archived_symbols=False):
     scripts = [(SHARED / "native_helpers.il").read_text(encoding="utf-8")]
     expected, calls = {}, []
     draw_symbol = legacy_symbol if archived_symbols else symbol
+    if archived_symbols:
+        sizes = dict(sizes, legacy_output_vss=True)
     for i, (cell, draw) in enumerate(((BIAS,bias), (INPUT,input_stage), (OUTPUT,output_stage), (CMFB,common_mode),
                                       (CORE,amplifier), (PROBED,amplifier), (TB,bench))):
         d = Drawing(cell, pdk, sizes)

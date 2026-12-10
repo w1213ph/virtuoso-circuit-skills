@@ -9,6 +9,32 @@ from spectre_run import execute, read_json
 from ota_views import BIAS, CMFB, CORE, INPUT, OUTPUT, PROBED, TB, LIB, interfaces, sources
 
 
+_NUMBER = r"-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_POINT = rf"list\({_NUMBER} {_NUMBER}\)"
+_TEXT = r'"(?:[^"\\]|\\.)*"'
+_SYMBOL_ARTWORK = re.compile(
+    rf'dbCreate(?:Line|Ellipse|Rect)\(cv list\("device" "drawing"\) '
+    rf'list\({_POINT}(?: {_POINT})*\)\)'
+    rf'|schCreateSymbolLabel\(cv {_POINT} "(?:pin name|logical label|instance label)" '
+    rf'{_TEXT} "(?:centerCenter|lowerLeft|lowerRight)" "R0" "roman" {_NUMBER} "(?:normalLabel|NLPLabel)"\)'
+)
+
+
+def build_without_symbol_artwork(source):
+    """Keep the generated schematic source and all interface statements exact."""
+    lines = []
+    in_symbol = False
+    for line in source.splitlines(keepends=True):
+        statement = line.rstrip("\r\n")
+        if statement.startswith("procedure("):
+            in_symbol = bool(re.fullmatch(r"procedure\(fdView\d+symbol\(\) let\(\(cv result\)", statement))
+        if not in_symbol or not _SYMBOL_ARTWORK.fullmatch(statement):
+            lines.append(line)
+        if statement == "dbClose(cv) t))":
+            in_symbol = False
+    return "".join(lines)
+
+
 def netlist(folder, site, cell):
     target = folder / cell
     target.mkdir()
@@ -38,14 +64,20 @@ def build(folder, site, sizes):
 def views(folder, site, sizes):
     pdk = site["pdk_library"]
     script, expected = sources(pdk, sizes)
-    pin_maps = interfaces(sizes)
     recorded = (folder / "build.il").read_text(encoding="utf-8")
-    if recorded != script:
-        # Preserve strict source checking for both note placements in old archives.
-        legacy = (sources(pdk, variant, archived_symbols=True)[0]
-                  for variant in (sizes, dict(sizes, legacy_passive_notes=True)))
-        if recorded not in legacy:
+    if recorded != script and build_without_symbol_artwork(recorded) != build_without_symbol_artwork(script):
+        # Match a known historical presentation, including its parent wire locations.
+        recorded_structure = build_without_symbol_artwork(recorded)
+        for legacy in (dict(legacy_passive_notes=True), dict(legacy_output_vss=True),
+                       dict(legacy_passive_notes=True, legacy_output_vss=True)):
+            candidate = dict(sizes, **legacy)
+            candidate_script, candidate_expected = sources(pdk, candidate)
+            if build_without_symbol_artwork(candidate_script) == recorded_structure:
+                sizes, expected = candidate, candidate_expected
+                break
+        else:
             raise ValueError("Native drawing source differs from the frozen sizes")
+    pin_maps = interfaces(sizes)
     log = (folder / "build.log").read_text(encoding="utf-8", errors="replace")
     if "FDOTA_BUILD_OK" not in log:
         raise ValueError("Native build did not finish")

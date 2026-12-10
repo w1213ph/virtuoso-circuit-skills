@@ -16,7 +16,7 @@
 
 ![SMIC18 两级全差分 OTA 的 Virtuoso 原生原理图，偏置与共模反馈在左，差分主路水平到输出](examples/smic18-ota-sizing/ota.png)
 
-从差分输入沿跨导级和两只 `Av` 三角形读到右侧两路输出，正负支路同高直连。左侧的共模反馈从同名短线取得两路输出，和 `VCM` 比较后把 `PG` 送到输入级。带载父级的 `INP`、`INN` 水平向左，底部 `VCM`、`VSS` 各自向下，两路输出各接 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
+差分输入依次经过跨导级 `gm` 和全差分增益级 `Av`，两路信号沿主链对齐。左上的 `Vbias` 从 `BN` 输出直流偏置。左下的 CMFB 取得两路输出，和 `VCM` 比较后把 `PG` 送回输入级。测试台用一个带正负极性的全差分放大器符号，右侧每路负载为 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
 
 ### 从简单功能 symbol 开始看
 
