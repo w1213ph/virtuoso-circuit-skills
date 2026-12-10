@@ -25,6 +25,8 @@ python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out wor
 
 下载这道题的 ZIP，解压并用浏览器打开 `index.html`。可以查看测试台预览、最差工况的误差曲线和原始数据。在解压目录运行 `python bias.py` 复算，Windows 也只需 Python 3。包中 GF180 的建立时间超过 40 ns，因此复算返回 `1`。改规格重新建图时，修改包内的 `my-bias.json` 并按页面命令运行。[下载 275 fF 实测工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
 
+下载包里 SKY130 的“达标”对应三组确定性工况下的电流误差和开启时间。用于精密偏置时，还要按目标工艺评估局部失配、偏斜工艺角和实际参考源。
+
 ## 采样驱动器
 
 > 给我的 8 位 ADC 设计一个 SKY130 采样驱动器。量化范围 1 V，输入在 0.85 V 和 1.05 V 间变化，采样电容 1.25 pF。用 85 ns 跟踪，再保持 25 ns，两个方向上采样电容的误差都要在半个 LSB 内。跟踪和保持状态的相位裕度都至少 60°。请比较两组尺寸，给我能打开的电路和波形。如果两组都超限，指出最差的那次测量，说明下一步该检查哪里。

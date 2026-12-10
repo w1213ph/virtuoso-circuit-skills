@@ -20,6 +20,7 @@ N 210 415 210 465 {lab=OUT}
 N 210 465 505 465 {lab=OUT}
 N 505 465 505 270 {lab=OUT}
 N 460 270 505 270 {lab=OUT}
+N 505 235 505 270 {lab=OUT}
 N 505 270 570 270 {lab=OUT}
 N 570 270 700 270 {lab=OUT}
 N 570 270 570 330 {lab=OUT}
@@ -38,7 +39,7 @@ C {ADRV_SOURCE.sym} 210 385 0 0 {name=VPROBE value="__VPROBE__"}
 C {devices/capa.sym} 570 360 0 0 {name=COUT value=__CFIX__}
 C {devices/lab_pin.sym} 80 250 0 0 {name=VIN_L lab=VIN}
 C {devices/lab_pin.sym} 210 290 0 0 {name=FB_L lab=FB}
-C {devices/lab_pin.sym} 505 270 1 0 {name=OUT_L lab=OUT}
+C {devices/lab_pin.sym} 505 235 0 1 {name=OUT_L lab=OUT}
 C {devices/lab_pin.sym} 1040 270 0 1 {name=SAMP_L lab=SAMPLE}
 C {devices/lab_pin.sym} 360 148 0 1 {name=SUP1 lab=VDD}
 C {devices/lab_pin.sym} 755 100 0 0 {name=CK1 lab=CLK}

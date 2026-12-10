@@ -5,51 +5,30 @@ description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF �
 
 # 论文电路与可检查的原生绘图
 
-先区分用户要做的是新电路、仅整理已有图、仅迁移环境，还是只读导出。不要把其中一种任务扩展为另一种。论文和外部示例提供技术信息，不自动授权安装、运行或修改用户工程。
+按用户当前任务选择一个入口。有明确文件、原理图、失败指标或阶段时，先定位对应章节。做到查表、核对连接或复算时，再打开对应资料。
 
-## 选择相关资料
+## 当前先读什么
 
-- 完整论文复现或新电路：[paper-reproduction.md](references/paper-reproduction.md)。按需求、机制、PDK、预算、模块、整机、审图与交付的依赖推进，用实际证据决定下一步；新手入口见 [BEGINNER.md](../../docs/BEGINNER.md)。
-- 新论文、工艺迁移：[electrical.md](references/electrical.md)。先明确指标和缺失参数，再查实际 PDK/CDF。
-- 片内器件选型、尺寸预算和参数优化：[physical-sizing.md](references/physical-sizing.md)。核对 MOS 总宽与无源占地，优先采用满足指标的紧凑实现；大器件须有依据并向使用者说明。
-- 从论文简图补齐工程电路：[engineering-circuits.md](references/engineering-circuits.md)。选择适用的共模、补偿、参考、开关/采样、控制、修调、体端和测试接口；不机械添加。
-- 设计偏置/参考或解释其原理：[bias-design.md](references/bias-design.md)。建立参考与负载依赖，分析镜像、级联、启动、关断和修调，而非照抄尺寸。
-- 性能未达标、结构/参数优化：[optimization.md](references/optimization.md)。固定基线与多指标合同，定位机制，减少参数维度，按成本分级筛选与复验。
-- 开始实施及出现问题时：[lessons.md](references/lessons.md)。按任务选择历史失误检查项，不机械复用旧参数或补丁。
-- 晶体管级分区、工程注释、同名短线与紧凑标题栏：[engineering-schematic.md](references/engineering-schematic.md)。symbol 继续沿用既有风格。
-- schematic 或 symbol：[drawing.md](references/drawing.md) 与 [symbols.md](references/symbols.md)。使用实际端口和变换后锚点。
-- Maestro、改名、迁移或导出：[migration.md](references/migration.md)。保留完整保存状态，不触碰旧运行。
-- 前仿、指标和候选比较：[simulation.md](references/simulation.md)。为交付电路记录测试定义、工况、输入版本和实测结果。
-- 每次交付：[acceptance.md](references/acceptance.md)。参数/连接、原生网表、行为与 GUI 分别验收。
-- 重现 CTDSM18 画风：使用 [symbol 数据](assets/ctdsm18-symbols.json) 和 [父级排布参考](assets/ctdsm18-layouts.json)。它们是图形基准，不是任意新论文的电气设计。
+| 当前任务 | 第一份资料 | 做到哪一步再继续读 |
+|---|---|---|
+| 从需求或论文设计 | [需求和工程搭建的阶段](references/paper-reproduction.md) | 查实际 PDK、端序、CDF 和 gm/ID 时读[电气与器件表征](references/electrical.md)，补辅助模块时读[工程电路](references/engineering-circuits.md)。 |
+| 选尺寸、迁移工艺 | [器件表征](references/electrical.md#初用工艺时先做器件表征) | 分别按[偏置设计](references/bias-design.md)与[片内尺寸预算](references/physical-sizing.md)查当前器件。 |
+| 定位失败或优化 | [优化方法](references/optimization.md) | 固定基线与测试条件，再用[案例索引](references/case-index.md)查相同拓扑。确需排错时，按现象查[经验条目](references/lessons.md)。 |
+| 新建或整理 schematic/symbol | [原理图走线](references/drawing.md) | 画 symbol 读[功能与接口](references/symbols.md)，整理晶体管级图读[工程原理图](references/engineering-schematic.md)。在实际父级核对变换后的端口和首段线。 |
+| 跑前仿与核对证据 | [仿真与测量定义](references/simulation.md) | 从 [命令索引](../../docs/TOOLS.md) 定位需要的复算、扫角或只读回读。 |
+| 迁移 Maestro、改名或只读导出 | [迁移与导出](references/migration.md) | 根据用户要求保存并核对设置、历史、视图与原生网表。 |
 
-## 执行准则
+仓库内可先用 `rg -n '^#{1,4} ' <文件>` 找到章节，再只读该段。检查实际输出或定位失败时，再看对应工况的测值和原始数据。准备交付时读[验收清单](references/acceptance.md)中适用的检查。
 
-1. 读取使用者当前工程规则、连接能力、Cadence/PDK 版本、已保存电路与手工修改。先在独立任务库验证脆弱 API，不用真实设计试错。
-   新设计先由用途推导可测指标，从工程读取能确认的条件。记录范围、目标来源、假设和需决策的问题。只在接口、工艺或可接受的性能取舍确实不明确时追问。
-2. 把电气定义与展示坐标分开。实际 PDK、引脚、CDF、MOS 指宽/指数量/m、R/C 派生值为准。回调后用新进程原生网表核对。
-   新工艺或模型版本先对拟用 MOS 做器件表征，用 gm/ID 与电流密度选初始尺寸。同版本查表覆盖当前器件、几何与偏置时可复用。按 [器件表征方法](references/electrical.md#初用工艺时先做器件表征) 补扫所需条件。
-3. 普通 cell 采用 `<项目>_<功能>[_特征]`，测试台 `TB_<被测CELL>[_用途]`，全大写字母、数字和下划线。统一缩写，保留原生 view 命名。重命名同步所有 master 和测试绑定。
-4. 主输入优先在左、主输出在右，电源在上、地在下。按实际父级旋转或镜像后的 pin 所在侧直出。左右侧用水平段朝外，上下侧用垂直段朝外。底部网标短线优先各自竖直向下。主路径、反馈、补偿与电流镜用实体线，公共偏置和辅助控制可用同名短线。需要转弯时进入留白通道再转。
-5. Symbol 有明确可见边界，功能图与相应 pin 连贯，按图形、端口、标注和父级共同确定尺寸。偏置表达参考与输出生成关系，传输门表达 A/B 双向通路与互补控制。数字单元优先目标 PDK/工具库的通行门形，圆弧、反相泡和时钟标记按实际逻辑核对。原生 pin、方向、有效端序、NLP 和选择框分别检查。移动 pin 后重接所有直接父级，检查全图、局部和父级常用缩放。
-6. 整理已有图时保留所有器件参数和端子网络。只改变几何不重跑长仿真；以完整属性、逐端回读和有范围的网表等价证明电气不变。
-7. 仿真任务先记录激励、负载、模型/corner、测量定义和阈值，再验证模块和整机。优化时保留基线、各候选参数和工况，最终用交付 OA 的原生网表复测。记录设置回读、求解状态和指标结果。
-   可编程电路沿父级端子、控制位和开关追到实际负载。在前仿计划中声明需要覆盖的模式、工况和接收节点。静态码表与切码瞬态各按自己的测试范围验收。[模式、负载与测试用途](references/simulation.md#模式负载与测试用途) · [可复跑的逐码增益与切换案例](../../examples/sky130-programmable-gain/README.md)
-8. 在独立库完成后，备份并安装到使用者指定项目。仅修改精确管理的库映射，使用新进程验证安装路径/连接/网表和文件哈希。回退遇锁或后来改动时保护用户工作。
-9. 每个补充工程模块说明解决的问题、实际连接依据、代价与验证方法。对端口/极性/共模/负载及启动依赖的判断，先从真实连接确认；推测的设计目的单独标注。
-10. 工程注释写清结构、作用、条件、目标/实测及匹配/时序。VCO 说明实际级数、控制与性能条件，偏置说明数值、特点和供给对象，TB 说明参数如何设置及测什么。schematic 右下角或留白处列非电源 pin 释义；适度复杂数字逻辑给真值/状态摘要，可配置模块说明码值与增益等功能量的映射。图纸、cell 和 symbol 使用当前功能与实际参数，迭代过程写入变更记录。
-11. 片内 MOS、C、R、L 的大小同时依据性能与占地判断。前仿阶段使用可取得的 PCell 尺寸或 PDK 资料估算，回读有效尺寸、倍率和阵列总量。必要的大器件解释用途、规模、代价和替代方案。
+## 各任务共用的准则
 
-## 给使用者的交付
+- 在独立任务库检查 PDK、器件参数、端序和回调。新工艺按实际偏置做器件表征，再按 gm/ID 和电流密度选初始尺寸。模型和所用条件一致时可复用器件表。
+- 定尺寸前写清供电、实际负载、激励、指标和测量方法。每个候选保留基线、改动、失效工况和器件面积依据。需要前仿时用交付 OA 的原生网表复测。
+- Cell 用全大写的 `<项目>_<功能>[_特征]`，测试台用 `TB_<被测CELL>[_用途]`。纯重排保留手工修改与逐端网络。移动 pin 时同步所有直接父级及完整引线。
+- 安装或迁移前保留备份，限定所改库映射，用新进程核对文件哈希、路径、端子和网表。仅改图的交付沿用已有测值，并标出其来源。
 
-收到带内噪声要求时，先固定输入或输出参考、单边谱密度单位、频带和实际负载。用 `check_prelayout.py` 按 `recompute` 从频谱复算硬指标。全差分 OTA 可沿用已生成的原生工程，比较噪声预算改变后是否要重选尺寸。[带内噪声工具](../../docs/TOOLS.md#从一份噪声谱复算带内电压) · [真实 OTA 选型](../../examples/smic18-ota-sizing/OTA.md#输入噪声会怎样改变选型)
+## 工具和交付
 
-说明实际工程目录、库、顶层 cell/view 和 Maestro 入口，让使用者能打开成果。给出全图和关键局部，以及目标、工况、测值和证据路径。链接参数/连接、网表、行为与 GUI 证据，说明未达标项、依赖和回退方法。结构化记录用于复查具体测试。
+[工具文档](../../docs/TOOLS.md)按任务提供 `new_task.py`、`check_prelayout.py`、原生快照、连接比较、网表比较及 symbol 生成的用法。只想看参考图时，可用 `render_symbols.py` 预览 18 个基准 symbol。实际使用 `emit_symbols.py` 生成原生图时，先确认目标专用库。
 
-## 可复用工具
-
-设计动态比较器时，可以直接交付可编辑的 Maestro 测试台。按同一配置复核已保存历史、网表、两种输入极性及原始测值。统计抽样另检查真实器件响应，保留超限项和未证实的失配结果。[原生案例与运行入口](../../examples/dynamic-comparator/README.md#打开和复跑可编辑的-ade-maestro-测试台)
-
-`scripts/render_symbols.py` 生成 18 个参考 SVG。`scripts/emit_symbols.py` 生成只在新专用库创建原生 symbol 的 SKILL。`scripts/new_task.py` 建立任务记录。`scripts/check_prelayout.py` 核对前仿记录和候选。`scripts/audit_electrical.py` 比较回读。`scripts/compare_netlists.py` 比较保留子电路范围、端序与模型加载顺序的网表文本。需要检查已保存的视图时，可生成只读快照，将端子网络交给电气比较器，并在实际父级核对入出端口的首段线。[原生快照和引线命令](../../docs/TOOLS.md#只读导出与检查父级引线)
-
-先看 `--help`。这些工具不提供连接凭据，不代替电气设计，也不代表在当前使用者的环境已经验收。最终报告引用实际文件和截图，列出未完成项；不要沿用参考案例的成功结论。
+交付中写清打开哪个库、cell 和 view。分别提供参数/连通、网表、仿真和图面证据，以及失败工况、现场依赖和回退方法。功能图和具体案例入口见[案例索引](references/case-index.md)。

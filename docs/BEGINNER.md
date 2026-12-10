@@ -2,6 +2,8 @@
 
 可以从「我想做一个低功耗传感器放大器，输出接 ADC」开始。Agent 先从现有工程读取工艺、供电和可用模型，再确认会影响设计的输入、负载和使用条件。接下来由 agent 解释结构、选择器件、搭建并验证电路。
 
+第一次看 Virtuoso 工程，可以先打开[偏置支路的实际父级](../examples/smic18-bias-mirror/images/testbench.png)，找到左侧参考和右侧输出测量，再对照[功能 symbol](../examples/smic18-bias-mirror/images/symbol.png)和[晶体管级核心](../examples/smic18-bias-mirror/images/core.png)。用同一个例子观察端口在父级怎么接，以及核心里哪些器件实现了这个功能。仅用 Python 复算的公开开源工艺练习见[首次试用](FIRST_USE_TRIAL.md)。
+
 ## 先准备什么
 
 要做低功耗全差分运放，可以直接说“用 180 nm、1.8 V 给我的传感器做高增益全差分 OTA”。agent 会从工程确认 PDK，优先向你确认负载和有效信号频带。若系统已有噪声预算，可再给出带内允许的输入电压噪声。已有 SMIC18 示例展示了同一台电路在 60、40、30 µV RMS 三个预算下如何选择尺寸、报告功耗和面积，以及何时应告诉你全部候选都超限。[查看实测、原理图与运行命令](../examples/smic18-ota-sizing/OTA.md#输入噪声会怎样改变选型)
