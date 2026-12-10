@@ -20,7 +20,13 @@ def svg(s,d):
   out.append('<text x="%g" y="%g" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="%s">%s</text>'%(x,y,'end' if side=='R' else 'start',html.escape(p['name'])))
  x,y=xy(s['width']/2,s['height']+.3);out.append('<text x="%g" y="%g" font-family="Times New Roman" font-size="15" fill="#216038" text-anchor="middle">%s</text></svg>'%(x,y,s['cell']));return '\n'.join(out)+'\n'
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args();d=load();a.out.mkdir(parents=True,exist_ok=True)
- for s in d['symbols']:(a.out/(s['cell']+'.svg')).write_text(svg(s,d),encoding='utf8')
- print('REFERENCE_SVG_CREATED',len(d['symbols']),'Native OA/GUI verification is separate.')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--data', type=Path, help='Symbol catalog JSON (default: historical CTDSM18)')
+    args = parser.parse_args()
+    catalog = load(args.data) if args.data else load()
+    args.out.mkdir(parents=True, exist_ok=True)
+    for symbol in catalog['symbols']:
+        (args.out / (symbol['cell'] + '.svg')).write_bytes(svg(symbol, catalog).encode('utf-8'))
+    print('REFERENCE_SVG_CREATED', len(catalog['symbols']), 'Native OA/GUI verification is separate.')
 if __name__=='__main__':main()

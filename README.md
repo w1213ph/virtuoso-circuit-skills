@@ -14,9 +14,9 @@
 
 ### Virtuoso 原生示例：两级全差分 OTA
 
-![SMIC18 两级全差分 OTA 的 Virtuoso 原生原理图，差分通路在上，偏置和共模反馈在下](examples/smic18-ota-sizing/ota.png)
+![SMIC18 两级全差分 OTA 的 Virtuoso 原生原理图，偏置与共模反馈在左，差分主路水平到输出](examples/smic18-ota-sizing/ota.png)
 
-从左侧差分输入，沿跨导级和第二级读到右侧两路输出，正负支路同高直连。输出级旁边的共模反馈从两路输出取样，和 `VCM` 比较后把 `PG` 送回输入级。带载父级的 `INP`、`INN` 水平向左，底部 `VCM`、`VSS` 各自向下，两路输出各接 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
+从差分输入沿跨导级和两只 `Av` 三角形读到右侧两路输出，正负支路同高直连。左侧的共模反馈从同名短线取得两路输出，和 `VCM` 比较后把 `PG` 送到输入级。带载父级的 `INP`、`INN` 水平向左，底部 `VCM`、`VSS` 各自向下，两路输出各接 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
 
 ### 从简单功能 symbol 开始看
 
@@ -44,6 +44,8 @@
 4. **能复查结论。** 给出工作条件、测量节点、目标、测值、失败工况和原始结果。片内占地用实际器件尺寸与阵列总量估算。[验收清单](skills/paper-to-virtuoso/references/acceptance.md) · [器件尺寸规则](skills/paper-to-virtuoso/references/physical-sizing.md)
 
 ## 看参考图与技术文档
+
+混频器、放大器、OTA、电流镜和传输门可按功能查图形、引脚和复用命令。[经典 symbol 基本库](skills/paper-to-virtuoso/references/classic-symbols.md)
 
 从仓库根目录运行下面的命令，打开 `build/reference` 中的 SVG 即可查看 18 个参考 symbol，使用 Python 3.9+。
 

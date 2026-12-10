@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="900" viewBox="0 0 1100 900">
+<rect width="100%" height="100%" fill="white"/>
+<polyline points="300,700 800,550 800,350 300,200 300,700" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="100,325 300,325" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="100,575 300,575" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="800,387.5 1000,387.5" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="800,512.5 1000,512.5" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="550,100 550,275" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="550,800 550,625" fill="none" stroke="#287740" stroke-width="2"/>
+<text x="362.5" y="325" font-family="Times New Roman" font-size="35" fill="#216038" text-anchor="middle" dominant-baseline="middle">+</text>
+<text x="362.5" y="575" font-family="Times New Roman" font-size="35" fill="#216038" text-anchor="middle" dominant-baseline="middle">-</text>
+<text x="537.5" y="450" font-family="Times New Roman" font-size="40" fill="#216038" text-anchor="middle" dominant-baseline="middle">gm</text>
+<text x="737.5" y="387.5" font-family="Times New Roman" font-size="25" fill="#216038" text-anchor="middle" dominant-baseline="middle">+</text>
+<text x="737.5" y="512.5" font-family="Times New Roman" font-size="25" fill="#216038" text-anchor="middle" dominant-baseline="middle">-</text>
+<rect x="97" y="322" width="6" height="6" fill="#c53e32"/>
+<text x="112.5" y="312.5" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">INP</text>
+<rect x="97" y="572" width="6" height="6" fill="#c53e32"/>
+<text x="112.5" y="562.5" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">INN</text>
+<rect x="997" y="384.5" width="6" height="6" fill="#c53e32"/>
+<text x="987.5" y="375" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="end">OUTP</text>
+<rect x="997" y="509.5" width="6" height="6" fill="#c53e32"/>
+<text x="987.5" y="500" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="end">OUTN</text>
+<rect x="547" y="97" width="6" height="6" fill="#c53e32"/>
+<text x="562.5" y="125" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">VDD</text>
+<rect x="547" y="797" width="6" height="6" fill="#c53e32"/>
+<text x="562.5" y="775" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">VSS</text>
+<text x="550" y="40" font-family="Times New Roman" font-size="15" fill="#216038" text-anchor="middle">CLASSIC_OTA_DIFF</text></svg>

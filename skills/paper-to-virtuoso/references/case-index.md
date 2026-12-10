@@ -8,6 +8,7 @@
 
 | 要检查的内容 | 入口 |
 |---|---|
+| 查混频器、放大器、OTA、电流镜或传输门的经典画法 | [经典 symbol 基本库](classic-symbols.md) |
 | 在多个底部端口上独立向下引线 | [SMIC18 全差分 OTA 实际带载父级](../../../examples/smic18-ota-sizing/bench.png) · [CMFB 的三个底部端口](../../../examples/smic18-ota-sizing/cmfb-symbol.png) |
 | 看一个功能 symbol、核心和实际实例的关系 | [SMIC18 偏置镜](../../../examples/smic18-bias-mirror/README.md) · [原生六管 OTA](../../../examples/engineering-ota/README.md) |
 | 看系统级分层与专用逻辑图形 | [CTDSM18 历史案例](../../../examples/ctdsm18/README.md) · [18 个 symbol 的几何数据](../assets/ctdsm18-symbols.json) · [父级布局数据](../assets/ctdsm18-layouts.json) |

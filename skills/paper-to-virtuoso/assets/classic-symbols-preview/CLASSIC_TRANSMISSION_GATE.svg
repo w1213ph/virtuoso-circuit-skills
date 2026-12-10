@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="800" viewBox="0 0 1100 800">
+<rect width="100%" height="100%" fill="white"/>
+<polyline points="100,400 250,400" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="850,400 1000,400" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="250,425 250,375" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="850,425 850,375" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="250,375 400,375 400,325 700,325 700,375 850,375" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="250,425 400,425 400,475 700,475 700,425 850,425" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="400,275 700,275" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="400,525 700,525" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="550,100 550,275" fill="none" stroke="#287740" stroke-width="2"/>
+<ellipse cx="550" cy="562.5" rx="12.5" ry="12.5" fill="white" stroke="#287740" stroke-width="2"/>
+<polyline points="550,550 550,525" fill="none" stroke="#287740" stroke-width="2"/>
+<polyline points="550,700 550,575" fill="none" stroke="#287740" stroke-width="2"/>
+<text x="650" y="237.5" font-family="Times New Roman" font-size="25" fill="#216038" text-anchor="middle" dominant-baseline="middle">n</text>
+<text x="650" y="562.5" font-family="Times New Roman" font-size="25" fill="#216038" text-anchor="middle" dominant-baseline="middle">p</text>
+<rect x="97" y="397" width="6" height="6" fill="#c53e32"/>
+<text x="112.5" y="387.5" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">A</text>
+<rect x="997" y="397" width="6" height="6" fill="#c53e32"/>
+<text x="987.5" y="387.5" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="end">B</text>
+<rect x="547" y="97" width="6" height="6" fill="#c53e32"/>
+<text x="562.5" y="125" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">EN</text>
+<rect x="547" y="697" width="6" height="6" fill="#c53e32"/>
+<text x="562.5" y="675" font-family="Times New Roman" font-size="12.5" fill="#c53e32" text-anchor="start">ENB</text>
+<text x="550" y="40" font-family="Times New Roman" font-size="15" fill="#216038" text-anchor="middle">CLASSIC_TRANSMISSION_GATE</text></svg>

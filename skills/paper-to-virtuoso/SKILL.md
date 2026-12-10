@@ -14,7 +14,7 @@ description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF �
 | 从需求或论文设计 | [需求和工程搭建的阶段](references/paper-reproduction.md) | 查实际 PDK、端序、CDF 和 gm/ID 时读[电气与器件表征](references/electrical.md)，补辅助模块时读[工程电路](references/engineering-circuits.md)。 |
 | 选尺寸、迁移工艺 | [器件表征](references/electrical.md#初用工艺时先做器件表征) | 分别按[偏置设计](references/bias-design.md)与[片内尺寸预算](references/physical-sizing.md)查当前器件。 |
 | 定位失败或优化 | [优化方法](references/optimization.md) | 固定基线与测试条件，再用[案例索引](references/case-index.md)查相同拓扑。确需排错时，按现象查[经验条目](references/lessons.md)。 |
-| 新建或整理 schematic/symbol | [原理图走线](references/drawing.md) | 画 symbol 读[功能与接口](references/symbols.md)，整理晶体管级图读[工程原理图](references/engineering-schematic.md)。在实际父级核对变换后的端口和首段线。 |
+| 新建或整理 schematic/symbol | [经典 symbol 基本库](references/classic-symbols.md) · [原理图走线](references/drawing.md) | 对照[功能与接口](references/symbols.md)，整理晶体管级图读[工程原理图](references/engineering-schematic.md)。在实际父级核对变换后的端口和首段线。 |
 | 跑前仿与核对证据 | [仿真与测量定义](references/simulation.md) | 从 [命令索引](../../docs/TOOLS.md) 定位需要的复算、扫角或只读回读。 |
 | 迁移 Maestro、改名或只读导出 | [迁移与导出](references/migration.md) | 根据用户要求保存并核对设置、历史、视图与原生网表。 |
 

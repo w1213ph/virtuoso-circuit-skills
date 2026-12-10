@@ -30,7 +30,18 @@ def emit(library,lib_path,tech,d):
  out+=['printf("VCS_PASS NATIVE_REFERENCE_SYMBOLS '+str(len(d['symbols']))+'\\n") t))','unless(errset(vcsCreateSymbols() t) error("Reference creation failed; inspect only its isolated library"))']
  return '\n'.join(out)+'\n'
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--library',required=True);p.add_argument('--lib-path',required=True);p.add_argument('--tech-library',required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();s=emit(a.library,a.lib_path,a.tech_library,load());a.out.parent.mkdir(parents=True,exist_ok=True)
- if a.out.exists() and a.out.read_text(encoding='utf8')!=s:raise SystemExit('Output exists with different contents; choose another name')
- a.out.write_text(s,encoding='utf8');print('SKILL_GENERATED_NOT_EXECUTED',a.out)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--library', required=True)
+    parser.add_argument('--lib-path', required=True)
+    parser.add_argument('--tech-library', required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--data', type=Path, help='Symbol catalog JSON (default: historical CTDSM18)')
+    args = parser.parse_args()
+    catalog = load(args.data) if args.data else load()
+    source = emit(args.library, args.lib_path, args.tech_library, catalog)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.out.exists() and args.out.read_text(encoding='utf8') != source:
+        raise SystemExit('Output exists with different contents; choose another name')
+    args.out.write_text(source, encoding='utf8')
+    print('SKILL_GENERATED_NOT_EXECUTED', args.out)
 if __name__=='__main__':main()
