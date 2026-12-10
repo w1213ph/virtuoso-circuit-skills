@@ -9,6 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 sys.path[:0] = [str(EXAMPLES / "cross-pdk-current-mirror"), str(EXAMPLES / "sky130-current-mirror")]
 
 import mos_table
+import matching
 import native
 import preview
 import project
@@ -62,7 +63,37 @@ class CrossPdkSizingTests(unittest.TestCase):
         self.assertEqual(list(preview.views("gf180", data)), [])
         section = project.process_section("gf180", data, {})
         self.assertIn("没有可仿真的候选", section)
+        self.assertIn("未验证局部失配", section)
         self.assertNotIn("<img", section)
+
+    def test_mismatch_judges_the_whole_range_and_rejects_an_uncalibrated_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "currents.dat"
+            vectors = ["i(vnominal)", "i(vzero)", "i(vplus)", "i(vminus)", "i(vsample)"]
+            header = "voltage " + " ".join(vectors) + "\n"
+            rows = ["{:.2f} 8.4e-6 8.4e-6 8.6e-6 8.2e-6 {}".format(
+                (40+i)/100, "8.8e-6" if i == 80 else "8e-6") for i in range(81)]
+            path.write_text(header + "\n".join(rows), encoding="utf-8")
+            worst, midpoint, zero, plus, minus = matching.sample_errors(path, vectors, {"reference_uA": 8}, 5, True)
+            self.assertAlmostEqual(worst[0], 10)
+            self.assertAlmostEqual(midpoint[0], 0)
+            self.assertAlmostEqual(zero, 5)
+            self.assertGreater(plus, 0)
+            self.assertLess(minus, 0)
+            with self.assertRaisesRegex(ValueError, "Zero mismatch"):
+                matching.sample_errors(path, vectors, {"reference_uA": 8}, 6, True)
+            path.write_text(header + "\n".join(rows).replace("8.6e-6", "8.4e-6"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Local threshold perturbation"):
+                matching.sample_errors(path, vectors, {"reference_uA": 8}, 5, True)
+
+    def test_missing_gf180_statistics_and_sky130_dc_failure_remain_explicit(self):
+        counts = dict(samples=200, dc_passing=200)
+        report = {"matching": {"sky130": {"short": {"tt": counts, "ff": dict(counts, dc_passing=52), "ss": counts}},
+                               "gf180": "not_evaluated"}}
+        self.assertIn("有样本超差", matching.status(report, "sky130", "short"))
+        self.assertIn("FF 52/200", matching.status(report, "sky130", "short"))
+        self.assertEqual(matching.status(report, "sky130", "long"), "未验证局部失配")
+        self.assertEqual(matching.status(report, "gf180", "short"), "未验证局部失配")
 
     def test_duplicate_grid_points_share_one_design_and_keep_the_lookup_row(self):
         rows = [dict(polarity="N", length_um=l, vds_V=0.65, vbs_V=0, gm_id_per_V=14.8,

@@ -16,7 +16,7 @@
 
 ![SMIC18 两级全差分 OTA 的 Virtuoso 原生原理图，差分通路在上，偏置和共模反馈在下](examples/smic18-ota-sizing/ota.png)
 
-主通路从左侧差分输入，经输入级和第二级到右侧差分输出。偏置和 CMFB 放在下方，`PG` 反馈用实体线回到输入级。在带载父级，`INP`、`INN` 水平向左，底部 `VCM`、`VSS` 各自竖直向下。每路输出接 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
+从左侧差分输入，沿跨导级和第二级读到右侧两路输出，正负支路同高直连。输出级旁边的共模反馈从两路输出取样，和 `VCM` 比较后把 `PG` 送回输入级。带载父级的 `INP`、`INN` 水平向左，底部 `VCM`、`VSS` 各自向下，两路输出各接 2 pF。[差分 OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [共模反馈 symbol](examples/smic18-ota-sizing/cmfb-symbol.png) · [实际带载测试台](examples/smic18-ota-sizing/bench.png) · [打开和复测整机](examples/smic18-ota-sizing/OTA.md)
 
 ### 从简单功能 symbol 开始看
 
@@ -25,6 +25,8 @@
 没有 Cadence 时可用开源采样例练习读图，沿 `OUT` 经过传输门找到实际采样节点 `SAMPLE`。[Xschem 采样 symbol 和测试台](examples/sky130-adc-driver/README.md#怎样在采样电容上验收)
 
 ## 按电路类型选案例
+
+从 [分层案例索引](skills/paper-to-virtuoso/references/case-index.md) 按电路类型或现象进入对应章节。新建设计时用 [任务初始化](docs/TOOLS.md#建立一份任务记录) 生成项目自己的 `TASK.md`，在同一页找到规格、工程入口和验证证据。
 
 | 电路 | 图纸和结果能帮助你核对什么 |
 |---|---|
@@ -37,7 +39,7 @@
 ## 怎样验收交付
 
 1. **能打开。** 记录 EDA、库名、cell 和 view，或者 Xschem 工程入口。核心、symbol 和测试台应能分别打开。
-2. **能读懂。** 主输入优先放左，输出放右，电源在上，地或负电源在下。父级的首段导线从实际引脚正交向外，左边水平向左，底部竖直向下。文字与相邻引线留出空间。[原理图走线](skills/paper-to-virtuoso/references/drawing.md) · [功能 symbol](skills/paper-to-virtuoso/references/symbols.md)
+2. **能读懂。** 在实际父级的常用缩放下一眼认出功能，并能从输入沿功能图形走到输出，找到关键控制或反馈。下钻后能找到成对器件、负载和补偿支路。父级导线从实际引脚正交向外，左边水平向左，底部竖直向下。[原理图走线](skills/paper-to-virtuoso/references/drawing.md) · [功能 symbol](skills/paper-to-virtuoso/references/symbols.md)
 3. **能核对电气。** 回读器件、参数、端序与网络。纯重排比较前后原生网表，图面另看核心全图、局部和直接父级。[工程原理图规范](skills/paper-to-virtuoso/references/engineering-schematic.md)
 4. **能复查结论。** 给出工作条件、测量节点、目标、测值、失败工况和原始结果。片内占地用实际器件尺寸与阵列总量估算。[验收清单](skills/paper-to-virtuoso/references/acceptance.md) · [器件尺寸规则](skills/paper-to-virtuoso/references/physical-sizing.md)
 

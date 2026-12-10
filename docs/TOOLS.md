@@ -25,10 +25,10 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 | `run_native.py` | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
 | `render_symbols.py` | 仓库自带参考数据 | 18 个 SVG 预览 |
 | `emit_symbols.py` | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
-| `new_task.py` | 项目前缀、任务类型、新目录 | 待填写的需求、验收记录、前仿计划和分类目录 |
+| `new_task.py` | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
 | `check_prelayout.py` | 前仿计划、输入文件、证据；带内噪声可声明原始 CSV 及物理单位 | 复算积分噪声、检测过期或不相容的证据，比较同条件的候选 |
 | `audit_electrical.py` | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
-| `compare_netlists.py` | 两份原生 Spectre 网表 | 保留子电路范围与端序的文本比较结果 |
+| `compare_netlists.py` | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
 | `scripts/check_repo.py` | 当前仓库文件 | 本地链接、参考数据、发布文件与哈希检查 |
 
 比较器入口位于 `examples/dynamic-comparator/`。通用工具位于 `skills/paper-to-virtuoso/scripts/`，可用 `--help` 查看参数。仓库检查脚本直接运行。
@@ -156,11 +156,17 @@ python skills/paper-to-virtuoso/scripts/new_task.py --project AFE --mode paper -
 python skills/paper-to-virtuoso/scripts/new_task.py --project AFE --mode design --brief "传感器放大器要在 ADC 的采样窗口内建立，实际负载待确认。" --out work/afe-design
 ```
 
+已确定电路类别时可加 `--family`。例如下面的任务会预填复制倍率、输出顺从范围、电源和温度范围、失配判据、开启时间等待确认问题。具体数值由实际工程及用户需求确定。
+
+```sh
+python skills/paper-to-virtuoso/scripts/new_task.py --project ADC_BIAS --mode design --family bias-mirror --brief "给 ADC 复制 8 µA 参考电流。" --out work/adc-bias
+```
+
 生成内容：
 
 ```text
 work/afe/
-  TASK.md                 任务入口
+  TASK.md                 项目索引，按阶段链接规格、工程与证据
   requirements.json       待填写的需求
   acceptance.json         待填写的验收结果
   DESIGN_PLAN.md          paper/design 的阶段、机制、接口和验证记录
@@ -175,6 +181,8 @@ work/afe/
 ```
 
 `EMPTY_TASK_CREATED` 表示记录目录创建完成。电气修改和仿真字段初始为 `false`，按用户当前请求记录实际范围。`acceptance.json` 带本任务项目前缀和模式，各项初始待验证。继续任务时直接读取已有目录。设计记录按[工程流程](../skills/paper-to-virtuoso/references/paper-reproduction.md)填写，候选表按[优化方法](../skills/paper-to-virtuoso/references/optimization.md)使用。
+
+已有项目重新接手时，从 `TASK.md` 打开相关文件。整理成公开案例时，把一条 Markdown 工程入口加到[案例索引](../skills/paper-to-virtuoso/references/case-index.md)，公共仓库检查会核对登记。
 
 ## 核对和比较前仿记录
 
@@ -229,7 +237,7 @@ python skills/paper-to-virtuoso/scripts/audit_electrical.py --before work/afe/be
 python skills/paper-to-virtuoso/scripts/compare_netlists.py --before work/afe/before.scs --after work/afe/after.scs
 ```
 
-成功输出 `PROVIDED_NATIVE_NETLIST_TEXT_EQUIVALENT`。保留模型加载和语言指令的相对次序。差异时输出 diff 并返回非零退出码。模型与 include 文件本身另以本次运行的依赖记录核对。
+成功输出 `PROVIDED_NATIVE_NETLIST_TEXT_EQUIVALENT`。同时识别 Spectre 的 `subckt` 和 SPICE 的 `.subckt`，按实际所属子电路比较器件，保留端序、模型加载、语言指令和 SPICE 控制块中的执行次序。参数排列不同仍会作为文本差异显示。差异返回 `1`，子电路未闭合等输入错误返回 `2`。模型与 include 文件本身仍按运行的依赖记录核对。
 
 若本次明确重命名了 cell，创建经审阅的 `work/afe/cell-map.json`：
 
@@ -237,7 +245,7 @@ python skills/paper-to-virtuoso/scripts/compare_netlists.py --before work/afe/be
 {"cells": {"OLD_OTA": "AFE_OTA", "OLD_TOP": "AFE_TOP"}}
 ```
 
-给上面两个比较命令加 `--cell-map work/afe/cell-map.json`。回读比较还支持 `libraries` 映射；网表只映射 master 名，不能随意重命名信号来消除差异。确需比较 PCell 自动编号时，按实际前缀使用 `--pcell-prefix`，比较器仍保留完整定义和参数。
+回读和 Spectre 网表比较可加 `--cell-map work/afe/cell-map.json`。回读还支持 `libraries` 映射，网表映射针对 master 名。Spectre PCell 自动编号可用实际前缀 `--pcell-prefix` 比较，保留完整定义和参数。SPICE 比较保留实际名称及参数。
 
 ## 检查仓库与工具
 

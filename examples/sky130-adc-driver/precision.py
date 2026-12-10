@@ -37,6 +37,22 @@ def dc_transfer(folder, req, vdd):
     return {"points": points, "worst_input_V": worst["input_V"], "worst_abs_mV": abs(worst["signed_error_mV"])}
 
 
+def dc_components(transfer):
+    """Split a verified transfer over its measured interval using an endpoint fit."""
+    points = transfer["points"]
+    low, high = points[0], points[-1]
+    lo, hi = low["input_V"], high["input_V"]
+    first = low["sample_V"]
+    gain = (high["sample_V"] - first) / (hi - lo)
+    midpoint = (lo + hi) / 2
+    offset = first + gain * (midpoint - lo) - midpoint
+    residual, at = max((abs(point["sample_V"] - (first + gain * (point["input_V"] - lo))), point["input_V"])
+                       for point in points)
+    return {"input_interval_V": [lo, hi], "fit_midpoint_offset_mV": 1000 * offset,
+            "fit_gain_error_pct": 100 * (gain - 1), "max_fit_residual_mV": 1000 * residual,
+            "residual_at_input_V": at}
+
+
 def modified(base, *, extra=None, switch=1):
     result = copy.deepcopy(base)
     devices = result["devices"]

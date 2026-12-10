@@ -18,11 +18,11 @@
 <h1>ADC 偏置电流镜</h1>
 <p>$purpose</p>
 <p>IREF 端复制外部 <strong>$current µA</strong> 参考电流，参考端接 <strong>$load fF</strong>。IOUT 从 0.40 V 扫到 1.20 V，误差上限为 <strong>$error%</strong>。固定 IOUT 为 0.80 V，参考电流升至 99% 后，输出应在 <strong>$deadline ns</strong> 内进入并保持在其稳态值的 ±1%。</p>
-<p>两管总栅面积取 2WL。每种工艺分别扫器件表、建候选并做三个工况的前仿，再从本次实测尺寸中选栅面积最小的达标者。<a href="evidence/RESULTS.md">全部候选与原始数据</a> · <a href="evidence/requirements.json">本次规格</a></p>
+<p>每种工艺先按 TT、SS、FF 的直流误差和开启时间筛选，再比较通过者的两管总栅面积 2WL。面积是尺寸排序依据。随机失配需要用单独的样本验证，GF180 本例缺少局部失配数据。<a href="evidence/RESULTS.md">全部候选与原始数据</a> · <a href="evidence/requirements.json">本次规格</a></p>
 $processes
 <section>
 <h2>在自己电脑上复算</h2>
-<p>在解压目录打开终端，用 Python 3 运行下面的命令。它从器件扫描、父级网表和仿真波形重算选型。返回码 0 表示两个工艺均有达标解，1 表示至少一边在本次范围内无解，2 表示证据或运行有误。</p>
+<p>在解压目录打开终端，用 Python 3 复算确定性选型和包中已有的局部失配统计。返回码 0 表示两种工艺均有确定性通过者，1 表示至少一种工艺在本次搜索中没有确定性通过者，2 表示证据或运行有误。失配结论见各工艺的样本计数。</p>
 <pre><code>python bias.py</code></pre>
 <h3>换一组指标重新设计</h3>
 <p>把新需求交给 agent，让它更新工程根目录的 <a href="my-bias.json">my-bias.json</a>。在装有 Python 3、Xschem 和 ngspice 的 Linux 上运行以下命令。首次生成会下载校验过的公开模型，<code>my-design</code> 应为新目录。</p>

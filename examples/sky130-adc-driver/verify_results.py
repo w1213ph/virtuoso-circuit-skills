@@ -110,6 +110,7 @@ def verify(out, *, detailed=False):
                 static=precision.dc_transfer(dc,r,vdd)
                 measurements[corner]["dc"]=static
                 require(static==read(folder/"measurement.json")["dc"],"Static transfer does not match raw levels")
+                measurements[corner]["dc_components"]=precision.dc_components(static)
                 values[corner+".dc.transfer"]=static["worst_abs_mV"]
             for edge,m in dynamics["edges"].items():
                 for phase in ("track","hold"):
@@ -173,8 +174,17 @@ def verify(out, *, detailed=False):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("out",type=Path)
+    cli.add_argument("--static", action="store_true", help="Replay offset, gain and residual from an optimized run's DC sweep")
     args=cli.parse_args()
     try:
-        print(json.dumps(verify(args.out),indent=2))
+        result = verify(args.out, detailed=args.static)
+        if args.static:
+            require("optimization" in result, "Static decomposition requires the nine-level sweep from an optimized run")
+            static = {
+                name: {corner: measured["dc_components"] for corner, measured in row["measurements"].items()}
+                for name, row in result["variants"].items()
+            }
+            result = dict(status=result["status"], selected=result["selected"], static=static)
+        print(json.dumps(result,indent=2))
     except (OSError,ValueError,KeyError) as exc:
         cli.exit(1,str(exc)+"\n")

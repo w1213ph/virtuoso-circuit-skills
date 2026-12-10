@@ -41,9 +41,10 @@ def views(folder, site, sizes):
     pin_maps = interfaces(sizes)
     recorded = (folder / "build.il").read_text(encoding="utf-8")
     if recorded != script:
-        # Older archives used the same devices and wires with different note coordinates.
-        legacy, _ = sources(pdk, dict(sizes, legacy_passive_notes=True))
-        if recorded != legacy:
+        # Preserve strict source checking for both note placements in old archives.
+        legacy = (sources(pdk, variant, archived_symbols=True)[0]
+                  for variant in (sizes, dict(sizes, legacy_passive_notes=True)))
+        if recorded not in legacy:
             raise ValueError("Native drawing source differs from the frozen sizes")
     log = (folder / "build.log").read_text(encoding="utf-8", errors="replace")
     if "FDOTA_BUILD_OK" not in log:

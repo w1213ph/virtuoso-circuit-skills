@@ -5,6 +5,7 @@
 1. 先确认用户要设计、优化、改图、迁移还是只读核对。已有工程继续沿用保存状态、实际工艺和本机连接配置。
 2. 打开 [paper-to-virtuoso Skill](skills/paper-to-virtuoso/SKILL.md)，只沿当前任务对应的入口读。任务已经给出案例或文件时，直接定位相关章节。
 3. 按当前步骤追加资料和命令。需要查案例时，先搜[案例索引](skills/paper-to-virtuoso/references/case-index.md)的标题或电路型号，再打开一个匹配案例。
+4. 新工程从其 `TASK.md` 进入。新增公开案例时，在案例索引的相应类别填一条入口，链接到案例自己的工程说明和证据。
 
 首页服务第一次使用的人。设计提示见 [AI_START.md](docs/AI_START.md)，命令按用途查 [TOOLS.md](docs/TOOLS.md)。
 

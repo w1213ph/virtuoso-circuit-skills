@@ -114,6 +114,13 @@ def variant_section(result, name, out, images, xschem):
         parts.append('<p>开关导通时，三工况静态扫描的最大误差为 {:.4f} mV，位于 {}、输入 {:g} V。'
                      '<a href="{}/{}/dc/dc.dat">九个输入电平的原始电压</a></p>'.format(
                          row["static_mV"],row["static_corner"].upper(),row["static_input_V"],base,row["static_corner"]))
+        parts.append('<table><thead><tr><th>工况</th><th>拟合中点偏移 (mV)</th><th>斜率误差 (%)</th>'
+                     '<th>端点线最大残差 (mV)</th></tr></thead><tbody>')
+        for corner, measured in case["measurements"].items():
+            split = measured["dc_components"]
+            parts.append('<tr><td>{}</td><td>{:+.4f}</td><td>{:+.4f}</td><td>{:.4f}</td></tr>'.format(
+                corner.upper(), split["fit_midpoint_offset_mV"], split["fit_gain_error_pct"], split["max_fit_residual_mV"]))
+        parts.append('</tbody></table><p>端点拟合覆盖所测输入区间。动态采样和保持误差仍按瞬态波形验收。</p>')
     parts.append('<ul>')
     for label, (corner, edge, value) in (("关断前电容误差", track), ("保持窗口内最大电容误差", hold)):
         parts.append('<li>{}最大为 <strong>{:.4f} mV</strong>，{} 工况、{}步阶，限值 {:g} mV。'

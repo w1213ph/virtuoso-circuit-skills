@@ -3,6 +3,7 @@ import math
 from pathlib import Path
 
 from schematic import MOS_MASTERS, draw_wire, note, pin, place, pt, q, view_procedure
+from symbol_graphics import symbol_graphics
 
 
 LIB = "FDOTA18_BENCH"
@@ -123,6 +124,21 @@ class Drawing:
 
 
 def symbol(cell,interface=INTERFACE):
+    pins = interface[cell]
+    ops = symbol_graphics(cell, pins)
+    for name, (direction, (x, y), _) in pins.items():
+        ops.append("cmpSymbolPin({} {} list({} {}))".format(q(name), q(direction),
+                   pt(x - 0.0125, y - 0.0125), pt(x + 0.0125, y + 0.0125)))
+    ops.append('dbCreateRect(cv list("instance" "drawing") list(0:0 4:3))')
+    order = "list(" + " ".join(q(n) for n in pins) + ")"
+    ops.extend(['dbReplaceProp(cv "portOrder" "ILList" {})'.format(order),
+                'unless(schSymbolToPinList({} {} "symbol") error("Missing symbol"))'.format(q(LIB), q(cell)),
+                'unless(equal(schGetPinOrder(cv) {}) error("Incorrect symbol port order"))'.format(order)])
+    return ops
+
+
+def legacy_symbol(cell, interface):
+    """Reproduce the archived build source during strict verification."""
     ops = []
 
     def line(*points):
@@ -416,15 +432,16 @@ def ground(d, x, y, name):
     d.wire((x, y), (x, y-0.625))
 
 
-def sources(pdk, sizes):
+def sources(pdk, sizes, *, archived_symbols=False):
     scripts = [(SHARED / "native_helpers.il").read_text(encoding="utf-8")]
     expected, calls = {}, []
+    draw_symbol = legacy_symbol if archived_symbols else symbol
     for i, (cell, draw) in enumerate(((BIAS,bias), (INPUT,input_stage), (OUTPUT,output_stage), (CMFB,common_mode),
                                       (CORE,amplifier), (PROBED,amplifier), (TB,bench))):
         d = Drawing(cell, pdk, sizes)
         draw(d)
         expected[cell] = d.instances
-        for view, ops in ([("schematic", d.ops)] if cell == TB else [("schematic", d.ops), ("symbol", symbol(cell,d.interface))]):
+        for view, ops in ([("schematic", d.ops)] if cell == TB else [("schematic", d.ops), ("symbol", draw_symbol(cell,d.interface))]):
             proc = "fdView{}{}".format(i, view)
             scripts.append(view_procedure(proc, cell, view, ops, LIB))
             calls.append(proc+"()")

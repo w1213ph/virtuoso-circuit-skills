@@ -86,7 +86,8 @@ jobs:
           if not custom:
               assert measured == 0 and all(p["selected"] for p in report["processes"].values())
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(("两种工艺各有达标尺寸。" if not measured else "本次规格有工艺未找到达标尺寸。") + "\n\n")
+              f.write(("两种工艺各有通过确定性筛选的尺寸。" if not measured else
+                       "本次规格有工艺未找到通过确定性筛选的尺寸。") + "\n\n")
               f.write("下载 `adc-bias-project` 后解压，打开 `index.html` 看图，在工程根目录运行 `python bias.py` 从原始数据复算。\n\n")
               f.write(re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", (out / "RESULTS.md").read_text()))
           PY
@@ -158,6 +159,12 @@ jobs:
           out = Path("work/first-use-project/evidence")
           report = json.loads((out / "summary.json").read_text())
           assert report["requirements"] == req
+          assert report["matching"]["gf180"] == "not_evaluated"
+          selected = report["processes"]["sky130"]["selected"]
+          matching = report["matching"]["sky130"][selected]
+          assert set(matching) == {"tt", "ss", "ff"}
+          assert all(case["samples"] == 200 for case in matching.values())
+          assert any(case["dc_passing"] < case["samples"] for case in matching.values())
           for proc, data in report["processes"].items():
               name = data["selected"] or data["diagnostic"]
               bench = (out / proc / name / "views/TB_BIAS_MIRROR.spice").read_text().lower()

@@ -12,6 +12,7 @@ SHARED = HERE.parent / "sky130-current-mirror"
 sys.path.insert(0, str(SHARED))
 
 import fetch_models
+import matching
 import mos_table
 import native
 import run as mirror
@@ -157,6 +158,17 @@ def markdown(report):
     return "\n".join(lines)
 
 
+def verify_matching(out, report, tool=None):
+    recipe = out / "matching-recipe.json"
+    if tool:
+        mos_table.save_json(recipe, matching.RECIPE)
+        mos_table.command([tool, "-n", "--version"], out, "matching-ngspice-version.txt")
+    if read_json(recipe) != matching.RECIPE:
+        raise ValueError("Mismatch recipe differs from the supported DC sweep and developed sample population")
+    report["matching"] = matching.evaluate(out, report, tool)
+    report["matching"]["ngspice_version_sha256"] = mirror.digest(out / "matching-ngspice-version.txt")
+
+
 def run(args):
     req, _defaults = mirror.load_requirements(args.requirements)
     if req.get("assumed_fields") or req["selection"] != "min_gate_area":
@@ -172,6 +184,8 @@ def run(args):
     if args.optimize:
         mos_table.save_json(out / "search.json", search.recipe())
     report = evaluate(out, req, tools, optimize=args.optimize)
+    if args.optimize:
+        verify_matching(out, report, tools["ngspice"])
     mos_table.save_json(out / "summary.json", report)
     (out / "RESULTS.md").write_text(markdown(report), encoding="utf-8")
     mos_table.save_json(out / "evidence.json", evidence_files(out))
@@ -188,6 +202,8 @@ def verify(out):
     if optimize and read_json(out / "search.json") != search.recipe():
         raise ValueError("Search recipe differs from the supported grid and sizing rules")
     report = evaluate(out, req, optimize=optimize)
+    if (out / "matching-recipe.json").exists():
+        verify_matching(out, report)
     if read_json(out / "summary.json") != json.loads(json.dumps(report)) or (
             out / "RESULTS.md").read_text(encoding="utf-8") != markdown(report):
         raise ValueError("Published result differs from the independent raw-data replay")
@@ -212,7 +228,8 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
     commands = parser.add_subparsers(dest="action")
     run_cli = commands.add_parser("run", help="Build native views, characterize both PDKs and simulate")
     run_cli.add_argument("--requirements", type=Path, default=requirements)
-    run_cli.add_argument("--optimize", action="store_true", default=optimize, help="Simulate all legal gm/ID candidates and select minimum passing gate area")
+    run_cli.add_argument("--optimize", action="store_true", default=optimize,
+                         help="Sweep legal candidates, shortlist by deterministic limits and screen SKY130 local DC mismatch")
     run_cli.add_argument("--sky130-models", type=Path, help="Offline upstream SKY130 inputs matching models.lock.json")
     run_cli.add_argument("--gf180-models", type=Path, help="Offline upstream GF180 tree matching gf180-models.lock.json")
     run_cli.add_argument("--out", type=Path, required=True, help="New output directory")
@@ -229,7 +246,10 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
         args.out = args.out.expanduser().resolve()
         if args.action == "open":
             view, qualified = locate_view(args.out, args.process, args.view)
-            print("{}: {}".format("PASS" if qualified else "OVER LIMIT", view), flush=True)
+            print("{}: {}".format("DETERMINISTIC PASS" if qualified else "DETERMINISTIC OVER LIMIT", view), flush=True)
+            report = read_json(args.out / "summary.json")
+            data = report["processes"][args.process]
+            print(matching.status(report, args.process, data["selected"] or data.get("diagnostic"), english=True), flush=True)
             if not args.locate:
                 xschem = mirror.resolve_tool(os.environ.get("XSCHEM", "xschem"))
                 env = dict(os.environ, MIRROR_SCHEMATIC_DIR=str(view.parent))
@@ -237,7 +257,7 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
             return 0
         summary = run(args) if args.action == "run" else verify(args.out)
         for proc, data in summary["processes"].items():
-            print(proc, "selected:", data["selected"], "| measured MOS points:", sum(data["points"].values()))
+            print(proc, "deterministic selection:", data["selected"], "| measured MOS points:", sum(data["points"].values()))
             name = data["selected"] or data.get("diagnostic")
             if name:
                 case = data["designs"][name]
@@ -246,10 +266,12 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
                 elapsed = ("{:.2f}".format(metrics["settling_ns"]) if metrics["settling_ns"] is not None
                            else ">{:.2f}".format(metrics["settling_lower_bound_ns"]))
                 print("  {} {} | pair gate area {:.2f} um^2 | error {:.3f}% ({}) | settling {} ns ({})".format(
-                    "PASS" if data["selected"] else "OVER LIMIT", name, case["sizing"]["mirror_pair_gate_area_um2"],
+                    "DETERMINISTIC PASS" if data["selected"] else "DETERMINISTIC OVER LIMIT", name, case["sizing"]["mirror_pair_gate_area_um2"],
                     case["worst_error_pct"], dc, elapsed, tran))
             elif "search" in summary:
                 print("  No candidate inside the allowed width range.")
+            print("  " + matching.status(summary, proc, name, english=True))
+        print("Exit code 0/1 reflects deterministic limits in both PDKs. The local mismatch screen covers DC current error only.")
         return 0 if summary["qualified_in_both"] else 1
     except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, subprocess.SubprocessError) as exc:
         parser.exit(2, str(exc) + "\n")

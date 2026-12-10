@@ -1,6 +1,10 @@
 import sys,unittest,copy
+import json
+import subprocess
+import tempfile
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'skills/paper-to-virtuoso/scripts'))
+SCRIPTS = Path(__file__).resolve().parents[1]/'skills/paper-to-virtuoso/scripts'
+sys.path.insert(0, str(SCRIPTS))
 from audit_electrical import compare
 from compare_netlists import canonical
 from symbol_data import load
@@ -17,7 +21,31 @@ class ElectricalContracts(unittest.TestCase):
   a=copy.deepcopy(self.d);a['ports'][0]['direction']='output';self.assertFalse(compare(self.d,a)['supplied_electrical_data_equal'])
  def test_missing_port_net_is_not_passed(self):
   a=copy.deepcopy(self.d);del a['ports'][0]['net']
-  with self.assertRaises(AssertionError):compare(self.d,a)
+  with self.assertRaisesRegex(ValueError, 'AMP.IP.*net'):compare(self.d,a)
+ def test_invalid_snapshot_is_rejected_with_python_optimization(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   source = Path(tmp)/'snapshot.json'
+   for failure in ('Duplicate instance AMP.M1', 'Invalid port direction'):
+    snapshot = copy.deepcopy(self.d)
+    if failure.startswith('Duplicate'):
+     snapshot['instances'].append(snapshot['instances'][0])
+    else:
+     snapshot['ports'][0]['direction'] = 'sideways'
+    source.write_text(json.dumps(snapshot), encoding='utf-8')
+    run = subprocess.run([sys.executable, '-B', '-O', str(SCRIPTS/'audit_electrical.py'),
+                          '--before', str(source), '--after', str(source)], capture_output=True, text=True)
+    with self.subTest(failure=failure):
+     self.assertEqual(run.returncode, 1)
+     self.assertIn(failure, run.stderr)
+     self.assertEqual(run.stdout, '')
+ def test_terminal_net_may_be_disconnected_but_must_be_present(self):
+  snapshot = copy.deepcopy(self.d)
+  terminal = snapshot['instances'][0]['terms'][0]
+  terminal['net'] = None
+  self.assertTrue(compare(snapshot,snapshot)['supplied_electrical_data_equal'])
+  del terminal['net']
+  with self.assertRaisesRegex(ValueError, 'Missing terminal net for AMP.M1.G'):
+   compare(snapshot,snapshot)
  def test_empty_electrical_snapshot_is_rejected(self):
   for empty_cells in ([], {}):
    with self.subTest(cells=empty_cells), self.assertRaises(ValueError):
@@ -29,6 +57,36 @@ class NetlistContracts(unittest.TestCase):
   a='subckt A A O\nX1 (A O) B\nends A\n';b='subckt NEW_A A O\nX1 (A O) NEW_B\nends NEW_A\n';self.assertEqual(canonical(a,{'A':'NEW_A','B':'NEW_B'}),canonical(b))
  def test_scope_is_preserved(self):
   a='subckt A I O\nR0 (I O) resistor r=1k\nends A\nsubckt B I O\nR0 (I O) resistor r=2k\nends B\n';b=a.replace('r=1k','r=TEMP').replace('r=2k','r=1k').replace('r=TEMP','r=2k');self.assertNotEqual(canonical(a),canonical(b))
+ def test_spice_subcircuit_scope_survives_reordering_and_continuation(self):
+  amplifier = '.SUBCKT AMP I O\nM1 O I 0 0 NMOS W=1u\n+ L=0.5u\n.ends amp\n'
+  buffer = '.subckt BUF I O\nM2 O I 0 0 PMOS W=2u L=0.5u\n.ends\n'
+  original = amplifier + buffer
+  rewrapped = buffer + amplifier.replace('\n+ ', ' ')
+  swapped = amplifier.replace('M1 O I 0 0 NMOS W=1u\n+ L=0.5u', 'M2 O I 0 0 PMOS W=2u L=0.5u')
+  swapped += buffer.replace('M2 O I 0 0 PMOS W=2u L=0.5u', 'M1 O I 0 0 NMOS W=1u L=0.5u')
+  self.assertEqual(canonical(original), canonical(rewrapped))
+  self.assertNotEqual(canonical(original), canonical(swapped))
+ def test_malformed_scopes_and_continuations_are_rejected(self):
+  for netlist, error in (
+      ('.subckt A P N\n.end', r'Unexpected SPICE .end'),
+      ('.subckt A P N\n.ends B', 'end name does not match'),
+      ('subckt A P N\nends B', 'end name does not match'),
+      ('.subckt', 'Missing or invalid subcircuit name'),
+      ('.ends A', 'Unexpected subcircuit ending'),
+      ('.subckt A P N\n.ends\n.subckt a P N\n.ends', 'Duplicate subcircuit'),
+      ('.subckt A P N\n.subckt B P N\n.ends\n.ends', 'Nested subcircuits'),
+      ('.subckt A P N\n', 'Unclosed subcircuit'),
+      ('.end\nR1 A 0 1k', 'Statement after SPICE .end'),
+      ('+ W=1u', 'Unexpected SPICE continuation'),
+      ('subckt A P \\', 'Unfinished netlist continuation'),
+  ):
+   with self.subTest(netlist=netlist), self.assertRaisesRegex(ValueError, error):
+    canonical(netlist)
+ def test_spice_control_order_is_preserved(self):
+  prefix = 'R1 A 0 1k\n.control\n'
+  suffix = '.endc\n.end\n'
+  self.assertNotEqual(canonical(prefix+'op\nwrdata out.dat v(a)\n'+suffix),
+                      canonical(prefix+'wrdata out.dat v(a)\nop\n'+suffix))
  def test_port_order_is_preserved(self):
   self.assertNotEqual(canonical('subckt A I O\nends A'),canonical('subckt A O I\nends A'))
  def test_dependency_order_is_preserved(self):

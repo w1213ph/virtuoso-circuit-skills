@@ -19,7 +19,7 @@ python3 examples/cross-pdk-current-mirror/transfer.py open sky130 bench --out wo
 python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out work/adc-bias-first-use
 ```
 
-`run` 和 `verify` 返回 `0` 时，两种工艺都找到达标尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，可以继续打开诊断图。返回 `2` 时，看命令输出中的输入、工具或证据问题。`open` 自动定位达标或诊断版，`--locate` 只打印可编辑文件路径。用 `work/adc-bias-first-use/RESULTS.md` 找到测量指标、限制工况以及要复算的原始数据。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
+`run` 和 `verify` 返回 `0` 时，两种工艺都找到通过确定性工况的尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，可以继续打开诊断图。返回 `2` 时，看命令输出中的输入、工具或证据问题。用 `work/adc-bias-first-use/RESULTS.md` 找到测量指标、限制工况以及要复算的原始数据。当前工具另对 SKY130 达到确定性规格的候选做局部失配直流检查，并记录 GF180 的统计证据状态。检查报告会分别说明确定性筛选和失配结果。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
 
 ### 先打开一份做好的电路
 

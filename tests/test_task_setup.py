@@ -1,13 +1,16 @@
 """Task setup is offline, leaves evidence unfilled and protects existing work."""
 import json
+import importlib.util
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'skills/paper-to-virtuoso/scripts/new_task.py'
+REPO = SCRIPT.parents[3]
 
 class TaskSetup(unittest.TestCase):
     def run_setup(self, mode, dest):
@@ -80,6 +83,43 @@ class TaskSetup(unittest.TestCase):
                 self.assertFalse(req['new_simulations_authorized'])
                 self.assertFalse((dest / 'prelayout.json').exists())
                 self.assertFalse((dest / 'optimization-candidates.csv').exists())
+                self.assertNotIn('(prelayout.json)', (dest / 'TASK.md').read_text(encoding='utf-8'))
+
+    def test_bias_project_index_links_current_files_and_records_unconfirmed_questions(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td) / 'bias'
+            result = subprocess.run([sys.executable, str(SCRIPT), '--project', 'ADC_BIAS', '--mode', 'design',
+                                     '--family', 'bias-mirror', '--brief', '给 ADC 复制 8 µA 参考电流。',
+                                     '--out', str(dest)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            task = (dest / 'TASK.md').read_text(encoding='utf-8')
+            self.assertIn('## 规格与工程', task)
+            self.assertIn('## 验证与证据', task)
+            for target in re.findall(r'\]\(([^)]+)\)', task):
+                self.assertTrue((dest / target).exists(), target)
+            record = json.loads((dest / 'requirements.json').read_text(encoding='utf-8'))
+            self.assertEqual(record['circuit_family'], 'bias-mirror')
+            questions = '\n'.join(record['open_questions'])
+            for topic in ('失配', '工艺角', '顺从电压', '计时起点'):
+                self.assertIn(topic, questions)
+            self.assertEqual(record['goals'], [])
+            self.assertFalse(record['new_simulations_authorized'])
+
+    def test_public_example_requires_a_local_document_in_case_index(self):
+        spec = importlib.util.spec_from_file_location('repo_index_check', REPO / 'scripts/check_repo.py')
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            example = root / 'examples/new-circuit'
+            example.mkdir(parents=True)
+            (example / 'README.md').write_text('# New circuit', encoding='utf-8')
+            index = root / 'skills/paper-to-virtuoso/references/case-index.md'
+            index.parent.mkdir(parents=True)
+            index.write_text('[External example](https://example.com/README.md)\n', encoding='utf-8')
+            self.assertEqual(check.unindexed_examples(root), ['new-circuit'])
+            index.write_text('[Local example](../../../examples/new-circuit/README.md#start)\n', encoding='utf-8')
+            self.assertEqual(check.unindexed_examples(root), [])
 
 if __name__ == '__main__':
     unittest.main()

@@ -6,6 +6,24 @@ sys.path.insert(0,str(ROOT/'skills/paper-to-virtuoso/scripts'))
 from symbol_data import load
 def files():
  return [p for p in ROOT.rglob('*') if p.is_file() and not any(x in ['.git','build','work','__pycache__','.venv'] for x in p.relative_to(ROOT).parts)]
+
+
+def unindexed_examples(root):
+    root = root.resolve()
+    index = root / 'skills/paper-to-virtuoso/references/case-index.md'
+    examples = root / 'examples'
+    referenced = set()
+    for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', index.read_text(encoding='utf-8')):
+        relative = link.strip('<>').split('#', 1)[0]
+        if not relative or re.match(r'\w+://|mailto:', relative):
+            continue
+        target = (index.parent / relative).resolve()
+        if target.suffix.lower() == '.md' and target.is_file() and examples in target.parents:
+            referenced.add(target.relative_to(examples).parts[0])
+    return sorted(case.name for case in examples.iterdir()
+                  if case.is_dir() and not case.name.startswith(('.', '_')) and case.name not in referenced)
+
+
 def main():
  bad=[];n=0
  patterns=[r'\b192\.168\.\d{1,3}\.\d{1,3}\b',r'/home/(?!USER/|user/|example/|YOUR_USER/)[A-Za-z0-9_.-]+/',r'[A-Z]:[\\/](?:Users|zotero|desktop)[\\/]',r'\b(?:github_pat_|ghp_)[A-Za-z0-9_]{25,}', '-----BEGIN '+'(?:OPENSSH |RSA |EC )?PRIVATE KEY-----']
@@ -22,6 +40,8 @@ def main():
     if not target or re.match(r'\w+://',target) or target.startswith('mailto:'):continue
     if not (p.parent/target).exists():bad.append([rel,'Missing link',target])
  d=load();assert len(d['symbols'])==18
+ for case in unindexed_examples(ROOT):
+  bad.append([f'examples/{case}', 'Missing documentation entry in case-index.md'])
  for p in [ROOT/'skills/paper-to-virtuoso/assets/ctdsm18-layouts.json',ROOT/'examples/ctdsm18/validation.json']:json.loads(p.read_text())
  manifest=ROOT/'MANIFEST.sha256'
  if manifest.exists():

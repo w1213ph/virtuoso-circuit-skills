@@ -95,13 +95,21 @@ class SamplingDriverTests(unittest.TestCase):
             rows = ["v-sweep " + " ".join(precision.DC_VECTORS)]
             for i in range(count):
                 v = .85 + .025*i
-                rows.append("{} {} {} {} 1.62 {} 1.62".format(v,v,v,v-(.003 if i==4 else .001),clkb))
+                sample = v + .01 * (v - .95) - (.003 if i==4 else .001)
+                rows.append("{} {} {} {} 1.62 {} 1.62".format(v,v,v,sample,clkb))
             (self.tmp/"dc.dat").write_text("\n".join(rows))
         write(0,9)
         r=precision.dc_transfer(self.tmp,self.req,1.62)
         self.assertAlmostEqual(r["worst_input_V"],.95)
         self.assertAlmostEqual(r["points"][4]["signed_error_mV"],-3)
         self.assertAlmostEqual(r["worst_abs_mV"],3)
+        split = precision.dc_components(r)
+        self.assertAlmostEqual(split["input_interval_V"][0],.85)
+        self.assertAlmostEqual(split["input_interval_V"][1],1.05)
+        self.assertAlmostEqual(split["fit_midpoint_offset_mV"],-1)
+        self.assertAlmostEqual(split["fit_gain_error_pct"],1)
+        self.assertAlmostEqual(split["max_fit_residual_mV"],2)
+        self.assertAlmostEqual(split["residual_at_input_V"],.95)
         write(1.62,9)
         with self.assertRaisesRegex(ValueError,"clock"):
             precision.dc_transfer(self.tmp,self.req,1.62)

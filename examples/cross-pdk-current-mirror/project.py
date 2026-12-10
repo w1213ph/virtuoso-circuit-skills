@@ -14,7 +14,7 @@ import transfer
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SOURCE = {
-    "examples/cross-pdk-current-mirror": ("transfer.py", "transfer_bench.py", "transfer_models.py", "sizing_search.py",
+    "examples/cross-pdk-current-mirror": ("transfer.py", "transfer_bench.py", "transfer_models.py", "sizing_search.py", "matching.py",
                                          "gf180-models.lock.json"),
     "examples/sky130-current-mirror": ("run.py", "fetch_models.py", "measure.py", "mos_model.py", "mos_table.py",
                                       "native.py", "replay_lut.py", "models.lock.json", "adc-bias.example.json", "BIAS_MIRROR.sch",
@@ -24,12 +24,12 @@ SOURCE = {
 LABELS = {"core": "核心原理图", "symbol": "功能符号", "bench": "父级测试台"}
 
 
-def process_section(process, data, req):
+def process_section(process, data, req, report=None):
     heading = "<section><h2>{}</h2>".format({"sky130": "SKY130", "gf180": "GF180MCU"}[process])
     selected = data["selected"]
     name = selected or data["diagnostic"]
     if not name:
-        return heading + '<p class="fail">全部查表宽度超出 0.50–20 µm，本工艺没有可仿真的候选。</p></section>'
+        return heading + '<p class="fail">全部查表宽度超出 0.50–20 µm，本工艺没有可仿真的候选。未验证局部失配。</p></section>'
     case = data["designs"][name]
     base = "evidence/{}/{}".format(process, name)
     dc_corner, tran_corner = transfer.search.worst_traces(case)
@@ -44,10 +44,16 @@ def process_section(process, data, req):
     leads = case["native_readback"]["parent_leads"]
     pins = "，".join("<code>{}</code> {}".format(pin, directions[tuple(leads[pin]["outward_vector"])])
                     for pin in ("IREF", "IOUT", "VSS"))
-    status = ('<strong class="pass">达标</strong>，在本次候选中两管栅面积最小' if selected else
-              '<strong class="fail">本次候选全部超限</strong>，以下为排查用的尺寸')
+    status = ('<strong class="pass">通过三个确定性工况</strong>，在通过者中两管栅面积最小' if selected else
+              '<strong class="fail">本次候选均未通过确定性筛选</strong>，以下为排查用的尺寸')
+    charge, linear = transfer.search.turn_on_budget(case, req)
     parts = [heading, "<p>{}。共仿真 {} 个本工艺尺寸，当前图对应 <code>{}</code>。</p>".format(
-        status, len(data["designs"]), name), "<p>本次工况为{}。</p>".format(states),
+        status, len(data["designs"]), name),
+        "<p><strong>{}</strong>。样本通过数只计全输出范围的直流精度，随机失配下的开启时间待验证。</p>".format(
+            transfer.matching.status(report or {}, process, name)),
+        "<p>慢角开启预算约 {:.1f} ns 充电 + {:.1f} ns 线性建立。前者估算用 C·VGS/IREF，后者用 ln(100)·C/gm，"
+        "C 包括外部负载和两管 Cgg。以下以实测瞬态作判定。</p>".format(charge, linear),
+        "<p>本次工况为{}。</p>".format(states),
         '<p>单管 W/L 为 {:.2f}/{:.2f} µm，两管总栅面积 {:.2f} µm²。'
         '该工艺 TT 表选中行的电流密度为 {:.3f} µA/µm。<a href="{}/sizing.json">查表行与尺寸</a></p>'.format(
             size["width_um"], size["length_um"], size["mirror_pair_gate_area_um2"],
@@ -129,7 +135,7 @@ def build(out, images, destination, model_license, revision):
         html = template.substitute(current=format(req["reference_uA"], "g"), load=format(req["reference_load_fF"], "g"),
                                    error=format(req["max_error_pct"], "g"), deadline=format(req["max_settling_ns"], "g"),
                                    purpose=escape(req.get("purpose", "")), revision=revision,
-                                   processes="\n".join(process_section(p, d, req) for p, d in report["processes"].items()))
+                                   processes="\n".join(process_section(p, d, req, report) for p, d in report["processes"].items()))
         (project / "index.html").write_text(html, encoding="utf-8")
         project.rename(destination)
 
