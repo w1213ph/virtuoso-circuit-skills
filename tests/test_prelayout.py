@@ -139,6 +139,36 @@ class PrelayoutCommands(unittest.TestCase):
                     self.assertEqual(row["status"], "PASS")
                     self.assertAlmostEqual(row["value"], values[row["id"]], places=6)
 
+    def test_static_transfer_replays_three_components_and_requires_the_full_grid(self):
+        spec = dict(method="static_voltage_transfer", file="dc.csv", input="input_V", output="sample_V",
+                    range_V=[.45, 1.45], samples=3)
+        template = dict(self.comparator, analysis="dc", unit="mV")
+        del template["target"]
+        tests = []
+        for name, unit, limits in (("midpoint_offset", "mV", {">=": -5, "<=": 5}),
+                                   ("gain_error", "%", {">=": -1, "<=": 1}),
+                                   ("endpoint_residual", "mV", {"<=": 1.953125})):
+            tests.append(dict(template, id=name, metric=name, unit=unit, recompute=dict(spec, quantity=name),
+                              target=dict(source="Static test", confirmed=True, limits=limits)))
+        path, plan = self.plan("static", tests[0])
+        plan["tests"] = tests
+        self.save(path, plan)
+        trace = path.parent / "dc.csv"
+        trace.write_text("input_V,sample_V\n.45,.462\n.95,.955\n1.45,1.442\n", encoding="ascii")
+        recorded = path.with_name("recorded.json")
+        report = self.invoke("replay", path, expected=1, out=recorded)
+        self.assertEqual([row["status"] for row in report["tests"]], ["PASS", "FAIL", "FAIL"])
+        for row, value in zip(report["tests"], (2, -2, 3)):
+            self.assertAlmostEqual(row["value"], value)
+        self.assertAlmostEqual(report["tests"][2]["replay"]["residual_at_input_V"], .95)
+        self.assertAlmostEqual(report["tests"][2]["replay"]["max_uncalibrated_error_mV"], 12)
+        self.assertEqual(self.invoke("check", recorded, expected=1), report)
+
+        plan["tests"] = tests[-1:]
+        trace.write_text("input_V,sample_V\n.45,.462\n1.45,1.442\n", encoding="ascii")
+        self.measure(path, plan, 3, filename=trace.name, preserve=True)
+        self.assertEqual(self.invoke("check", path, expected=1)["tests"][0]["status"], "INVALID_TRANSFER_DATA")
+
     def test_loop_replay_requires_a_complete_signed_sweep_and_unique_crossing(self):
         test = dict(self.comparator, analysis="stb", unit="deg",
                     target={"source": "Test specification", "confirmed": True, "limits": {">=": 55}},

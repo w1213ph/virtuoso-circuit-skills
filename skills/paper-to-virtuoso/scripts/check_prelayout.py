@@ -26,6 +26,12 @@ NOISE_RMS_UNITS = {"V RMS": 1, "mV RMS": 1e3, "uV RMS": 1e6, "nV RMS": 1e9}
 VOLTAGE_UNITS = {"V": 1, "mV": 1e3}
 SWEEP_METHODS = ("pvt_worst_case", "mc_statistics")
 PHASE_MARGIN_METHOD = "loop_phase_margin"
+STATIC_TRANSFER_METHOD = "static_voltage_transfer"
+STATIC_TRANSFER_METRICS = {
+    "midpoint_offset": ("fit_midpoint_offset_mV", "mV"),
+    "gain_error": ("fit_gain_error_pct", "%"),
+    "endpoint_residual": ("max_fit_residual_mV", "mV"),
+}
 
 
 def validate_noise(spec, unit):
@@ -157,8 +163,27 @@ def validate_recompute(spec, unit):
         validate_settling(spec, unit)
     elif method == PHASE_MARGIN_METHOD:
         validate_loop_sweep(spec, unit)
+    elif method == STATIC_TRANSFER_METHOD:
+        validate_static_transfer(spec, unit)
     else:
         raise ValueError("Unknown raw evidence recompute method")
+
+
+def validate_static_transfer(spec, unit):
+    fields = {"method", "file", "input", "output", "range_V", "samples", "quantity"}
+    if set(spec) != fields:
+        raise ValueError("Declare the input and output columns, range_V, samples and transfer quantity")
+    quantity = spec["quantity"]
+    if (not text_present(quantity) or quantity not in STATIC_TRANSFER_METRICS
+            or unit != STATIC_TRANSFER_METRICS[quantity][1]):
+        raise ValueError("Use mV for offset or residual and % for gain error")
+    columns = (spec["input"], spec["output"])
+    if any(not text_present(column) or not column.endswith("_V") for column in columns) or columns[0] == columns[1]:
+        raise ValueError("Use distinct input and output voltage columns ending in _V")
+    interval, samples = spec["range_V"], spec["samples"]
+    if (not isinstance(interval, list) or len(interval) != 2 or not all(finite_number(v) for v in interval)
+            or not 0 < interval[1] - interval[0] < math.inf or type(samples) is not int or samples < 3):
+        raise ValueError("Declare a finite increasing voltage interval and at least three sample points")
 
 
 def measurement_rows(path, columns):
@@ -178,6 +203,38 @@ def numeric_sample(row, column):
     if not math.isfinite(value):
         raise ValueError(f"Nonfinite value in {column}")
     return value
+
+
+def endpoint_fit(points):
+    """Fit the line through the first and last members of an ordered voltage sweep."""
+    (low, first), (high, last) = points[0], points[-1]
+    gain = (last - first) / (high - low)
+    midpoint = (low + high) / 2
+    offset = first + gain * (midpoint - low) - midpoint
+    residual, at = max((abs(output - (first + gain * (voltage - low))), voltage) for voltage, output in points)
+    return {"input_interval_V": [low, high], "fit_midpoint_offset_mV": 1000 * offset,
+            "fit_gain_error_pct": 100 * (gain - 1), "max_fit_residual_mV": 1000 * residual,
+            "residual_at_input_V": at}
+
+
+def static_voltage_transfer(path, spec, _unit):
+    columns = (spec["input"], spec["output"])
+    points = [tuple(numeric_sample(row, column) for column in columns) for row in measurement_rows(path, columns)]
+    low, high = spec["range_V"]
+    samples = spec["samples"]
+    step = (high - low) / (samples - 1)
+    tolerance = min(step / 10, 1e-8)
+    if (len(points) != samples
+            or any(abs(voltage - (low + index * step)) > tolerance for index, (voltage, _) in enumerate(points))
+            or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
+        raise ValueError("DC evidence must include each declared input voltage exactly once in order")
+    fit = endpoint_fit(points)
+    error, at = max((abs(output - voltage), voltage) for voltage, output in points)
+    fit.update(max_uncalibrated_error_mV=1000 * error, uncalibrated_error_at_input_V=at)
+    if not all(math.isfinite(value) for key, value in fit.items() if key != "input_interval_V"):
+        raise ValueError("The voltage transfer fit or error exceeds the numeric range")
+    result_field, _ = STATIC_TRANSFER_METRICS[spec["quantity"]]
+    return fit[result_field], {**fit, "quantity": spec["quantity"], "sample_points": len(points)}
 
 
 def loop_phase_margin(path, spec, _unit):
@@ -723,7 +780,8 @@ def recompute_measurement(spec, unit, directory):
         return sampled_settling(path, spec, unit)
     return {"band_noise_rms": band_noise_rms, "mos_saturation_margin": mos_saturation_margin,
             "terminal_voltage_margin": terminal_voltage_margin, "pvt_worst_case": pvt_worst_case,
-            "mc_statistics": mc_statistics, PHASE_MARGIN_METHOD: loop_phase_margin}[method](path, spec, unit)
+            "mc_statistics": mc_statistics, PHASE_MARGIN_METHOD: loop_phase_margin,
+            STATIC_TRANSFER_METHOD: static_voltage_transfer}[method](path, spec, unit)
 
 
 def replay_plan(plan, directory, contexts, hashes):
@@ -822,7 +880,7 @@ def review_measurement(test, context, result, directory, hashes):
         except (OSError, csv.Error, ValueError, OverflowError) as error:
             invalid = {"band_noise_rms": "INVALID_SPECTRUM", "pvt_worst_case": "INVALID_SWEEP_DATA",
                        "mc_statistics": "INVALID_SWEEP_DATA", "settling_time": "INVALID_WAVEFORM",
-                       PHASE_MARGIN_METHOD: "INVALID_LOOP_SWEEP"}.get(
+                       PHASE_MARGIN_METHOD: "INVALID_LOOP_SWEEP", STATIC_TRANSFER_METHOD: "INVALID_TRANSFER_DATA"}.get(
                            method, "INVALID_VOLTAGE_DATA")
             return {"status": invalid, "file": spec["file"], "detail": str(error)}
         if coverage and (run_failed or computed is None or record.get("failed_runs")):
@@ -842,6 +900,8 @@ def review_measurement(test, context, result, directory, hashes):
                 detail = "Check the trigger, settling band and observation window."
             elif method == PHASE_MARGIN_METHOD:
                 detail = "Check the measured return ratio, sign and 0 dB crossing."
+            elif method == STATIC_TRANSFER_METHOD:
+                detail = "Check the DC input grid, output column and endpoint fit."
             else:
                 detail = "Check the selected device, operating conditions and voltage convention."
             return {"status": "MEASUREMENT_MISMATCH", "reported": value, "recomputed": computed,
@@ -974,6 +1034,9 @@ def measurement_markdown(plan, report):
             for crossing in replay["crossings"]:
                 direction = "下降" if crossing["direction"] == "down" else "上升"
                 details.append("- `{}` 在 {:.6g} Hz {}交越 0 dB。".format(row["id"], crossing["frequency_Hz"], direction))
+        if replay.get("method") == STATIC_TRANSFER_METHOD and replay.get("quantity") == "endpoint_residual":
+            details.append("- `{}` 的最大端点拟合残差位于输入 {:.6g} V。校准前最大绝对误差 {:.6g} mV。".format(
+                row["id"], replay["residual_at_input_V"], replay["max_uncalibrated_error_mV"]))
     for sweep in report.get("coverage", []):
         if sweep["missing"]:
             details.append("- {}缺少 {} 个工况组合。".format(sweep["metric"], sweep["missing"]))

@@ -2,6 +2,7 @@
 import copy
 
 from bench import deck
+from check_prelayout import endpoint_fit
 from driver import OTA, SAMPLER
 from mos_table import table
 
@@ -12,24 +13,25 @@ RATIOS = (("equal", 0), ("minus2", -2), ("minus1", -1), ("plus1", 1), ("plus2", 
 DC_VECTORS = ("v(vin)", "v(out)", "v(sample)", "v(clk)", "v(clkb)", "v(vdd)")
 
 
-def dc_deck(native, library, state, req):
+def dc_deck(native, library, state, req, *, interval=None, samples=9):
     circuit = deck(native, library, state, req, True).split(".control\n", 1)[0]
-    low, high = req["input_low_V"], req["input_high_V"]
+    low, high = interval if interval is not None else (req["input_low_V"], req["input_high_V"])
     return circuit + "\n".join((
         ".control", "set wr_singlescale", "set wr_vecnames", "set numdgt=12",
-        "dc VDATA {:.14g} {:.14g} {:.14g}".format(low, high, (high - low) / 8),
+        "dc VDATA {:.14g} {:.14g} {:.14g}".format(low, high, (high - low) / (samples - 1)),
         "wrdata dc.dat " + " ".join(DC_VECTORS), "echo analysis_complete", "quit", ".endc", ".end", "",
     ))
 
 
-def dc_transfer(folder, req, vdd):
+def dc_transfer(folder, req, vdd, *, interval=None, samples=9):
     rows = table(folder / "dc.dat", DC_VECTORS)
-    if len(rows) != 9:
-        raise ValueError("Expected nine static input levels at the sampling capacitor")
-    low, high = req["input_low_V"], req["input_high_V"]
+    if len(rows) != samples:
+        count = "nine" if samples == 9 else str(samples)
+        raise ValueError("Expected {} static input levels at the sampling capacitor".format(count))
+    low, high = interval if interval is not None else (req["input_low_V"], req["input_high_V"])
     points = []
     for i, (sweep, vin, out, cap, clk, clkb, rail) in enumerate(rows):
-        target = low + i * (high - low) / 8
+        target = low + i * (high - low) / (samples - 1)
         if max(abs(sweep-target), abs(vin-target), abs(rail-vdd), abs(clk-vdd), abs(clkb)) > 1e-8:
             raise ValueError("DC input, supply or tracking clock differs at level " + str(i))
         points.append({"input_V": vin, "out_V": out, "sample_V": cap, "signed_error_mV": (cap-vin)*1000})
@@ -39,18 +41,7 @@ def dc_transfer(folder, req, vdd):
 
 def dc_components(transfer):
     """Split a verified transfer over its measured interval using an endpoint fit."""
-    points = transfer["points"]
-    low, high = points[0], points[-1]
-    lo, hi = low["input_V"], high["input_V"]
-    first = low["sample_V"]
-    gain = (high["sample_V"] - first) / (hi - lo)
-    midpoint = (lo + hi) / 2
-    offset = first + gain * (midpoint - lo) - midpoint
-    residual, at = max((abs(point["sample_V"] - (first + gain * (point["input_V"] - lo))), point["input_V"])
-                       for point in points)
-    return {"input_interval_V": [lo, hi], "fit_midpoint_offset_mV": 1000 * offset,
-            "fit_gain_error_pct": 100 * (gain - 1), "max_fit_residual_mV": 1000 * residual,
-            "residual_at_input_V": at}
+    return endpoint_fit([(point["input_V"], point["sample_V"]) for point in transfer["points"]])
 
 
 def modified(base, *, extra=None, switch=1):

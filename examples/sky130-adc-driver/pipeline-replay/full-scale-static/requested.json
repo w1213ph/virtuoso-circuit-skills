@@ -1,0 +1,40 @@
+{
+  "requirements": {
+    "purpose": "用同一 1.50 pF 采样驱动比较 0.85 至 1.05 V 动态跳变与 0.45 至 1.45 V 静态全跨度。",
+    "adc_bits": 8,
+    "full_scale_span_V": 1.0,
+    "input_low_V": 0.85,
+    "input_high_V": 1.05,
+    "sample_cap_pF": 1.5,
+    "track_ns": 85.0,
+    "hold_ns": 25.0,
+    "min_phase_margin_deg": 60.0
+  },
+  "operating_points": [
+    {
+      "corner": "tt",
+      "temperature_C": 27,
+      "supply_V": 1.8
+    },
+    {
+      "corner": "ss",
+      "temperature_C": 85,
+      "supply_V": 1.62
+    },
+    {
+      "corner": "ff",
+      "temperature_C": -40,
+      "supply_V": 1.8
+    }
+  ],
+  "full_scale_static": {
+    "range_V": [
+      0.45,
+      1.45
+    ],
+    "samples": 101,
+    "max_midpoint_offset_mV": 5.0,
+    "max_gain_error_pct": 1.0,
+    "max_endpoint_residual_mV": 1.953125
+  }
+}

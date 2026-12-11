@@ -1,0 +1,438 @@
+{
+  "native_sections": {
+    "TOP": {
+      "XDRV": [
+        "VIN",
+        "FB",
+        "OUT",
+        "VDD",
+        "0",
+        "ADRV_OTA"
+      ],
+      "XLOAD": [
+        "OUT",
+        "CLK",
+        "CLKB",
+        "SAMPLE",
+        "VDD",
+        "0",
+        "ADRV_SAMPLER"
+      ],
+      "VDATA": [
+        "VIN",
+        "0",
+        "DC",
+        "0.95",
+        "PWL(0N",
+        "0",
+        "100N",
+        "0.85",
+        "800N",
+        "0.85",
+        "801N",
+        "1.05",
+        "1085N",
+        "1.05",
+        "1086N",
+        "0.85)"
+      ],
+      "VPROBE": [
+        "FB",
+        "OUT",
+        "DC",
+        "0",
+        "AC",
+        "1"
+      ],
+      "COUT": [
+        "OUT",
+        "0",
+        "0.6P",
+        "M=1"
+      ],
+      "VVDD": [
+        "VDD",
+        "0",
+        "DC",
+        "'VSUP'",
+        "PWL(0",
+        "0",
+        "100N",
+        "'VSUP')"
+      ],
+      "VCLK": [
+        "CLK",
+        "0",
+        "DC",
+        "'VSUP*TRACK'",
+        "PWL(0N",
+        "0",
+        "100N",
+        "0",
+        "300N",
+        "0",
+        "301N",
+        "'VSUP'",
+        "600N",
+        "'VSUP'",
+        "601N",
+        "0",
+        "800N",
+        "0",
+        "801N",
+        "'VSUP'",
+        "885N",
+        "'VSUP'",
+        "886N",
+        "0",
+        "1085N",
+        "0",
+        "1086N",
+        "'VSUP'",
+        "1170N",
+        "'VSUP'",
+        "1171N",
+        "0",
+        "1220N",
+        "0)"
+      ],
+      "VCLKB": [
+        "CLKB",
+        "0",
+        "DC",
+        "'VSUP*(1-TRACK)'",
+        "PWL(0N",
+        "0",
+        "100N",
+        "'VSUP'",
+        "300N",
+        "'VSUP'",
+        "301N",
+        "0",
+        "600N",
+        "0",
+        "601N",
+        "'VSUP'",
+        "800N",
+        "'VSUP'",
+        "801N",
+        "0",
+        "885N",
+        "0",
+        "886N",
+        "'VSUP'",
+        "1085N",
+        "'VSUP'",
+        "1086N",
+        "0",
+        "1170N",
+        "0",
+        "1171N",
+        "'VSUP'",
+        "1220N",
+        "'VSUP')"
+      ]
+    },
+    "ADRV_OTA": {
+      "XPREF": [
+        "VB",
+        "VB",
+        "VDD",
+        "VDD",
+        "SKY130_FD_PR__PFET_01V8",
+        "W=2",
+        "L=0.5",
+        "NF=1",
+        "AD=0.6",
+        "AS=0.6",
+        "PD=4.6",
+        "PS=4.6",
+        "M=1"
+      ],
+      "XNREF": [
+        "VB",
+        "VB",
+        "VSS",
+        "VSS",
+        "SKY130_FD_PR__NFET_01V8",
+        "W=1.2",
+        "L=1",
+        "NF=1",
+        "AD=0.36",
+        "AS=0.36",
+        "PD=3",
+        "PS=3",
+        "M=1"
+      ],
+      "XLA": [
+        "VX",
+        "VX",
+        "VDD",
+        "VDD",
+        "SKY130_FD_PR__PFET_01V8",
+        "W=1.875",
+        "L=1",
+        "NF=1",
+        "AD=0.5625",
+        "AS=0.5625",
+        "PD=4.35",
+        "PS=4.35",
+        "M=56"
+      ],
+      "XLB": [
+        "OUT",
+        "VX",
+        "VDD",
+        "VDD",
+        "SKY130_FD_PR__PFET_01V8",
+        "W=1.875",
+        "L=1",
+        "NF=1",
+        "AD=0.5625",
+        "AS=0.5625",
+        "PD=4.35",
+        "PS=4.35",
+        "M=58"
+      ],
+      "XIP": [
+        "VX",
+        "INP",
+        "TAIL",
+        "VSS",
+        "SKY130_FD_PR__NFET_01V8",
+        "W=6",
+        "L=1",
+        "NF=1",
+        "AD=1.8",
+        "AS=1.8",
+        "PD=12.6",
+        "PS=12.6",
+        "M=5"
+      ],
+      "XIM": [
+        "OUT",
+        "INM",
+        "TAIL",
+        "VSS",
+        "SKY130_FD_PR__NFET_01V8",
+        "W=6",
+        "L=1",
+        "NF=1",
+        "AD=1.8",
+        "AS=1.8",
+        "PD=12.6",
+        "PS=12.6",
+        "M=5"
+      ],
+      "XTAIL": [
+        "TAIL",
+        "VB",
+        "VSS",
+        "VSS",
+        "SKY130_FD_PR__NFET_01V8",
+        "W=8",
+        "L=1",
+        "NF=1",
+        "AD=2.4",
+        "AS=2.4",
+        "PD=16.6",
+        "PS=16.6",
+        "M=3"
+      ]
+    },
+    "ADRV_SAMPLER": {
+      "XSN": [
+        "SAMPLE",
+        "CLK",
+        "IN",
+        "VSS",
+        "SKY130_FD_PR__NFET_01V8",
+        "W=3",
+        "L=0.15",
+        "NF=1",
+        "AD=0.9",
+        "AS=0.9",
+        "PD=6.6",
+        "PS=6.6",
+        "M=2"
+      ],
+      "XSP": [
+        "SAMPLE",
+        "CLKB",
+        "IN",
+        "VDD",
+        "SKY130_FD_PR__PFET_01V8",
+        "W=6",
+        "L=0.15",
+        "NF=1",
+        "AD=1.8",
+        "AS=1.8",
+        "PD=12.6",
+        "PS=12.6",
+        "M=2"
+      ],
+      "CSH": [
+        "SAMPLE",
+        "VSS",
+        "1.5P",
+        "M=1"
+      ]
+    }
+  },
+  "parent_pins": {
+    "ADRV_OTA.INP": {
+      "net": "VIN",
+      "at": [
+        260.0,
+        250.0
+      ],
+      "ends": [
+        [
+          80,
+          250
+        ]
+      ],
+      "direction": "in"
+    },
+    "ADRV_OTA.INM": {
+      "net": "FB",
+      "at": [
+        260.0,
+        290.0
+      ],
+      "ends": [
+        [
+          210,
+          290
+        ]
+      ],
+      "direction": "in"
+    },
+    "ADRV_OTA.OUT": {
+      "net": "OUT",
+      "at": [
+        460.0,
+        270.0
+      ],
+      "ends": [
+        [
+          505,
+          270
+        ]
+      ],
+      "direction": "out"
+    },
+    "ADRV_OTA.VDD": {
+      "net": "VDD",
+      "at": [
+        360.0,
+        180.0
+      ],
+      "ends": [
+        [
+          360,
+          148
+        ]
+      ],
+      "direction": "inout"
+    },
+    "ADRV_OTA.VSS": {
+      "net": "0",
+      "at": [
+        360.0,
+        360.0
+      ],
+      "ends": [
+        [
+          360,
+          395
+        ]
+      ],
+      "direction": "inout"
+    },
+    "ADRV_SAMPLER.IN": {
+      "net": "OUT",
+      "at": [
+        700.0,
+        270.0
+      ],
+      "ends": [
+        [
+          570,
+          270
+        ]
+      ],
+      "direction": "in"
+    },
+    "ADRV_SAMPLER.CLK": {
+      "net": "CLK",
+      "at": [
+        755.0,
+        180.0
+      ],
+      "ends": [
+        [
+          755,
+          100
+        ]
+      ],
+      "direction": "in"
+    },
+    "ADRV_SAMPLER.CLKB": {
+      "net": "CLKB",
+      "at": [
+        755.0,
+        360.0
+      ],
+      "ends": [
+        [
+          755,
+          415
+        ]
+      ],
+      "direction": "in"
+    },
+    "ADRV_SAMPLER.SAMPLE": {
+      "net": "SAMPLE",
+      "at": [
+        900.0,
+        270.0
+      ],
+      "ends": [
+        [
+          1040,
+          270
+        ]
+      ],
+      "direction": "out"
+    },
+    "ADRV_SAMPLER.VDD": {
+      "net": "VDD",
+      "at": [
+        830.0,
+        180.0
+      ],
+      "ends": [
+        [
+          830,
+          105
+        ]
+      ],
+      "direction": "inout"
+    },
+    "ADRV_SAMPLER.VSS": {
+      "net": "0",
+      "at": [
+        830.0,
+        360.0
+      ],
+      "ends": [
+        [
+          830,
+          400
+        ]
+      ],
+      "direction": "inout"
+    }
+  }
+}

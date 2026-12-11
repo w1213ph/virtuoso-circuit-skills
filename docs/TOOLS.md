@@ -47,6 +47,8 @@ LDO 计划写明工艺角、温度、供电、负载、电容、ESR 和验收限
 
 两种电路共用工况展开、仿真调度和证据查验。一个实际仿真可以支持多项测量，例如 LDO 的双向恢复分别验收。输出目录保存原始规格、展开后的 `prelayout.json`、实际网表和求解日志、绑定证据的 `recorded.json` 与 `ACCEPTANCE.md`。返回 `0` 表示计划达标，返回 `1` 表示记录里有超限或缺证项目，返回 `2` 可按出错提示检查输入或准备工具。[两种电路的实跑回执](VALIDATION.md#从规格到真实前仿与自动验收) · [可离线复算的 8 位与 10 位数据](../examples/sky130-adc-driver/pipeline-replay/README.md)
 
+ADC 驱动还可在规格中声明 `full_scale_static`，把输入区间、静态偏移、增益误差及端点拟合残差纳入同一验收。 [用 1 V 输入范围复跑和离线复算](../examples/sky130-adc-driver/pipeline-replay/full-scale-static/README.md)
+
 ## 从原始建立波形生成验收报告
 
 先确认计时起点、误差带、观察终点和时限，再把它们写入已有的 `prelayout.json`。下面两个例子提供实测 ngspice 波形的相关列和对应测试网表，复算使用 Python 标准库。

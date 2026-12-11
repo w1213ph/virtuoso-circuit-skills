@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 CASE=ROOT/"examples/sky130-adc-driver"
 sys.path.insert(0,str(ROOT/"examples/sky130-current-mirror"))
 sys.path.insert(0,str(CASE))
+sys.path.insert(0,str(ROOT/"skills/paper-to-virtuoso/scripts"))
 import bench
 import driver
 import precision

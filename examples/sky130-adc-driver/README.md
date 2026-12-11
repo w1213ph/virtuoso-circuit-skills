@@ -96,6 +96,13 @@ python skills/paper-to-virtuoso/scripts/check_prelayout.py check --plan work/adc
 
 只有 Python 时，直接复算归档的原始数据。8 位在三个配对 PVT 通过 18 项，10 位慢角在同一电路上有三项超限。 [完整命令、波形和两份验收记录](pipeline-replay/README.md)
 
+## 在实际输入范围内验收静态误差
+
+设置 `full_scale_static` 可在每个配对 PVT 加跑一次直流扫描。采样开关保持导通，测量 `SAMPLE`，分别验收端点拟合线的中点偏移、斜率误差和最大非线性残差。继续用瞬态分别验收双向跟踪与保持。区间端点、采样密度和三项限值由输入规格声明。[1 V 全跨度规格示例](full-scale-static.example.json) · [计算公式及复算数据](pipeline-replay/full-scale-static/README.md)
+
+在示例选择的 0.45–1.45 V 区间，原冻结设计的三组 PVT 均超过 1.953125 mV 残差限值，最差慢角为 43.65 mV。0.85–1.05 V 动态跳变与两种环路状态的 18 项测量继续通过。可沿原 `run_plan.py` 命令换用这个规格，在新目录复跑。
+
+
 ## 由采样需求推导设计指标
 
 1. 量化范围 1 V，半个 LSB 为 `1 V / 2⁸ = 3.90625 mV`。上、下行步阶都是 0.20 V。用一阶响应估算，`τ ≤ 100 ns / ln(200 / 3.90625) = 25.41 ns`，对应闭环带宽至少 6.26 MHz。这里的步幅只覆盖指定的两种输入电平。
