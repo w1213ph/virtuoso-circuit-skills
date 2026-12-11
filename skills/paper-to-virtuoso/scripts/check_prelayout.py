@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from functools import reduce
 import hashlib
 import itertools
 import json
@@ -306,7 +307,7 @@ def loop_phase_margin(path, spec, _unit):
 
 def complete_grid(path, axes, columns):
     """Yield each declared combination exactly once and reject partial evidence."""
-    expected = math.prod(len(values) for values in axes.values())
+    expected = reduce(operator.mul, (len(values) for values in axes.values()), 1)
     axis_values = [set(values) for values in axes.values()]
     seen = set()
     for row in measurement_rows(path, [*axes, *columns]):

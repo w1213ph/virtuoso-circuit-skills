@@ -1,0 +1,15 @@
+{
+  "name": "two-stage-balanced-input",
+  "stage": 2,
+  "alpha": 0.45,
+  "beta": 0.275,
+  "mirror": 28,
+  "p": 6,
+  "n": 4,
+  "physical": true,
+  "rz": 6100,
+  "ratio": 0.9946666666666667,
+  "rin": 75000,
+  "cf": 180,
+  "cc": 900
+}

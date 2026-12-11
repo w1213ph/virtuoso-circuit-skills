@@ -1,0 +1,69 @@
+Note: can't find the initialization file spinit.
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+ Reference value :  0.00000e+00Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+
+Note: No compatibility mode selected!
+
+
+Circuit: adc driver with a switched sampling capacitor
+
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 1
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 541
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+xdrv.vb                           -7.57575e-64
+vdd                                          0
+vin                                          0
+xdrv.xrip.ra                                 0
+xdrv.ginp                                    0
+xdrv.xcfp.a                                  0
+xdrv.xcfp.b1                                 0
+xdrv.xrup.ra                                 0
+xdrv.xrdp.ra                                 0
+fb                                -3.67694e-19
+xdrv.xrin.ra                      -3.65845e-19
+xdrv.ginm                         -1.65405e-19
+xdrv.xcfn.a                       -1.65405e-19
+xdrv.xcfn.b1                      -1.65405e-19
+xdrv.xrun.ra                      -9.01212e-22
+xdrv.xrdn.ra                      -1.64504e-19
+xdrv.vx                           -8.02877e-26
+xdrv.a                            -8.25147e-26
+xdrv.tail                          3.57509e-25
+out                               -3.67694e-19
+xdrv.xrz.ra                       -8.25147e-26
+xdrv.cz                           -8.25147e-26
+xdrv.xcc.a                        -3.67694e-19
+xdrv.xcc.b1                       -3.67694e-19
+sample                             6.93525e-13
+clk                                          0
+clkb                                         0
+vclkb#branch                                 0
+vclk#branch                                  0
+vvdd#branch                       -5.12281e-30
+vprobe#branch                       2.7741e-24
+vdata#branch                                 0
+
+ Reference value :  3.40864e-07 Reference value :  7.15375e-07 Reference value :  1.07837e-06
+No. of Data Rows : 4927
+analysis_complete
+ngspice-39 done

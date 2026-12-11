@@ -1,0 +1,7 @@
+{
+  "bits": 8,
+  "reference_V": 0.5,
+  "unit_cap_fF": 10,
+  "track_ns": 20,
+  "bit_ns": 8
+}

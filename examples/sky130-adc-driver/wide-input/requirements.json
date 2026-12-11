@@ -1,0 +1,1293 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    "recipe.json",
+    "native.spice",
+    "native-readback.json",
+    "views/ADRV_OTA.sch",
+    "views/TB_ADRV_SAMPLE.sch"
+  ],
+  "required_sweeps": [
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      },
+      "test_template": {
+        "testbench": "TB_ADRV_SAMPLE",
+        "id": "point-001-loop",
+        "analysis": "ac",
+        "unit": "deg",
+        "conditions": {
+          "process": "sky130",
+          "sample_cap_pF": 1.5,
+          "output_cap_pF": 0.6
+        },
+        "inputs": [
+          "point-001/${mode}/input.spice"
+        ],
+        "measurement": "0 dB 下降交越处的相位裕量",
+        "target": {
+          "confirmed": true,
+          "source": "ADC 规格",
+          "limits": {
+            ">=": 60.0
+          }
+        },
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "point-001/${mode}/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [
+            10,
+            10000000000.0
+          ],
+          "max_step_decades": 0.0167
+        }
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态中点偏移",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态增益误差",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态端点拟合残差",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    },
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      },
+      "test_template": {
+        "testbench": "TB_ADRV_SAMPLE",
+        "id": "point-002-loop",
+        "analysis": "ac",
+        "unit": "deg",
+        "conditions": {
+          "process": "sky130",
+          "sample_cap_pF": 1.5,
+          "output_cap_pF": 0.6
+        },
+        "inputs": [
+          "point-002/${mode}/input.spice"
+        ],
+        "measurement": "0 dB 下降交越处的相位裕量",
+        "target": {
+          "confirmed": true,
+          "source": "ADC 规格",
+          "limits": {
+            ">=": 60.0
+          }
+        },
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "point-002/${mode}/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [
+            10,
+            10000000000.0
+          ],
+          "max_step_decades": 0.0167
+        }
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态中点偏移",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态增益误差",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态端点拟合残差",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ]
+      }
+    },
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      },
+      "test_template": {
+        "testbench": "TB_ADRV_SAMPLE",
+        "id": "point-003-loop",
+        "analysis": "ac",
+        "unit": "deg",
+        "conditions": {
+          "process": "sky130",
+          "sample_cap_pF": 1.5,
+          "output_cap_pF": 0.6
+        },
+        "inputs": [
+          "point-003/${mode}/input.spice"
+        ],
+        "measurement": "0 dB 下降交越处的相位裕量",
+        "target": {
+          "confirmed": true,
+          "source": "ADC 规格",
+          "limits": {
+            ">=": 60.0
+          }
+        },
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "point-003/${mode}/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [
+            10,
+            10000000000.0
+          ],
+          "max_step_decades": 0.0167
+        }
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态中点偏移",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态增益误差",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    },
+    {
+      "metric": "ADC 静态端点拟合残差",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ]
+      }
+    }
+  ],
+  "tests": [
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-001-dc-midpoint_offset",
+      "metric": "ADC 静态中点偏移",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-001/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线在输入中点处相对单位增益线的偏移",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 5.0,
+          ">=": -5.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-001/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "midpoint_offset"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-001-dc-gain_error",
+      "metric": "ADC 静态增益误差",
+      "unit": "%",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-001/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线的斜率相对单位增益的误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.0,
+          ">=": -1.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-001/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "gain_error"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-001-dc-endpoint_residual",
+      "metric": "ADC 静态端点拟合残差",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-001/dc/input.spice"
+      ],
+      "measurement": "采样电压与两端点拟合线之间的最大误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.953125
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-001/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "endpoint_residual"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-002/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-002/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-002/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-002/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-002-dc-midpoint_offset",
+      "metric": "ADC 静态中点偏移",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-002/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线在输入中点处相对单位增益线的偏移",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 5.0,
+          ">=": -5.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-002/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "midpoint_offset"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-002-dc-gain_error",
+      "metric": "ADC 静态增益误差",
+      "unit": "%",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-002/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线的斜率相对单位增益的误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.0,
+          ">=": -1.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-002/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "gain_error"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-002-dc-endpoint_residual",
+      "metric": "ADC 静态端点拟合残差",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-002/dc/input.spice"
+      ],
+      "measurement": "采样电压与两端点拟合线之间的最大误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.953125
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-002/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "endpoint_residual"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-003/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-003/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-003/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-003/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-003-dc-midpoint_offset",
+      "metric": "ADC 静态中点偏移",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-003/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线在输入中点处相对单位增益线的偏移",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 5.0,
+          ">=": -5.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-003/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "midpoint_offset"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-003-dc-gain_error",
+      "metric": "ADC 静态增益误差",
+      "unit": "%",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-003/dc/input.spice"
+      ],
+      "measurement": "两端点拟合线的斜率相对单位增益的误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.0,
+          ">=": -1.0
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-003/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "gain_error"
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-003-dc-endpoint_residual",
+      "metric": "ADC 静态端点拟合残差",
+      "unit": "mV",
+      "analysis": "dc",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "static",
+        "input_range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101
+      },
+      "inputs": [
+        "point-003/dc/input.spice"
+      ],
+      "measurement": "采样电压与两端点拟合线之间的最大误差",
+      "target": {
+        "source": "ADC 静态范围规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 1.953125
+        }
+      },
+      "recompute": {
+        "method": "static_voltage_transfer",
+        "file": "point-003/dc/transfer.csv",
+        "input": "input_V",
+        "output": "sample_V",
+        "range_V": [
+          0.45,
+          1.45
+        ],
+        "samples": 101,
+        "quantity": "endpoint_residual"
+      }
+    }
+  ],
+  "results": {}
+}

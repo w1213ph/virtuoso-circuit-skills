@@ -1,0 +1,99 @@
+Note: can't find the initialization file spinit.
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+Note: Starting dynamic gmin stepping
+Trying gmin =   1.0000E-03 Note: One successful gmin step
+Trying gmin =   1.0000E-04 Note: One successful gmin step
+Trying gmin =   1.0000E-05 Note: One successful gmin step
+Trying gmin =   1.0000E-06 Warning: Further gmin increment
+Trying gmin =   5.6234E-06 Note: One successful gmin step
+Trying gmin =   2.3714E-06 Note: One successful gmin step
+Trying gmin =   6.4938E-07 Note: One successful gmin step
+Trying gmin =   9.3057E-08 Note: One successful gmin step
+Trying gmin =   9.3057E-09 Note: One successful gmin step
+Trying gmin =   9.3057E-10 Note: One successful gmin step
+Trying gmin =   9.3057E-11 Note: One successful gmin step
+Trying gmin =   9.3057E-12 Note: One successful gmin step
+Trying gmin =   1.0000E-12 Note: One successful gmin step
+Note: Dynamic gmin stepping completed
+ Reference value :  0.00000e+00Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+Note: Starting dynamic gmin stepping
+Trying gmin =   1.0000E-03 Note: One successful gmin step
+Trying gmin =   1.0000E-04 Note: One successful gmin step
+Trying gmin =   1.0000E-05 Note: One successful gmin step
+Trying gmin =   1.0000E-06 Warning: Further gmin increment
+Trying gmin =   5.6234E-06 Note: One successful gmin step
+Trying gmin =   2.3714E-06 Note: One successful gmin step
+Trying gmin =   6.4938E-07 Note: One successful gmin step
+Trying gmin =   9.3057E-08 Note: One successful gmin step
+Trying gmin =   9.3057E-09 Note: One successful gmin step
+Trying gmin =   9.3057E-10 Note: One successful gmin step
+Trying gmin =   9.3057E-11 Note: One successful gmin step
+Trying gmin =   9.3057E-12 Note: One successful gmin step
+Trying gmin =   1.0000E-12 Note: One successful gmin step
+Note: Dynamic gmin stepping completed
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+
+Note: No compatibility mode selected!
+
+
+Circuit: adc driver with a switched sampling capacitor
+
+Doing analysis at TEMP = 85.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 1
+Doing analysis at TEMP = 85.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 541
+Doing analysis at TEMP = 85.000000 and TNOM = 27.000000
+
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+xdrv.vb                            9.68091e-19
+vdd                                          0
+vin                                          0
+xdrv.xrip.ra                                 0
+xdrv.ginp                                    0
+xdrv.xcfp.a                                  0
+xdrv.xcfp.b1                                 0
+xdrv.xrup.ra                                 0
+xdrv.xrdp.ra                                 0
+fb                                -4.97132e-25
+xdrv.xrin.ra                      -4.94942e-25
+xdrv.ginm                         -2.23697e-25
+xdrv.xcfn.a                       -2.23697e-25
+xdrv.xcfn.b1                      -2.23697e-25
+xdrv.xrun.ra                      -1.08295e-27
+xdrv.xrdn.ra                      -2.22614e-25
+xdrv.vx                            2.93525e-18
+xdrv.a                             2.39613e-18
+xdrv.tail                          1.15768e-18
+out                               -4.97132e-25
+xdrv.xrz.ra                        2.39613e-18
+xdrv.cz                            2.39613e-18
+xdrv.xcc.a                        -4.97132e-25
+xdrv.xcc.b1                       -4.97132e-25
+sample                             1.04724e-18
+clk                                          0
+clkb                                         0
+vclkb#branch                                 0
+vclk#branch                                  0
+vvdd#branch                        9.56376e-28
+vprobe#branch                      3.52574e-30
+vdata#branch                                 0
+
+ Reference value :  3.12346e-07 Reference value :  6.61875e-07 Reference value :  1.02087e-06
+No. of Data Rows : 4927
+analysis_complete
+ngspice-39 done

@@ -13,7 +13,8 @@
 | ADC 偏置电流镜 | SMIC18，Virtuoso 与 Maestro | [SMIC18 偏置电流镜](../../../examples/smic18-bias-mirror/README.md) |
 | 两级全差分 OTA | SMIC18，Virtuoso 与 Maestro | [全差分 OTA](../../../examples/smic18-ota-sizing/README.md) |
 | 六管 OTA 图面示例 | 55 nm，原生 Virtuoso 图面 | [六管 OTA](../../../examples/engineering-ota/README.md) |
-| ADC 采样驱动器 | SKY130，Xschem 与 ngspice | [采样驱动器](../../../examples/sky130-adc-driver/README.md) · [规格与通过／超限复算](../../../examples/sky130-adc-driver/pipeline-replay/README.md) |
+| ADC 采样驱动器 | SKY130，Xschem 与 ngspice | [采样驱动器](../../../examples/sky130-adc-driver/README.md) · [规格与通过／超限复算](../../../examples/sky130-adc-driver/pipeline-replay/README.md) · [宽输入改型](../../../examples/sky130-adc-driver/wide-input/README.md) |
+| 单调切换 SAR ADC | 差分开关电容与行为判决，ngspice | [从顶板采样到逐码验收](../../../examples/monotonic-sar-adc/README.md) |
 | 自举采样开关 | SKY130，Xschem 与 ngspice | [自举开关](../../../examples/sky130-bootstrap-switch/README.md) |
 | 可编程增益级 | SKY130，Xschem 与 ngspice | [四档可编程增益](../../../examples/sky130-programmable-gain/README.md) |
 | 低压差稳压器 | SKY130，Xschem 与 ngspice | [两种 LDO 拓扑](../../../examples/sky130-ldo/README.md) |
