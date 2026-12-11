@@ -1,11 +1,11 @@
 ---
 name: paper-to-virtuoso
-description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF 和数模混合电路，建立测试台并基于前仿优化和验证。也用于重排 schematic、设计功能 symbol、迁移 Maestro。
+description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF 和数模混合电路，建立测试台并基于前仿优化和验证。也用于工艺及 Maestro 迁移。
 ---
 
-# 论文电路与可检查的原生绘图
+# 模拟电路设计与前仿
 
-按用户当前任务选择一个入口。有明确文件、原理图、失败指标或阶段时，先定位对应章节。做到查表、核对连接或复算时，再打开对应资料。
+已有工程先看 `TASK.md` 的当前阶段和下一步。若用户给出了案例、文件、原理图或失败指标，直接定位对应章节。其余任务用下面的表选择第一份资料，做到查表、验收或复算时再打开对应文件。
 
 ## 当前先读什么
 
@@ -14,13 +14,13 @@ description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF �
 | 从需求或论文设计 | [需求和工程搭建的阶段](references/paper-reproduction.md) | 查实际 PDK、端序、CDF 和 gm/ID 时读[电气与器件表征](references/electrical.md)，补辅助模块时读[工程电路](references/engineering-circuits.md)。 |
 | 选尺寸、迁移工艺 | [器件表征](references/electrical.md#初用工艺时先做器件表征) | 分别按[偏置设计](references/bias-design.md)与[片内尺寸预算](references/physical-sizing.md)查当前器件。 |
 | 定位失败或优化 | [优化方法](references/optimization.md) | 固定基线与测试条件，再用[案例索引](references/case-index.md)查相同拓扑。确需排错时，按现象查[经验条目](references/lessons.md)。 |
-| 新建或整理 schematic/symbol | [经典 symbol 基本库](references/classic-symbols.md) · [原理图走线](references/drawing.md) | 对照[功能与接口](references/symbols.md)，整理晶体管级图读[工程原理图](references/engineering-schematic.md)。在实际父级核对变换后的端口和首段线。 |
+| 新建或整理 schematic/symbol | [virtuoso-schematic Skill](../virtuoso-schematic/SKILL.md) | 选择功能模板，在保存后的实际父级检查布线和图面。 |
 | 跑前仿与核对证据 | [仿真与测量定义](references/simulation.md) | 从 [命令索引](../../docs/TOOLS.md) 定位需要的复算、扫角或只读回读。 |
 | 迁移 Maestro、改名或只读导出 | [迁移与导出](references/migration.md) | 根据用户要求保存并核对设置、历史、视图与原生网表。 |
 
 仓库内可先用 `rg -n '^#{1,4} ' <文件>` 找到章节，再只读该段。检查实际输出或定位失败时，再看对应工况的测值和原始数据。准备交付时读[验收清单](references/acceptance.md)中适用的检查。
 
-从空目录设计时，用 [`new_task.py`](../../docs/TOOLS.md#建立一份任务记录) 建立项目根页 `TASK.md`。按已明确的电路类别选择 `--family`，再补实际的输入、负载与验收条件。继续已有项目时，从它的 `TASK.md` 走到规格、工程和证据。
+从空目录设计时，用 [`new_task.py`](../../docs/TOOLS.md#建立一份任务记录) 建立项目根页 `TASK.md`。按已明确的电路类别选择 `--family`，再补实际的输入、负载与验收条件。用 `TASK.md` 记录当前阶段、下一步和所用证据，把具体数据留在各自文件中。
 
 ## 各任务共用的准则
 

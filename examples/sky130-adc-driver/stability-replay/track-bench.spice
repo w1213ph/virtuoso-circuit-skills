@@ -1,0 +1,64 @@
+ADC driver with a switched sampling capacitor
+* Archived raw sweep SHA-256 4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2
+.lib "mirror.lib.spice" ss
+.temp 85
+.param VSUP=1.62 TRACK=1
+XDRV VIN FB OUT VDD 0 ADRV_OTA
+XLOAD OUT CLK CLKB SAMPLE VDD 0 ADRV_SAMPLER
+VDATA VIN 0 DC 0.95 PWL(0n 0 100n 0.85 800n 0.85 801n 1.05 1085n 1.05 1086n 0.85)
+VPROBE FB OUT DC 0 AC 1
+COUT OUT 0 0.6p m=1
+VVDD VDD 0 DC 'VSUP' PWL(0 0 100n 'VSUP')
+VCLK CLK 0 DC 'VSUP*TRACK' PWL(0n 0 100n 0 300n 0 301n 'VSUP' 600n 'VSUP' 601n 0 800n 0 801n 'VSUP' 885n
++ 'VSUP' 886n 0 1085n 0 1086n 'VSUP' 1170n 'VSUP' 1171n 0 1220n 0)
+VCLKB CLKB 0 DC 'VSUP*(1-TRACK)' PWL(0n 0 100n 'VSUP' 300n 'VSUP' 301n 0 600n 0 601n 'VSUP' 800n 'VSUP'
++ 801n 0 885n 0 886n 'VSUP' 1085n 'VSUP' 1086n 0 1170n 0 1171n 'VSUP' 1220n 'VSUP')
+
+* expanding   symbol:  ADRV_OTA.sym # of pins=5
+.subckt ADRV_OTA INP INM OUT VDD VSS
+*.iopin VDD
+*.iopin VSS
+*.ipin INP
+*.ipin INM
+*.opin OUT
+XPREF VB VB VDD VDD sky130_fd_pr__pfet_01v8 w=2 l=0.5 nf=1 ad=0.6 as=0.6 pd=4.6 ps=4.6 m=1
+XNREF VB VB VSS VSS sky130_fd_pr__nfet_01v8 w=1.2 l=1 nf=1 ad=0.36 as=0.36 pd=3 ps=3 m=1
+XLA VX VX VDD VDD sky130_fd_pr__pfet_01v8 w=1.875 l=1 nf=1 ad=0.5625 as=0.5625 pd=4.35 ps=4.35 m=56
+XLB OUT VX VDD VDD sky130_fd_pr__pfet_01v8 w=1.875 l=1 nf=1 ad=0.5625 as=0.5625 pd=4.35 ps=4.35 m=58
+XIP VX INP TAIL VSS sky130_fd_pr__nfet_01v8 w=6 l=1 nf=1 ad=1.8 as=1.8 pd=12.6 ps=12.6 m=5
+XIM OUT INM TAIL VSS sky130_fd_pr__nfet_01v8 w=6 l=1 nf=1 ad=1.8 as=1.8 pd=12.6 ps=12.6 m=5
+XTAIL TAIL VB VSS VSS sky130_fd_pr__nfet_01v8 w=8 l=1 nf=1 ad=2.4 as=2.4 pd=16.6 ps=16.6 m=3
+.ends
+
+
+* expanding   symbol:  ADRV_SAMPLER.sym # of pins=6
+.subckt ADRV_SAMPLER IN CLK CLKB SAMPLE VDD VSS
+*.ipin IN
+*.opin SAMPLE
+*.ipin CLK
+*.ipin CLKB
+*.iopin VDD
+*.iopin VSS
+XSN SAMPLE CLK IN VSS sky130_fd_pr__nfet_01v8 w=3 l=0.15 nf=1 ad=0.9 as=0.9 pd=6.6 ps=6.6 m=2
+XSP SAMPLE CLKB IN VDD sky130_fd_pr__pfet_01v8 w=6 l=0.15 nf=1 ad=1.8 as=1.8 pd=12.6 ps=12.6 m=2
+CSH SAMPLE VSS 1.5p m=1
+.ends
+
+
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=12
+save v(vin) v(out) v(fb) v(sample) v(clk) v(clkb) v(vdd) v(xdrv.vb) i(vvdd) @m.xdrv.xnref.msky130_fd_pr__nfet_01v8[id]
+op
+wrdata op.dat v(vdd) v(clk) v(clkb) v(vin) v(out) v(xdrv.vb) i(vvdd)
+ac dec 60 10 10G
+let loop = -v(out)/v(fb)
+wrdata ac.dat loop
+tran 0.25n 1220n 0 0.25n
+let iref = @m.xdrv.xnref.msky130_fd_pr__nfet_01v8[id]
+wrdata transient.dat v(vin) v(out) v(sample) v(clk) v(clkb) v(vdd) v(xdrv.vb) i(vvdd) iref
+echo analysis_complete
+quit
+.endc
+.end

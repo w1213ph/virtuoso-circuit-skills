@@ -10,7 +10,7 @@ CASE = Path(__file__).resolve().parents[1] / "examples/smic18-bias-mirror"
 sys.path.insert(0, str(CASE))
 import bias
 from bias_ade import check_plotted_outputs, matches_options, options
-from bias_views import LIB, TB
+from bias_views import LIB, TB, sources
 from measure import sample_metrics
 
 
@@ -22,6 +22,24 @@ def geometry(area, target, state="eligible"):
 
 
 class NativeBiasTests(unittest.TestCase):
+    def test_functional_mirror_redraw_preserves_the_electrical_plan(self):
+        req = {"reference_uA": 8, "reference_load_fF": 300, "max_error_pct": 8, "max_settling_ns": 32}
+        current, plan = sources("smic18mmrf", 6.75, 0.5, req)
+        archived, old_plan = sources("smic18mmrf", 6.75, 0.5, req, archived=True)
+
+        def electrical(instances):
+            return {cell: {name: (inst["lib"], inst["cell"], inst["terms"], inst["parameters"])
+                           for name, inst in items.items()} for cell, items in instances.items()}
+
+        def pins(source):
+            return [line for line in source.splitlines() if line.startswith("cmpSymbolPin(")]
+
+        self.assertEqual(electrical(plan), electrical(old_plan))
+        self.assertNotEqual(plan[TB]["XDUT"]["xy"], old_plan[TB]["XDUT"]["xy"])
+        self.assertEqual(len(pins(current)), 3)
+        self.assertEqual(pins(current), pins(archived))
+        self.assertNotIn('dbCreateRect(cv list("device" "drawing")', current)
+
     def test_remeasure_after_both_initial_designs_fail(self):
         grid = {
             "small": geometry(1, 12),

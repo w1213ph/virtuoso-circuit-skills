@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "inputs": [],
+  "tests": [
+    {
+      "id": "sky130_turn_on",
+      "metric": "偏置开启建立",
+      "unit": "ns",
+      "testbench": "TB_BIAS_MIRROR",
+      "analysis": "tran",
+      "inputs": [
+        "sky130-bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "output_bias_V": 0.8,
+        "reference_uA": 8,
+        "reference_load_fF": 225,
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436",
+        "candidate": "short"
+      },
+      "measurement": "参考电流到标称值的 99% 起算，输出进入自身直流值的 ±1% 并保持到窗口结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 38
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "sky130-turn-on.dat",
+        "signal": "i(vforce)",
+        "target": -8.060489537636999e-06,
+        "tolerance": 8.060489537636999e-08,
+        "max_step_s": 2.01e-10,
+        "trigger": {
+          "column": "i(vbias)",
+          "threshold": -7.92e-06,
+          "direction": "falling"
+        },
+        "stop_s": 3.0000000000000004e-07
+      }
+    },
+    {
+      "id": "gf180_turn_on",
+      "metric": "偏置开启建立",
+      "unit": "ns",
+      "testbench": "TB_BIAS_MIRROR",
+      "analysis": "tran",
+      "inputs": [
+        "gf180-bench.spice"
+      ],
+      "conditions": {
+        "process": "gf180",
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 2.97,
+        "output_bias_V": 0.8,
+        "reference_uA": 8,
+        "reference_load_fF": 225,
+        "model_revision": "9f992d5a9186d1f7820c58f039c484ad35b2edea",
+        "candidate": "short"
+      },
+      "measurement": "参考电流到标称值的 99% 起算，输出进入自身直流值的 ±1% 并保持到窗口结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 38
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "gf180-turn-on.dat",
+        "signal": "i(vforce)",
+        "target": -7.991452294202e-06,
+        "tolerance": 7.991452294202e-08,
+        "max_step_s": 2.01e-10,
+        "trigger": {
+          "column": "i(vbias)",
+          "threshold": -7.92e-06,
+          "direction": "falling"
+        },
+        "stop_s": 3.0000000000000004e-07
+      }
+    }
+  ],
+  "results": {}
+}

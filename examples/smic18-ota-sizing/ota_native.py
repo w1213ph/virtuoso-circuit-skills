@@ -2,6 +2,7 @@
 import math
 import re
 from collections import Counter
+from itertools import product
 
 from audit_native import outward_leads, spice_number
 from schematic import q
@@ -15,6 +16,7 @@ _TEXT = r'"(?:[^"\\]|\\.)*"'
 _SYMBOL_ARTWORK = re.compile(
     rf'dbCreate(?:Line|Ellipse|Rect)\(cv list\("device" "drawing"\) '
     rf'list\({_POINT}(?: {_POINT})*\)\)'
+    rf'|dbCreateRect\(cv list\("instance" "drawing"\) list\({_NUMBER}:{_NUMBER} {_NUMBER}:{_NUMBER}\)\)'
     rf'|schCreateSymbolLabel\(cv {_POINT} "(?:pin name|logical label|instance label)" '
     rf'{_TEXT} "(?:centerCenter|lowerLeft|lowerRight)" "R0" "roman" {_NUMBER} "(?:normalLabel|NLPLabel)"\)'
 )
@@ -68,8 +70,11 @@ def views(folder, site, sizes):
     if recorded != script and build_without_symbol_artwork(recorded) != build_without_symbol_artwork(script):
         # Match a known historical presentation, including its parent wire locations.
         recorded_structure = build_without_symbol_artwork(recorded)
-        for legacy in (dict(legacy_passive_notes=True), dict(legacy_output_vss=True),
-                       dict(legacy_passive_notes=True, legacy_output_vss=True)):
+        revisions = ("legacy_passive_notes", "legacy_output_vss", "legacy_parent_layout")
+        for flags in product((False, True), repeat=len(revisions)):
+            legacy = {key: True for key, active in zip(revisions, flags) if active}
+            if not legacy:
+                continue
             candidate = dict(sizes, **legacy)
             candidate_script, candidate_expected = sources(pdk, candidate)
             if build_without_symbol_artwork(candidate_script) == recorded_structure:

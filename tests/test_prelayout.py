@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/paper-to-virtuoso/scripts/check_prelayout.py"
+EXAMPLES = SCRIPT.parents[3] / "examples"
 
 
 class PrelayoutCommands(unittest.TestCase):
@@ -57,10 +58,12 @@ class PrelayoutCommands(unittest.TestCase):
     def save(self, path, plan):
         path.write_text(json.dumps(plan), encoding="utf-8")
 
-    def invoke(self, operation, path, expected=0, baseline=None):
+    def invoke(self, operation, path, expected=0, baseline=None, out=None):
         command = [sys.executable, str(SCRIPT), operation, "--plan", str(path)]
         if baseline is not None:
             command.extend(["--baseline", str(baseline)])
+        if out is not None:
+            command.extend(["--out", str(out)])
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, expected, result.stderr or result.stdout)
         return json.loads(result.stdout)
@@ -81,6 +84,124 @@ class PrelayoutCommands(unittest.TestCase):
         plan["results"][test["id"]] = record
         self.save(path, plan)
         return record
+
+    def test_replay_uses_the_waveform_trigger_and_last_entry_and_binds_the_original_trace(self):
+        test = dict(self.comparator, recompute={"method": "settling_time", "file": "startup.dat",
+                                              "signal": "i(vforce)", "target": -8e-6, "tolerance": 8e-8,
+                                              "trigger": {"column": "i(vbias)", "threshold": -7e-6, "direction": "falling"},
+                                              "stop_s": 6e-9, "max_step_s": 1.01e-9})
+        path, plan = self.plan("bias", test)
+        trace = path.parent / "startup.dat"
+        samples = ((0, 0, 0), (1, 0, -8e-6), (2, -8e-6, -8e-6), (3, -7e-6, -8e-6),
+                   (4, -8e-6, -8e-6), (5, -8e-6, -8e-6), (6, -8e-6, -8e-6))
+        trace.write_text("time i(vforce) i(vbias)\n" + "".join(f"{t*1e-9} {i} {ref}\n" for t, i, ref in samples))
+        out = path.parent / "recorded.json"
+        row = self.invoke("replay", path, out=out)["tests"][0]
+        self.assertEqual(row["status"], "PASS")
+        self.assertAlmostEqual(row["value"], 3.125)
+        self.assertEqual(row["replay"]["exits_after_entry"], 1)
+        self.assertEqual(json.loads(path.read_bytes()), plan)
+        self.assertEqual(self.invoke("check", out)["tests"][0], row)
+        markdown = subprocess.check_output([sys.executable, str(SCRIPT), "check", "--plan", str(out), "--markdown"])
+        self.assertIn("| 3.125 ns | <= 8 ns | 通过 |", markdown.decode("utf-8"))
+        trace.write_bytes(trace.read_bytes() + b"\n")
+        self.assertEqual(self.invoke("check", out, expected=1)["tests"][0]["status"], "CHANGED_EVIDENCE")
+        self.assertEqual(self.invoke("replay", out, expected=1)["tests"][0]["status"], "CHANGED_EVIDENCE")
+
+    def test_replay_preserves_the_lower_bound_when_the_output_never_stays_in_band(self):
+        test = dict(self.comparator, unit="us", recompute={"method": "settling_time", "file": "load.dat",
+                                                          "signal": "v(vout)", "target": 1.2, "tolerance": .024,
+                                                          "start_s": 2e-6, "stop_s": 12e-6, "max_step_s": 2.001e-6})
+        path, plan = self.plan("ldo", test)
+        trace = path.parent / "load.dat"
+        trace.write_text("time v(vout)\n" + "".join(f"{t*1e-6} 1.10\n" for t in range(0, 13, 2)))
+        row = self.invoke("replay", path, expected=1)["tests"][0]
+        self.assertEqual(row["status"], "FAIL")
+        self.assertAlmostEqual(row["lower_bound"], 10)
+        self.assertNotIn("value", row)
+        test["target"]["limits"] = {"<=": 16}
+        self.save(path, plan)
+        self.assertEqual(self.invoke("replay", path, expected=1)["tests"][0]["status"], "INCOMPLETE_OBSERVATION")
+        test["target"]["confirmed"] = False
+        self.save(path, plan)
+        self.assertEqual(self.invoke("replay", path, expected=1)["tests"][0]["status"], "TARGET_UNCONFIRMED")
+
+    def test_public_bias_and_ldo_plans_replay_real_measurements(self):
+        examples = {"cross-pdk-current-mirror": {"sky130_turn_on": 30.91, "gf180_turn_on": 34.31},
+                    "sky130-ldo": {"ldo_load_up": 52.025, "ldo_load_down": 62.875}}
+        for example, values in examples.items():
+            with self.subTest(example=example):
+                plan = EXAMPLES / example / "settling-replay/prelayout.json"
+                report = self.invoke("replay", plan)
+                self.assertEqual(report["status"], "RECORDED_LIMITS_MET")
+                self.assertEqual({row["id"] for row in report["tests"]}, values.keys())
+                for row in report["tests"]:
+                    self.assertEqual(row["status"], "PASS")
+                    self.assertAlmostEqual(row["value"], values[row["id"]], places=6)
+
+    def test_loop_replay_requires_a_complete_signed_sweep_and_unique_crossing(self):
+        test = dict(self.comparator, analysis="stb", unit="deg",
+                    target={"source": "Test specification", "confirmed": True, "limits": {">=": 55}},
+                    recompute={"method": "loop_phase_margin", "file": "loop.csv", "real": "real", "imag": "imag",
+                               "range_Hz": [1, 10000], "return_sign": -1, "max_step_decades": 1.01})
+        path, plan = self.plan("stb", test)
+        trace = path.parent / "loop.csv"
+        trace.write_text("frequency_Hz,real,imag\n1,-10,0\n10,-2,0\n100,0,1\n1000,0.5,0\n10000,0.1,0\n")
+        output = path.parent / "recorded.json"
+        row = self.invoke("replay", path, out=output)["tests"][0]
+        self.assertEqual(row["status"], "PASS")
+        self.assertAlmostEqual(row["value"], 90)
+        self.assertEqual(row["replay"]["crossings"][0]["frequency_Hz"], 100)
+        record = json.loads(output.read_bytes())
+        record["results"][test["id"]]["value"] = 100
+        self.save(output, record)
+        self.assertEqual(self.invoke("check", output, expected=1)["tests"][0]["status"], "MEASUREMENT_MISMATCH")
+
+        test["recompute"]["return_sign"] = 1
+        self.save(path, plan)
+        wrong_sign = self.invoke("replay", path, expected=1)["tests"][0]
+        self.assertEqual(wrong_sign["status"], "LOOP_REVIEW_REQUIRED")
+        self.assertIn("probe sign", wrong_sign["detail"])
+        test["recompute"]["return_sign"] = -1
+        self.save(path, plan)
+
+        trace.write_text("frequency_Hz,real,imag\n1,-10,0\n10,-0.5,0\n100,-2,0\n1000,-0.5,0\n10000,-0.1,0\n")
+        crossings = self.invoke("replay", path, expected=1)["tests"][0]
+        self.assertEqual(crossings["status"], "LOOP_REVIEW_REQUIRED")
+        self.assertEqual([row["direction"] for row in crossings["replay"]["crossings"]], ["down", "up", "down"])
+
+        trace.write_text("frequency_Hz,real,imag\n1,-10,0\n10,-2,0\n100,-1,0\n1000,-2,0\n10000,-0.1,0\n")
+        tangency = self.invoke("replay", path, expected=1)["tests"][0]
+        self.assertEqual(tangency["status"], "LOOP_REVIEW_REQUIRED")
+        self.assertEqual(tangency["replay"]["unity_contacts_Hz"], [100])
+
+        trace.write_text("frequency_Hz,real,imag\n1,-10,0\n10,1.969615506024416,0.347296355333861\n"
+                         "100,0.433012701892219,-0.25\n1000,0.1,-0.1\n10000,0,-0.1\n")
+        negative_margin = self.invoke("replay", path, expected=1)["tests"][0]
+        self.assertEqual(negative_margin["status"], "FAIL")
+        self.assertAlmostEqual(negative_margin["value"], -10)
+
+        trace.write_text("frequency_Hz,real,imag\n1,-10,0\n10,-2,0\n1000,-0.5,0\n10000,-0.1,0\n")
+        self.measure(path, plan, 90, filename=trace.name, preserve=True)
+        missing = self.invoke("check", path, expected=1)["tests"][0]
+        self.assertEqual(missing["status"], "INVALID_LOOP_SWEEP")
+        self.assertIn("spacing", missing["detail"])
+
+    def test_public_stability_plans_replay_real_loop_distinctions(self):
+        samples = {
+            "sky130-ldo": {"direct": (74.59107648336014, "PASS"), "buffered": (1.1516243225668177, "FAIL")},
+            "sky130-adc-driver": {"track": (98.34417149746697, "PASS"), "hold": (74.49638026125048, "PASS")},
+        }
+        for circuit, expected in samples.items():
+            with self.subTest(circuit=circuit):
+                plan = EXAMPLES / circuit / "stability-replay/prelayout.json"
+                return_code = int(any(status == "FAIL" for _, status in expected.values()))
+                report = self.invoke("replay", plan, expected=return_code)
+                self.assertEqual({row["id"] for row in report["tests"]}, expected.keys())
+                for row in report["tests"]:
+                    value, status = expected[row["id"]]
+                    self.assertEqual(row["status"], status)
+                    self.assertAlmostEqual(row["value"], value, places=6)
 
     def test_empty_plan_and_missing_measurement_require_review(self):
         path, plan = self.plan("candidate", self.comparator)

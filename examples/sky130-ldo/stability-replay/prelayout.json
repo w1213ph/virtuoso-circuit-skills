@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "inputs": [],
+  "tests": [
+    {
+      "id": "direct",
+      "metric": "LDO 环路相位裕量",
+      "unit": "deg",
+      "testbench": "TB_LDO",
+      "analysis": "ac",
+      "inputs": [
+        "direct-bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "reference_V": 0.6,
+        "load_uA": 10,
+        "output_cap_nF": 47,
+        "esr_ohm": 0.1,
+        "topology": "direct",
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "对复数返回比展开相位，在唯一的下降 0 dB 交越处读取相位裕量",
+      "target": {
+        "source": "LDO 开发题原始环路规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 55
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "direct-return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          0.1,
+          1000000000.0
+        ],
+        "max_step_decades": 0.018199999999999997
+      }
+    },
+    {
+      "id": "buffered",
+      "metric": "LDO 环路相位裕量",
+      "unit": "deg",
+      "testbench": "TB_LDO",
+      "analysis": "ac",
+      "inputs": [
+        "buffered-bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "reference_V": 0.6,
+        "load_uA": 10,
+        "output_cap_nF": 47,
+        "esr_ohm": 0.1,
+        "topology": "buffered",
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "对复数返回比展开相位，在唯一的下降 0 dB 交越处读取相位裕量",
+      "target": {
+        "source": "LDO 开发题原始环路规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 55
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "buffered-return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          0.1,
+          1000000000.0
+        ],
+        "max_step_decades": 0.018199999999999997
+      }
+    }
+  ],
+  "results": {}
+}

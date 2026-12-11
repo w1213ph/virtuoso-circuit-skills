@@ -1,0 +1,42 @@
+GF180MCU current mirror from Xschem
+* Unprojected ngspice output SHA-256 4e4e3c3c2ef91250e2996509fe00496a31bbcd3daa82cc922855bd3cf24dff96
+.lib "../../../models/gf180/mirror.lib.spice" ss
+.temp 85
+.param VDDTEST=2.97 ISET=8u VOUTTEST=0.8
+** sch_path: TB_BIAS_MIRROR.sch
+**.subckt TB_BIAS_MIRROR
+VBIAS VDD 0 DC 'VDDTEST'
+IREFDRV VDD IREF DC 'ISET' PULSE(0 'ISET' 10n 1n 1n 1u 2u)
+CREF IREF 0 225f m=1
+XBIAS IREF IOUT 0 BIAS_MIRROR
+VFORCE IOUT 0 DC 'VOUTTEST'
+**.ends
+
+* expanding   symbol:  BIAS_MIRROR.sym # of pins=3
+** sym_path: BIAS_MIRROR.sym
+** sch_path: BIAS_MIRROR.sch
+.subckt BIAS_MIRROR IREF IOUT VSS
+*.ipin IREF
+*.opin IOUT
+*.iopin VSS
+XREF IREF IREF VSS VSS nmos_3p3 w=6.1u l=0.5u nf=1 ad=1.83p as=1.83p pd=12.8u ps=12.8u
+XMIR IOUT IREF VSS VSS nmos_3p3 w=6.1u l=0.5u nf=1 ad=1.83p as=1.83p pd=12.8u ps=12.8u
+.ends
+
+
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=12
+save v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+save @m.xbias.xref.m0[gm] @m.xbias.xref.m0[gds] @m.xbias.xref.m0[w] @m.xbias.xref.m0[l] @m.xbias.xmir.m0[gm] @m.xbias.xmir.m0[gds] @m.xbias.xmir.m0[w] @m.xbias.xmir.m0[l]
+op
+wrdata op.dat v(iref) v(iout) i(vbias) i(vforce) @m.xbias.xref.m0[gm] @m.xbias.xref.m0[gds] @m.xbias.xref.m0[w] @m.xbias.xref.m0[l] @m.xbias.xmir.m0[gm] @m.xbias.xmir.m0[gds] @m.xbias.xmir.m0[w] @m.xbias.xmir.m0[l]
+dc VFORCE 0 1.50 0.01
+wrdata dc.dat v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+tran 0.2n 300n 0 0.2n
+wrdata transient.dat v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+echo analysis_complete
+quit
+.endc
+.end

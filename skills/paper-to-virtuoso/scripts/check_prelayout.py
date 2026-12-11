@@ -1,4 +1,4 @@
-"""Snapshot, validate and compare pre-layout measurement records."""
+"""Snapshot, replay, validate and compare pre-layout measurement records."""
 
 import argparse
 import csv
@@ -9,6 +9,7 @@ import math
 import operator
 from pathlib import Path
 import statistics
+import sys
 
 
 COMPARISONS = {
@@ -23,6 +24,7 @@ NOISE_DENSITIES = {"V/sqrt(Hz)": "_V_per_sqrt_Hz", "V2/Hz": "_V2_per_Hz"}
 NOISE_RMS_UNITS = {"V RMS": 1, "mV RMS": 1e3, "uV RMS": 1e6, "nV RMS": 1e9}
 VOLTAGE_UNITS = {"V": 1, "mV": 1e3}
 SWEEP_METHODS = ("pvt_worst_case", "mc_statistics")
+PHASE_MARGIN_METHOD = "loop_phase_margin"
 
 
 def validate_noise(spec, unit):
@@ -100,6 +102,44 @@ def validate_coverage(spec, unit):
         raise ValueError("Axes and metrics need distinct columns. Reserve draw_id for the Monte Carlo axis")
 
 
+def validate_settling(spec, unit):
+    from settling_diagnosis import SETTLING_TIME_UNITS
+
+    fields = {"method", "file", "signal", "target", "tolerance", "stop_s", "max_step_s"}
+    if set(spec) not in (fields | {"start_s"}, fields | {"trigger"}) or unit not in SETTLING_TIME_UNITS:
+        raise ValueError("Declare a settling signal, band, sampling limit, stop and either a fixed start or a trigger")
+    if not text_present(spec["signal"]) or spec["signal"] == "time":
+        raise ValueError("Declare a waveform signal column distinct from time")
+    if not all(finite_number(spec[key]) for key in ("target", "tolerance", "stop_s", "max_step_s")):
+        raise ValueError("Settling target and observation parameters must be finite")
+    if min(spec["tolerance"], spec["stop_s"], spec["max_step_s"]) <= 0:
+        raise ValueError("Settling tolerance, stop and maximum step must be positive")
+    if "start_s" in spec:
+        if not finite_number(spec["start_s"]) or not 0 <= spec["start_s"] < spec["stop_s"]:
+            raise ValueError("Settling start must be nonnegative and before stop")
+    else:
+        trigger = spec["trigger"]
+        if (not isinstance(trigger, dict) or set(trigger) != {"column", "threshold", "direction"}
+                or not text_present(trigger["column"]) or trigger["column"] in ("time", spec["signal"])
+                or not finite_number(trigger["threshold"]) or trigger["direction"] not in ("rising", "falling")):
+            raise ValueError("Declare a distinct trigger column, finite threshold and crossing direction")
+
+
+def validate_loop_sweep(spec, unit):
+    fields = {"method", "file", "real", "imag", "return_sign", "range_Hz", "max_step_decades"}
+    if set(spec) != fields or unit != "deg":
+        raise ValueError("Declare real and imaginary return-ratio columns, probe sign, sweep range and spacing, with result unit deg")
+    columns = ("frequency_Hz", spec["real"], spec["imag"])
+    if not all(text_present(column) for column in columns) or len(set(columns)) != len(columns):
+        raise ValueError("Use distinct frequency_Hz, real and imaginary columns")
+    if type(spec["return_sign"]) is not int or spec["return_sign"] not in (-1, 1):
+        raise ValueError("return_sign must be +1 or -1 from the probe definition")
+    span, spacing = spec["range_Hz"], spec["max_step_decades"]
+    if (not isinstance(span, list) or len(span) != 2 or not all(finite_number(value) for value in span)
+            or not 0 < span[0] < span[1] or not finite_number(spacing) or spacing <= 0):
+        raise ValueError("Declare a positive increasing frequency range in Hz and positive spacing in decades")
+
+
 def validate_recompute(spec, unit):
     if not isinstance(spec, dict) or not text_present(spec.get("file")):
         raise ValueError("Declare the recompute method and its raw evidence file")
@@ -112,6 +152,10 @@ def validate_recompute(spec, unit):
         validate_voltage(spec, unit)
     elif method in SWEEP_METHODS:
         validate_coverage(spec, unit)
+    elif method == "settling_time":
+        validate_settling(spec, unit)
+    elif method == PHASE_MARGIN_METHOD:
+        validate_loop_sweep(spec, unit)
     else:
         raise ValueError("Unknown raw evidence recompute method")
 
@@ -133,6 +177,73 @@ def numeric_sample(row, column):
     if not math.isfinite(value):
         raise ValueError(f"Nonfinite value in {column}")
     return value
+
+
+def loop_phase_margin(path, spec, _unit):
+    """Measure a single descending 0 dB crossing in a sampled return ratio."""
+    axis = "frequency_Hz"
+    columns = (axis, spec["real"], spec["imag"])
+    sign = spec["return_sign"]
+    frequencies, log_frequencies, gains, phases = [], [], [], []
+    max_spacing = 0.0
+    ambiguous_phase = False
+    for row in measurement_rows(path, columns):
+        frequency, real, imag = (numeric_sample(row, column) for column in columns)
+        if frequency <= 0 or (frequencies and frequency <= frequencies[-1]):
+            raise ValueError("Return-ratio frequencies must be positive and strictly increasing")
+        magnitude = math.hypot(real, imag)
+        if not math.isfinite(magnitude) or magnitude == 0:
+            raise ValueError(f"Return-ratio phase is undefined at {frequency:g} Hz")
+        log_frequency = math.log10(frequency)
+        phase = math.degrees(math.atan2(sign * imag, sign * real))
+        if phases:
+            max_spacing = max(max_spacing, log_frequency - log_frequencies[-1])
+            phase += 360 * round((phases[-1] - phase) / 360)
+            ambiguous_phase |= math.isclose(abs(phase - phases[-1]), 180, abs_tol=1e-8, rel_tol=0)
+        frequencies.append(frequency)
+        log_frequencies.append(log_frequency)
+        gains.append(20 * math.log10(magnitude))
+        phases.append(phase)
+
+    low, high = spec["range_Hz"]
+    if (len(frequencies) < 2 or not math.isclose(frequencies[0], low, rel_tol=1e-6)
+            or not math.isclose(frequencies[-1], high, rel_tol=1e-6)):
+        raise ValueError(f"Return-ratio sweep must cover {low:g} to {high:g} Hz")
+    if max_spacing > spec["max_step_decades"] * (1 + 1e-6):
+        raise ValueError(f"Return-ratio frequency spacing is too large ({max_spacing:.6g} decades)")
+
+    crossings, contacts = [], []
+    for index, (left, right) in enumerate(zip(gains, gains[1:])):
+        if right == 0:
+            after = gains[index + 2] if index + 2 < len(gains) else 0
+            if left * after >= 0:
+                contacts.append(frequencies[index + 1])
+                continue
+            fraction = 1.0
+        elif left == 0 or (left > 0) == (right > 0):
+            continue
+        else:
+            fraction = left / (left - right)
+        frequency = (frequencies[index + 1] if fraction == 1.0 else
+                     10 ** (log_frequencies[index] + fraction * (log_frequencies[index + 1] - log_frequencies[index])))
+        phase = phases[index] + fraction * (phases[index + 1] - phases[index])
+        crossings.append({"frequency_Hz": frequency, "phase_deg": phase, "phase_margin_deg": 180 + phase,
+                          "direction": "down" if left > 0 else "up"})
+
+    problems = []
+    if abs(phases[0]) >= 90:
+        problems.append("Low-frequency phase is inconsistent with the declared probe sign")
+    if ambiguous_phase:
+        problems.append("A 180-degree phase jump between samples makes phase unwrapping ambiguous")
+    if not (gains[0] > 0 > gains[-1]):
+        problems.append("The sweep must start above unity gain and end below it")
+    if len(crossings) != 1 or crossings[0]["direction"] != "down" or contacts:
+        problems.append("Expected exactly one descending 0 dB crossing without a tangency or plateau")
+    detail = {"range_Hz": [frequencies[0], frequencies[-1]], "samples": len(frequencies),
+              "max_step_decades": max_spacing, "return_sign": sign, "low_frequency_gain_dB": gains[0],
+              "low_frequency_phase_deg": phases[0], "high_frequency_gain_dB": gains[-1],
+              "crossings": crossings, "unity_contacts_Hz": contacts, "problems": problems}
+    return (None if problems else crossings[0]["phase_margin_deg"]), detail
 
 
 def complete_grid(path, axes, columns):
@@ -544,6 +655,61 @@ def snapshot(plan, directory, hashes):
     return contexts
 
 
+def recompute_measurement(spec, unit, directory):
+    method = spec["method"]
+    path = directory / spec["file"]
+    if method == "settling_time":
+        from settling_diagnosis import sampled_settling
+
+        return sampled_settling(path, spec, unit)
+    return {"band_noise_rms": band_noise_rms, "mos_saturation_margin": mos_saturation_margin,
+            "terminal_voltage_margin": terminal_voltage_margin, "pvt_worst_case": pvt_worst_case,
+            "mc_statistics": mc_statistics, PHASE_MARGIN_METHOD: loop_phase_margin}[method](path, spec, unit)
+
+
+def replay_plan(plan, directory, contexts, hashes):
+    """Record declared raw measurements for tests that do not have results yet."""
+    results = dict(plan["results"])
+    for test in plan["tests"]:
+        test_id = test["id"]
+        spec = test.get("recompute")
+        context = contexts[test_id]
+        if not spec or test_id in results or "error" in context or test.get("not_applicable_reason"):
+            continue
+        try:
+            digest = file_hash(directory / spec["file"], hashes)
+            value, detail = recompute_measurement(spec, test["unit"], directory)
+        except (OSError, csv.Error, ValueError, OverflowError) as error:
+            raise ValueError(f"{test_id}: {error}") from error
+        result = {"context_sha256": context["context_sha256"], "unit": test["unit"],
+                  "evidence": {spec["file"]: digest}}
+        if spec["method"] in SWEEP_METHODS and (value is None or detail.get("failed_runs")):
+            result.update(status="run_failed", reason="At least one required simulation did not return a measurement.")
+        elif value is None and spec["method"] == "settling_time":
+            result["status"] = "not_settled"
+        elif value is None and spec["method"] == PHASE_MARGIN_METHOD:
+            result["status"] = "loop_review_required"
+        else:
+            result.update(status="measured", value=value)
+        results[test_id] = result
+    return {**plan, "results": results}
+
+
+def review_unsettled(test, record):
+    from settling_diagnosis import SETTLING_TIME_UNITS
+
+    bound = (record["stop_s"] - record["start_s"]) * SETTLING_TIME_UNITS[test["unit"]]
+    outcome = {"lower_bound": bound, "replay": record}
+    target = test.get("target")
+    if test.get("role") == "diagnostic":
+        return {"status": "DIAGNOSTIC_MEASURED", **outcome}
+    if target is None or not target["confirmed"]:
+        return {"status": "TARGET_UNCONFIRMED", **outcome}
+    limits = target["limits"]
+    exceeded = any(op in ("<", "<=", "==") and limit <= bound for op, limit in limits.items())
+    return {"status": "FAIL" if exceeded else "INCOMPLETE_OBSERVATION", "limits": limits, **outcome}
+
+
 def review_measurement(test, context, result, directory, hashes):
     if test.get("role") == "diagnostic" and test.get("not_applicable_reason") and result is None:
         return {"status": "NOT_APPLICABLE", "detail": test["not_applicable_reason"]}
@@ -574,7 +740,10 @@ def review_measurement(test, context, result, directory, hashes):
     if run_failed and not coverage:
         return {"status": "RUN_FAILED", "detail": result["reason"]}
     value = result.get("value")
-    if not run_failed and (result.get("status") != "measured" or not finite_number(value) or result.get("unit") != test["unit"]):
+    unsettled = method == "settling_time" and result.get("status") == "not_settled" and value is None
+    loop_review = method == PHASE_MARGIN_METHOD and result.get("status") == "loop_review_required" and value is None
+    measured = result.get("status") == "measured" and finite_number(value)
+    if not run_failed and (not (measured or unsettled or loop_review) or result.get("unit") != test["unit"]):
         return {"status": "INVALID_MEASUREMENT"}
 
     replay = {}
@@ -582,26 +751,38 @@ def review_measurement(test, context, result, directory, hashes):
         noise = method == "band_noise_rms"
         if spec["file"] not in evidence:
             detail = "Bind the measured spectrum to this result." if noise else "Bind the measured CSV to this result."
+            if method == "settling_time":
+                detail = "Bind the measured transient to this result."
+            elif method == PHASE_MARGIN_METHOD:
+                detail = "Bind the complex return-ratio samples to this result."
             return {"status": "MISSING_EVIDENCE", "file": spec["file"], "detail": detail}
         try:
-            recompute = {"band_noise_rms": band_noise_rms, "mos_saturation_margin": mos_saturation_margin,
-                         "terminal_voltage_margin": terminal_voltage_margin, "pvt_worst_case": pvt_worst_case,
-                         "mc_statistics": mc_statistics}[method]
-            computed, record = recompute(directory / spec["file"], spec, test["unit"])
+            computed, record = recompute_measurement(spec, test["unit"], directory)
             if not noise:
                 record = {"method": method, "file": spec["file"], **record}
         except (OSError, csv.Error, ValueError, OverflowError) as error:
             invalid = {"band_noise_rms": "INVALID_SPECTRUM", "pvt_worst_case": "INVALID_SWEEP_DATA",
-                       "mc_statistics": "INVALID_SWEEP_DATA"}.get(method, "INVALID_VOLTAGE_DATA")
+                       "mc_statistics": "INVALID_SWEEP_DATA", "settling_time": "INVALID_WAVEFORM",
+                       PHASE_MARGIN_METHOD: "INVALID_LOOP_SWEEP"}.get(
+                           method, "INVALID_VOLTAGE_DATA")
             return {"status": invalid, "file": spec["file"], "detail": str(error)}
         if coverage and (run_failed or computed is None or record.get("failed_runs")):
             return {"status": "RUN_FAILED", "replay": record,
                     "detail": result["reason"] if run_failed else "At least one required simulation did not return a measurement."}
-        if not math.isclose(computed, value, rel_tol=1e-6):
+        if unsettled and computed is None:
+            return review_unsettled(test, record)
+        if method == PHASE_MARGIN_METHOD and computed is None:
+            return {"status": "LOOP_REVIEW_REQUIRED", "replay": record,
+                    "detail": ". ".join(record["problems"]) + "."}
+        if computed is None or value is None or not math.isclose(computed, value, rel_tol=1e-6):
             if noise:
                 detail = "Check the selected port, band and ASD versus PSD representation."
             elif coverage:
                 detail = "Check the measurement units, sampled conditions and limits."
+            elif method == "settling_time":
+                detail = "Check the trigger, settling band and observation window."
+            elif method == PHASE_MARGIN_METHOD:
+                detail = "Check the measured return ratio, sign and 0 dB crossing."
             else:
                 detail = "Check the selected device, operating conditions and voltage convention."
             return {"status": "MEASUREMENT_MISMATCH", "reported": value, "recomputed": computed,
@@ -699,19 +880,70 @@ def load_records(path, hashes):
     return plan, snapshot(plan, path.parent, hashes)
 
 
+def measurement_markdown(plan, report):
+    definitions = {test["id"]: test for test in plan["tests"]}
+    labels = {"PASS": "通过", "FAIL": "超限", "NOT_RUN": "待测", "NOT_APPLICABLE": "不适用",
+              "DIAGNOSTIC_MEASURED": "诊断测值", "TARGET_UNCONFIRMED": "目标待确认",
+              "INCOMPLETE_OBSERVATION": "观察窗口不足", "RUN_FAILED": "仿真失败",
+              "LOOP_REVIEW_REQUIRED": "需复核环路", "INVALID_LOOP_SWEEP": "扫频数据无效"}
+
+    def cell(value):
+        return str(value).replace("|", r"\|").replace("\n", " ")
+
+    lines = ["# 前仿验收报告", "", "本计划的验收项均通过。" if report["status"] == "RECORDED_LIMITS_MET"
+             else "本计划还有需要复核的测量。", "",
+             "| 测试 | 指标 | 实测 | 已确认的限值 | 判定 |", "|---|---|---:|---|---|"]
+    details = []
+    for row in report["tests"]:
+        unit = "µs" if row["unit"] == "us" else row["unit"]
+        if "value" in row:
+            value = "{:.6g} {}".format(row["value"], unit)
+        elif "lower_bound" in row:
+            value = "> {:.6g} {}".format(row["lower_bound"], unit)
+        else:
+            value = "—"
+        target = definitions[row["id"]].get("target")
+        limits = "—"
+        if target and target["confirmed"]:
+            limits = "，".join("{} {:.6g} {}".format(op, v, unit) for op, v in target["limits"].items())
+        status = labels.get(row["status"], row["status"])
+        lines.append("| {} |".format(" | ".join(map(cell, (row["id"], row["metric"], value, limits, status)))))
+        if row.get("detail"):
+            details.append("- `{}` · {}".format(row["id"], row["detail"]))
+        replay = row.get("replay", {})
+        if replay.get("method") == PHASE_MARGIN_METHOD:
+            for crossing in replay["crossings"]:
+                direction = "下降" if crossing["direction"] == "down" else "上升"
+                details.append("- `{}` 在 {:.6g} Hz {}交越 0 dB。".format(row["id"], crossing["frequency_Hz"], direction))
+    for sweep in report.get("coverage", []):
+        if sweep["missing"]:
+            details.append("- {}缺少 {} 个工况组合。".format(sweep["metric"], sweep["missing"]))
+    if details:
+        lines += [""] + details
+    return "\n".join(lines) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["snapshot", "check", "compare"])
+    parser.add_argument("operation", choices=["snapshot", "replay", "check", "compare"])
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--baseline", type=Path, help="Baseline plan for compare")
+    parser.add_argument("--out", type=Path, help="New recorded plan in the same directory (replay only)")
+    parser.add_argument("--markdown", action="store_true", help="Human-readable report for replay or check")
     args = parser.parse_args()
     if (args.operation == "compare") != (args.baseline is not None):
         parser.error("Use --baseline with compare")
+    if args.out is not None and (args.operation != "replay" or args.plan.resolve().parent != args.out.resolve().parent):
+        parser.error("Use --out with replay and keep the recorded plan alongside the input plan")
+    if args.markdown and args.operation not in ("replay", "check"):
+        parser.error("Use --markdown with replay or check")
     try:
         hashes = {}
         plan, contexts = load_records(args.plan, hashes)
         if args.baseline is not None:
             baseline, baseline_contexts = load_records(args.baseline, hashes)
+        if args.operation == "replay":
+            plan = replay_plan(plan, args.plan.parent, contexts, hashes)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     if args.operation == "snapshot":
@@ -729,7 +961,17 @@ def main():
         else:
             report = records
             complete = report["status"] == "RECORDED_LIMITS_MET"
-    print(json.dumps(report, indent=2, allow_nan=False))
+    if args.out is not None:
+        try:
+            serialized = json.dumps(plan, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+            with args.out.open("x", encoding="utf-8") as destination:
+                destination.write(serialized)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+    if args.markdown:
+        sys.stdout.buffer.write(measurement_markdown(plan, report).encode("utf-8"))
+    else:
+        print(json.dumps(report, indent=2, allow_nan=False))
     raise SystemExit(0 if complete else 1)
 
 

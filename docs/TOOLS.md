@@ -2,6 +2,54 @@
 
 以下命令从仓库根目录运行，离线工具使用 Python 3.9+ 标准库。原生 symbol 的 SKILL 在 Virtuoso 内执行。动态比较器的原生入口在已配置 Cadence 和 SMIC18 的 Linux 主机上直接启动 Virtuoso、SI 和 Spectre。
 
+## 先选工具
+
+| 工具 | 输入 | 得到什么 |
+|---|---|---|
+| [`run_native.py`](../examples/dynamic-comparator/README.md#从空目录复跑) | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
+| [`render_symbols.py`](#预览-18-个参考-symbol) | 仓库自带参考数据 | 18 个 SVG 预览 |
+| [`emit_symbols.py`](#在-virtuoso-中生成原生-symbol) | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
+| [`new_task.py`](#建立一份任务记录) | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
+| [`check_prelayout.py`](#核对和比较前仿记录) | 前仿计划、输入文件、证据 | 复算原始波形或测量表，核对验收范围，比较同条件的候选 |
+| [`audit_electrical.py`](#比较重排前后的电气数据) | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
+| [`compare_netlists.py`](#比较重排前后的电气数据) | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
+| [`scripts/check_repo.py`](#检查仓库与工具) | 当前仓库文件 | 检查本地链接、案例首页登记、参考数据和发布文件 |
+
+比较器入口位于 `examples/dynamic-comparator/`。通用电路工具位于 `skills/paper-to-virtuoso/scripts/`，可用 `--help` 查看参数。仓库维护工具直接从 `scripts/` 运行。[目录职责](PROJECT_STRUCTURE.md#文件放在哪里)
+
+## 从原始建立波形生成验收报告
+
+先确认计时起点、误差带、观察终点和时限，再把它们写入已有的 `prelayout.json`。下面两个例子提供实测 ngspice 波形的相关列和对应测试网表，复算使用 Python 标准库。
+
+```sh
+python skills/paper-to-virtuoso/scripts/check_prelayout.py replay --plan examples/cross-pdk-current-mirror/settling-replay/prelayout.json --markdown
+python skills/paper-to-virtuoso/scripts/check_prelayout.py replay --plan examples/sky130-ldo/settling-replay/prelayout.json --markdown
+```
+
+| 测试 | 如何确定计时起点 | 怎样算建立 |
+|---|---|---|
+| 225 fF ADC 偏置 | `trigger` 指定 `i(vbias)` 向下穿过 −7.92 µA，即参考电流达到 8 µA 的 99%。相邻采样点间做线性插值。 | 以每个工艺自己的直流输出电流为目标。取最后一次进入 ±1% 且保持到 300 ns 的采样时刻。 |
+| 33 nF、0.68 Ω LDO | `start_s` 为负载斜坡结束时刻。加载 201 µs，卸载 402 µs。 | 取最后一次进入 1.176–1.224 V 且保持至本段结束的采样时刻。 |
+
+在 `recompute` 中使用 `settling_time`，将 `signal` 设为波形列名，`target` 和 `tolerance` 填该列的原始单位。`start_s` 或 `trigger` 二选一。`stop_s` 和 `max_step_s` 用秒。报告的时间单位由测试条目的 `unit` 决定。建立时间的验收阈值填在 `target.limits`，签认状态填在 `target.confirmed`。观察窗内始终未建立时，报告给出时间下界，只有在窗口已覆盖时限时才判超限。
+
+把示例目录复制到自己的工作目录后，可在 `replay` 时附加同目录的新输出路径 `--out recorded.json`，把测值、测试定义与原始证据摘要保存在一份可复核的计划里。再运行 `check --plan recorded.json --markdown` 核对该记录。要在同一波形上测试新的时限，用一份 `results` 为空的新计划修改目标。 [偏置计划](../examples/cross-pdk-current-mirror/settling-replay/prelayout.json) · [LDO 计划](../examples/sky130-ldo/settling-replay/prelayout.json)
+
+## 从复数返回比复算相位裕量
+
+在一组固定负载、偏置和工况下保存被测环路的复数返回比。用实际探针的定义填写符号和扫频范围。下面两份练习用 Python 复算，所用网表和扫频数据都在对应目录。
+
+```sh
+python skills/paper-to-virtuoso/scripts/check_prelayout.py replay --plan examples/sky130-ldo/stability-replay/prelayout.json --markdown
+python skills/paper-to-virtuoso/scripts/check_prelayout.py replay --plan examples/sky130-adc-driver/stability-replay/prelayout.json --markdown
+```
+
+LDO 练习返回 `1`，因为直驱版 74.59° 通过，缓冲版 1.15° 低于 55°。采样驱动器的跟踪 98.34°、保持 74.50° 都通过 60°，返回 `0`。报告列出实际 0 dB 交越频率。加 `--out 同目录中的新文件.json` 可保存测值与证据摘要，再用 `check --plan 同目录中的新文件.json` 回读验证。[直驱与缓冲版对照](../examples/sky130-ldo/README.md#从返回比复算相位裕量) · [采样驱动器跟踪与保持](../examples/sky130-adc-driver/README.md#复算跟踪与保持的相位裕量)
+
+在测试的 `recompute` 中选择 `loop_phase_margin`，结果 `unit` 写 `deg`。CSV 必须含正值递增的 `frequency_Hz`，另外通过 `real` 和 `imag` 指定同一返回比的实部与虚部列。`return_sign` 按探针定义取 `1` 或 `-1`，使负反馈的返回比在低频为接近正实数。`range_Hz` 填扫频的起点和终点。每十倍频 60 点时，`max_step_decades` 可设为 `0.0167`，给导出频率的小数舍入留出余量。更改测量条件、符号或文件后，用计划副本生成新的回执。
+
+工具沿频率展开相位，在对数频率上对增益和相位插值。只有一个下降的 0 dB 交越，并且扫频从高于 0 dB 开始、低于 0 dB 结束时，才用该交越的相位加 180° 判定。符号不符、多次交越或贴到 0 dB 又折返会生成 `LOOP_REVIEW_REQUIRED`，报告保留观察到的交越。起止频率或相邻点间距不符时，提示补齐扫频。报告检验该次小信号测量。宽范围负载、其他环路和大信号建立按各自测试验收。
+
 ## 从一份噪声谱复算带内电压
 
 在已有测试的 `measurement` 说明旁增加 `recompute`。例如对差分输入噪声，可使用下列配置，将该测试的 `unit` 设为 `uV RMS`，并在结果的 `evidence` 中记录同名 CSV 的 SHA-256。
@@ -15,23 +63,6 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 `MEASUREMENT_MISMATCH` 会同时给出原报告数值和复算值。`INVALID_SPECTRUM` 给出缺失频带、列名、单位或数据行原因。通过数值一致性核对后，以复算值判定硬指标；修改频带、端口或密度类型会使旧测量失效。已有只含摘要的计划仍能按原字段核验。仿真出处和端口接法需由原生回读建立。[可运行的原生示例](../examples/smic18-ota-sizing/OTA.md#输入噪声会怎样改变选型)
 
 从仓库根目录运行 `python scripts/benchmark_noise_replay.py` 可重放 12 个固定用例。另有 `python scripts/check_noise_reference.py --ngspice ngspice`，它实际仿真两个 RC 电路，将带内输出噪声和全扫频积分分别与解析式核对。
-
-报告用 `status` 保留具体原因，`disposition` 给出 PASS、FAIL、BLOCKED、NOT_RUN 或 NOT_APPLICABLE。只有未运行的诊断项可以用 `role: diagnostic` 和 `not_applicable_reason` 说明为何不适用，例如没有共模环路的单端测试电路。应测硬指标缺数据时保持未运行或阻塞，不能通过豁免变成达标。
-
-## 先选工具
-
-| 工具 | 输入 | 得到什么 |
-|---|---|---|
-| `run_native.py` | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
-| `render_symbols.py` | 仓库自带参考数据 | 18 个 SVG 预览 |
-| `emit_symbols.py` | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
-| `new_task.py` | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
-| `check_prelayout.py` | 前仿计划、输入文件、证据；带内噪声可声明原始 CSV 及物理单位 | 复算积分噪声、检测过期或不相容的证据，比较同条件的候选 |
-| `audit_electrical.py` | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
-| `compare_netlists.py` | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
-| `scripts/check_repo.py` | 当前仓库文件 | 本地链接、参考数据、发布文件与哈希检查 |
-
-比较器入口位于 `examples/dynamic-comparator/`。通用工具位于 `skills/paper-to-virtuoso/scripts/`，可用 `--help` 查看参数。仓库检查脚本直接运行。
 
 ## 从原始点复算器件电压余量
 
@@ -182,9 +213,11 @@ work/afe/
 
 `EMPTY_TASK_CREATED` 表示记录目录创建完成。电气修改和仿真字段初始为 `false`，按用户当前请求记录实际范围。`acceptance.json` 带本任务项目前缀和模式，各项初始待验证。继续任务时直接读取已有目录。设计记录按[工程流程](../skills/paper-to-virtuoso/references/paper-reproduction.md)填写，候选表按[优化方法](../skills/paper-to-virtuoso/references/optimization.md)使用。
 
-已有项目重新接手时，从 `TASK.md` 打开相关文件。整理成公开案例时，把一条 Markdown 工程入口加到[案例索引](../skills/paper-to-virtuoso/references/case-index.md)，公共仓库检查会核对登记。
+重新接手时，从 `TASK.md` 的当前进度定位下一步和相关结果。整理成公开案例时，在[按电路找工程](../skills/paper-to-virtuoso/references/case-index.md#按电路找工程)登记案例目录的 `README.md`，公共仓库检查会核对首页链接。
 
 ## 核对和比较前仿记录
+
+报告用 `status` 保留具体原因，`disposition` 给出 PASS、FAIL、BLOCKED、NOT_RUN 或 NOT_APPLICABLE。只有未运行的诊断项可以用 `role: diagnostic` 和 `not_applicable_reason` 说明为何不适用，例如没有共模环路的单端测试电路。应测硬指标缺数据时保持未运行或阻塞，不能通过豁免变成达标。
 
 若要在 SMIC18 中直接生成原理图、扫器件并运行瞬态，[动态比较器原生入口](../examples/dynamic-comparator/README.md#从空目录复跑)会在仿真前生成快照，测量后调用下列比较工具，并写出可阅读的 `RESULTS.md`。下列命令也可单独核对其他电路的前仿记录。
 
@@ -199,10 +232,11 @@ python skills/paper-to-virtuoso/scripts/check_prelayout.py compare --plan work/a
 | 命令 | 何时运行及如何看结果 |
 |---|---|
 | `snapshot` | 原生仿真前捕获当前测试定义和声明文件的摘要。将输出的 `context_sha256` 随本次仿真一同保存 |
+| `replay` | 对有 `recompute` 且尚无结果的条目直接从保存的原始数据测量。按同一验收定义出 JSON 或 Markdown 报告。[开箱练习](#从原始建立波形生成验收报告) |
 | `check` | 写入测值和证据后核对限值。`RECORDED_LIMITS_MET` 表示记录覆盖测试且符合确认的阈值。无结果显示 `NOT_RUN`，输入或条件变更显示 `STALE_RESULT` |
 | `compare` | 测试与参考输入一致、实测证据可比时，输出基线、候选和差值。`passing_variants` 列出通过全部已确认限值的版本，可用于按面积等设计要求选型。比较条件不一致时列表为空。`candidate_limits_met` 单独表示候选的结果 |
 
-命令输出 JSON。退出码 `0` 分别表示快照可用、记录符合限值或两组结果可比较。需要补充证据、指标越限或比较条件不一致时，根据具体状态处理。脚本执行范围是声明文件与数值的核对。实际仿真、数据提取和原生验收由 Agent 在目标工艺和工具中执行。
+命令默认输出 JSON。`replay` 与 `check` 可用 `--markdown` 输出阅读版。退出码 `0` 表示快照可用、记录符合限值或两组结果可比较。退出码 `1` 时按报告查看缺证、超限或不可比的原因。实际仿真、网表与原生图面验收在目标工艺和工具中完成。
 
 在 `prelayout.json` 中，正式指标沿用默认设置。用于观察内部节点或用理想替代定位问题时，可将该条测试标记为 `"role": "diagnostic"`。`check` 显示诊断值及证据状态，`compare` 用两份计划中相同的正式指标选型。只有诊断的计划返回 `REVIEW_REQUIRED`。[模式与测试用途](../skills/paper-to-virtuoso/references/simulation.md#模式负载与测试用途)
 

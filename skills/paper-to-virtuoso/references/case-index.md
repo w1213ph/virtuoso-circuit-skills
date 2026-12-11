@@ -1,8 +1,26 @@
 # 按电路和现象找案例
 
-先在本页定位与你当前任务一致的条目，再打开对应的案例章节。图纸和测值使用各例的工艺、负载和工况。
+知道电路类型时，从下面的工程表打开对应首页。已知失败现象或画图问题时，直接选相应章节。图纸和测值使用各例的工艺、负载和工况。
 
-新工程用 [`new_task.py`](../../../docs/TOOLS.md#建立一份任务记录) 生成自己的 `TASK.md`。交付时在该页补工程打开入口和验收链接。若将工程整理为公开案例，在下面相应类别加一条指向 `examples/<案例>` 内 Markdown 入口的链接。规格、复跑步骤和证据留在案例目录，本页保留适用条件与入口。公共仓库检查会标出尚未挂入索引的案例。
+[按电路找工程](#按电路找工程) · [按失效现象找证据](#电路与失效现象) · [看原生图面与层次](#原生图面与层次)
+
+## 按电路找工程
+
+| 电路 | 工艺与工程形式 | 案例首页 |
+|---|---|---|
+| 跨工艺 ADC 偏置 | SKY130 / GF180，Xschem 与 ngspice | [跨工艺偏置](../../../examples/cross-pdk-current-mirror/README.md) |
+| ADC 偏置电流镜 | SKY130，Xschem 与 ngspice | [SKY130 电流镜](../../../examples/sky130-current-mirror/README.md) |
+| ADC 偏置电流镜 | SMIC18，Virtuoso 与 Maestro | [SMIC18 偏置电流镜](../../../examples/smic18-bias-mirror/README.md) |
+| 两级全差分 OTA | SMIC18，Virtuoso 与 Maestro | [全差分 OTA](../../../examples/smic18-ota-sizing/README.md) |
+| 六管 OTA 图面示例 | 55 nm，原生 Virtuoso 图面 | [六管 OTA](../../../examples/engineering-ota/README.md) |
+| ADC 采样驱动器 | SKY130，Xschem 与 ngspice | [采样驱动器](../../../examples/sky130-adc-driver/README.md) |
+| 自举采样开关 | SKY130，Xschem 与 ngspice | [自举开关](../../../examples/sky130-bootstrap-switch/README.md) |
+| 可编程增益级 | SKY130，Xschem 与 ngspice | [四档可编程增益](../../../examples/sky130-programmable-gain/README.md) |
+| 低压差稳压器 | SKY130，Xschem 与 ngspice | [两种 LDO 拓扑](../../../examples/sky130-ldo/README.md) |
+| 动态比较器 | SMIC18，Virtuoso 与 Maestro | [动态比较器](../../../examples/dynamic-comparator/README.md) |
+| CTDSM18 系统级图面 | Virtuoso 历史图面与分层参考 | [CTDSM18](../../../examples/ctdsm18/README.md) |
+
+新工程用 [`new_task.py`](../../../docs/TOOLS.md#建立一份任务记录) 生成项目自己的 `TASK.md`。整理成公开案例时，在本表登记 `examples/<案例>/README.md`。具体规格、复跑和证据放在案例目录。需要新增失效诊断时，在下面链接到相关章节。[目录职责与登记方法](../../../docs/PROJECT_STRUCTURE.md#新项目怎样接入)
 
 ## 原生图面与层次
 
@@ -17,11 +35,12 @@
 
 | 当前任务 | 首个检查与案例入口 |
 |---|---|
-| 两级全差分 OTA | 确认每侧负载、两种共模、差分步幅、功耗和建立约束。分别测差模与共模稳定性，覆盖上电和双向阶跃。[从实际 PDK 设计整机](../../../examples/smic18-ota-sizing/OTA.md) |
+| 偏置的静态误差、失配与开启时间 | 确认外部参考、输出顺从范围与参考端负载。对照局部失配直流检查和确定性开启波形。[275 fF 首用案例](../../../examples/cross-pdk-current-mirror/README.md#275-ff-首次试用题的判定范围) · [建立时间复算](../../../docs/TOOLS.md#从原始建立波形生成验收报告) |
+| 环路相位裕量过低或有多个交越 | 保持实际负载和工作点，按探针符号读复数返回比。[LDO 与采样驱动器的复算](../../../docs/TOOLS.md#从复数返回比复算相位裕量) |
+| 两级全差分 OTA 的稳定与建立 | 确认每侧负载、两种共模、差分步幅、功耗和建立约束。分别测差模与共模稳定性，覆盖上电和双向阶跃。[从实际 PDK 设计整机](../../../examples/smic18-ota-sizing/OTA.md) |
 | 差分跟踪合格、平均电平漂移 | 先在零差分时核对支路电流，隔离共模检测，再查输入共模和输出摆幅的联合边界。[共模检测诊断](../../../examples/smic18-ota-sizing/OTA.md#定位共模误差并修正检测管尺寸) |
 | 满幅建立、失配和修调 | 用实际负载测两个方向，并持续量到保持窗口结束。冻结校准规则和实际随机向量，比较同样本新增与退化，记录器件面积。[满幅建立](../../../examples/smic18-ota-sizing/OTA.md#满摆幅建立与局部失配) · [配对与面积](../../../examples/smic18-ota-sizing/OTA.md#匹配面积与共模偏置的取舍) · [原生修调](../../../examples/smic18-ota-sizing/TRIM.md) |
 | 带内噪声 | 先确认输入/输出参考、单边谱单位、积分频带和真实负载。[复算噪声](../../../docs/TOOLS.md#从一份噪声谱复算带内电压) · [同一 OTA 的三档预算](../../../examples/smic18-ota-sizing/OTA.md#输入噪声会怎样改变选型) |
-| 复制 ADC 外部偏置 | 确认参考电流、参考端负载和建立判据。搜索限定于已测尺寸并保留超限诊断。[SMIC18 与 Maestro](../../../examples/smic18-bias-mirror/README.md) · [SKY130](../../../examples/sky130-current-mirror/README.md) · [SKY130/GF180 重定尺寸](../../../examples/cross-pdk-current-mirror/README.md) |
 | ADC 采样驱动器 | 按位数、实际步幅与时序作预算。比较导通时的静态误差和双向采样，再冻结通过标称检查的版本测慢角失配。[从规格到优化](../../../examples/sky130-adc-driver/README.md#precision) · [改负载](../../../examples/sky130-adc-driver/README.md#change-load) · [独立样本](../../../examples/sky130-adc-driver/MATCHING.md) |
 | 自举采样开关 | 确认源阻抗、输入范围、保持负载、时钟和采样时刻。从实际下降沿复算失真，并从全波形检查端压。[开关对照](../../../examples/sky130-bootstrap-switch/README.md) |
 | 可编程增益 | 从配置位追到导通支路和后级测量点，分别测每码增益和切码建立。[四档增益实测](../../../examples/sky130-programmable-gain/README.md) |

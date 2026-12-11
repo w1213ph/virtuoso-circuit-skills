@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "inputs": [],
+  "tests": [
+    {
+      "id": "ldo_load_up",
+      "metric": "LDO 负载恢复",
+      "unit": "us",
+      "testbench": "TB_LDO",
+      "analysis": "tran",
+      "inputs": [
+        "bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "output_cap_nF": 33,
+        "esr_ohm": 0.68,
+        "load_step_uA": [
+          10,
+          1000
+        ],
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "负载斜坡结束起算，输出进入 1.176–1.224 V 并保持至观察结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 65
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "load-step.dat",
+        "signal": "v(vout)",
+        "target": 1.2,
+        "tolerance": 0.024,
+        "start_s": 0.00020099999999999998,
+        "stop_s": 0.000401,
+        "max_step_s": 5.005e-08
+      }
+    },
+    {
+      "id": "ldo_load_down",
+      "metric": "LDO 负载恢复",
+      "unit": "us",
+      "testbench": "TB_LDO",
+      "analysis": "tran",
+      "inputs": [
+        "bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "output_cap_nF": 33,
+        "esr_ohm": 0.68,
+        "load_step_uA": [
+          1000,
+          10
+        ],
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "负载斜坡结束起算，输出进入 1.176–1.224 V 并保持至观察结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 65
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "load-step.dat",
+        "signal": "v(vout)",
+        "target": 1.2,
+        "tolerance": 0.024,
+        "start_s": 0.00040199999999999996,
+        "stop_s": 0.000602,
+        "max_step_s": 5.005e-08
+      }
+    }
+  ],
+  "results": {}
+}

@@ -9,7 +9,7 @@ CASE = Path(__file__).resolve().parents[1]/"examples/smic18-ota-sizing"
 sys.path.insert(0,str(CASE))
 import ota_cmfb
 from ota_native import build_without_symbol_artwork, hierarchy
-from ota_views import CMFB, OUTPUT, PROBED, interfaces, sources
+from ota_views import CMFB, CORE, OUTPUT, PROBED, TB, interfaces, sources
 
 
 class CommonModeDetector(unittest.TestCase):
@@ -53,7 +53,7 @@ class CommonModeDetector(unittest.TestCase):
         current, _ = sources("example", sizes)
         self.assertNotEqual(previous, current)
         expected = build_without_symbol_artwork(current)
-        legacy_sizes = dict(sizes, legacy_output_vss=True)
+        legacy_sizes = dict(sizes, legacy_output_vss=True, legacy_parent_layout=True)
         legacy, _ = sources("example", legacy_sizes)
         self.assertEqual(build_without_symbol_artwork(previous), build_without_symbol_artwork(legacy))
         self.assertNotEqual(build_without_symbol_artwork(legacy), expected)
@@ -64,6 +64,20 @@ class CommonModeDetector(unittest.TestCase):
                          ('dbCreateLine(cv list("device" "drawing")', 'dbCreateLine(cv list("pin" "drawing")')):
             self.assertIn(old, current)
             self.assertNotEqual(build_without_symbol_artwork(current.replace(old, new, 1)), expected)
+
+    def test_standard_generation_uses_the_compact_parents_and_keeps_the_bench_circuit(self):
+        sizes = dict(length_um=1.5,input=1.3,tail=2.75,load=5.05,driver=14.75,sink=4.1,reference=1.35,
+                     bias_ohm=1075000,null_ohm=18905,plate_um=27.5)
+        script, current = sources("example", sizes)
+        _, archived = sources("example", dict(sizes, legacy_parent_layout=True))
+        for cell in (CORE, PROBED, TB):
+            before = {name: {k:v for k,v in spec.items() if k != "xy"} for name,spec in archived[cell].items()}
+            after = {name: {k:v for k,v in spec.items() if k != "xy"} for name,spec in current[cell].items()}
+            self.assertEqual(after, before)
+        self.assertLess(current[CORE]["XC"]["xy"][0], current[CORE]["XI"]["xy"][0])
+        self.assertIn('cmpWire(list(list(4.5 2.375) list(5.375 2.375) list(5.375 4.5)) "PG"', script)
+        self.assertIn('cmpWire(list(list(4.125 5.5) list(3.75 5.5)) "ERR"', script)
+        self.assertIn('dbCreateRect(cv list("instance" "drawing") list(1.75:0 4:3))', script)
 
     def test_a_mismatched_quiescent_control_cannot_be_used_for_attribution(self):
         row = dict(command_V=0,output_p_V=.91,output_n_V=.91,control_V=1.25,current_uA={"MCTP":1.1})

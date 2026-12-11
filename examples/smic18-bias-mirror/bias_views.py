@@ -1,5 +1,6 @@
 """Editable SMIC18 four-terminal current mirror, symbol and loaded native parent."""
 
+import json
 import math
 import re
 from pathlib import Path
@@ -16,6 +17,7 @@ PORTS = {"IREF": "input", "IOUT": "output", "VSS": "inputOutput"}
 ANCHORS = {"IREF": (0, 1.375), "IOUT": (3, 1.375), "VSS": (1.5, 0)}
 OUTWARD = {"IREF": (-1, 0), "IOUT": (1, 0), "VSS": (0, -1)}
 SHARED = Path(__file__).resolve().parents[1] / "dynamic-comparator"
+CLASSIC_TEMPLATES = SHARED.parents[1] / "skills/paper-to-virtuoso/assets/classic-symbols.json"
 VIEWS = ((CORE, "schematic"), (CORE, "symbol"), (TB, "schematic"))
 
 
@@ -62,7 +64,7 @@ def core(pdk, width, length, current):
     return ops, instances
 
 
-def symbol():
+def archived_symbol():
     ops = []
     for points in (
         [(0.25, 0.25), (2.75, 0.25), (2.75, 2), (0.25, 2), (0.25, 0.25)],
@@ -76,20 +78,62 @@ def symbol():
         ops.append(
             'dbCreateLine(cv list("device" "drawing") list({}))'.format(" ".join(pt(*p) for p in points))
         )
-    for name, (x, y) in ANCHORS.items():
-        ops.append(
-            "cmpSymbolPin({} {} list({} {}))".format(
-                q(name), q(PORTS[name]), pt(x - 0.0125, y - 0.0125), pt(x + 0.0125, y + 0.0125)
-            )
-        )
-    for x, y, text, role, kind, size in (
+    return finish_symbol(ops, (
         (0.72, 1.67, "IREF", "pin name", "normalLabel", 0.12),
         (2.20, 1.67, "IOUT", "pin name", "normalLabel", 0.12),
         (1.78, 0.43, "VSS", "pin name", "normalLabel", 0.11),
         (1.5, 1.19, "1:1", "logical label", "normalLabel", 0.19),
         (1.5, 2.58, "[@instanceName]", "instance label", "NLPLabel", 0.14),
         (1.5, 2.30, "[@cellName]", "logical label", "NLPLabel", 0.12),
-    ):
+    ), 2)
+
+
+def symbol():
+    library = json.loads(CLASSIC_TEMPLATES.read_text(encoding="utf-8"))
+    template = next(entry for entry in library["symbols"] if entry["cell"] == "CLASSIC_MIRROR_N")
+    anchors = {row["name"]: (row["x"], row["y"]) for row in template["pins"]}
+    dbu = library["reference_dbu"]
+
+    def fit(x, y):
+        return (round(x * ANCHORS["IOUT"][0] / template["width"] * dbu) / dbu,
+                round(y * ANCHORS["IREF"][1] / template["height"] * dbu) / dbu)
+
+    def line(points):
+        ops.append('dbCreateLine(cv list("device" "drawing") list({}))'.format(" ".join(pt(*point) for point in points)))
+
+    ops, labels = [], []
+    for figure in template["shapes"]:
+        if figure["kind"] == "line":
+            line([fit(*point) for point in figure["data"]])
+        elif figure["kind"] == "text":
+            x, y, text, _size = figure["data"]
+            labels.append((*fit(x, y), text, "logical label", "normalLabel", .0875))
+    # Keep the template's paired branches and fit the two drain leads to the real side pins.
+    for port in ("IREF", "IOUT"):
+        x, y = fit(*anchors[port])
+        if y != ANCHORS[port][1]:
+            raise ValueError("Current mirror template must meet the horizontal parent anchor at " + port)
+        line([ANCHORS[port], (x, y)])
+    if fit(*anchors["VSS"]) != ANCHORS["VSS"]:
+        raise ValueError("Current mirror template must meet the bottom VSS anchor")
+    labels.extend((
+        (.25, 1.51, "IREF", "pin name", "normalLabel", .105),
+        (2.75, 1.51, "IOUT", "pin name", "normalLabel", .105),
+        (1.75, .10, "VSS", "pin name", "normalLabel", .105),
+        (1.5, 1.2, "1:1", "logical label", "normalLabel", .1375),
+        (1.5, 1.8, "[@instanceName]", "instance label", "NLPLabel", .105),
+    ))
+    return finish_symbol(ops, labels, 1.625)
+
+
+def finish_symbol(ops, labels, top):
+    for name, (x, y) in ANCHORS.items():
+        ops.append(
+            "cmpSymbolPin({} {} list({} {}))".format(
+                q(name), q(PORTS[name]), pt(x - 0.0125, y - 0.0125), pt(x + 0.0125, y + 0.0125)
+            )
+        )
+    for x, y, text, role, kind, size in labels:
         ops.append(
             'schCreateSymbolLabel(cv {} {} {} "centerCenter" "R0" "roman" {} {})'.format(
                 pt(x, y), q(role), q(text), size, q(kind)
@@ -97,7 +141,7 @@ def symbol():
         )
     order = "list(" + " ".join(q(n) for n in PORTS) + ")"
     ops += [
-        'dbCreateRect(cv list("instance" "drawing") list(0:0 3:2))',
+        f'dbCreateRect(cv list("instance" "drawing") list(0:0 3:{top:g}))',
         'dbReplaceProp(cv "portOrder" "ILList" {})'.format(order),
         'unless(schSymbolToPinList({} {} "symbol") error("Missing symbol pins"))'.format(q(LIB), q(CORE)),
         'unless(equal(schGetPinOrder(cv) {}) error("Unexpected symbol pin order"))'.format(order),
@@ -105,20 +149,22 @@ def symbol():
     return ops
 
 
-def bench(req):
+def bench(req, *, archived=False):
     ops, instances = [], {}
 
     def device(name, master, xy, plus, minus, props):
         place(ops, instances, name, "analogLib", master, xy, "R0", {"PLUS": plus, "MINUS": minus}, props)
 
-    place(
-        ops, instances, "XDUT", LIB, CORE, (7, 3.5), "R0", {"IREF": "IREF", "IOUT": "IOUT", "VSS": "gnd!"}, {}
-    )
-    device("VSUP", "vdc", (2, 7.875), "VDD", "gnd!", {"vdc": "VDDVAL"})
+    if archived:
+        dut, vsup, ibias, cap, force = (7, 3.5), (2, 7.875), (4, 7.875), (5.375, 3.875), (12.125, 4.875)
+    else:
+        dut, vsup, ibias, cap, force = (4.875, 2.625), (.875, 5.25), (2.5, 5.25), (3.5, 2.875), (9.375, 2.875)
+    place(ops, instances, "XDUT", LIB, CORE, dut, "R0", {"IREF": "IREF", "IOUT": "IOUT", "VSS": "gnd!"}, {})
+    device("VSUP", "vdc", vsup, "VDD", "gnd!", {"vdc": "VDDVAL"})
     device(
         "IBIAS",
         "ipulse",
-        (4, 7.875),
+        ibias,
         "VDD",
         "IREF",
         {
@@ -132,8 +178,29 @@ def bench(req):
             "per": "TPER",
         },
     )
-    device("CREF", "cap", (5.375, 3.875), "IREF", "gnd!", {"c": "{:.12g}f".format(req["reference_load_fF"])})
-    device("VFORCE", "vdc", (12.125, 4.875), "IOUT", "gnd!", {"vdc": "VOUT"})
+    device("CREF", "cap", cap, "IREF", "gnd!", {"c": "{:.12g}f".format(req["reference_load_fF"])})
+    device("VFORCE", "vdc", force, "IOUT", "gnd!", {"vdc": "VOUT"})
+    if not archived:
+        ops += [
+            draw_wire([vsup, (.875, 5.875), (2.5, 5.875), ibias], "VDD", (1.375, 5.875)),
+            draw_wire([(2.5, 4.875), (2.5, 4), (3.5, 4), (4.875, 4)], "IREF", (3.875, 4)),
+            draw_wire([(3.5, 4), cap]),
+            draw_wire([(7.875, 4), (9.375, 4), force], "IOUT", (8.375, 4)),
+        ]
+        for i, (x, high, low) in enumerate(((.875, 4.875, 4.25), (3.5, 2.5, 1.875),
+                                             (6.375, 2.625, 1.875), (9.375, 2.5, 1.875)), 1):
+            place(ops, instances, "GND"+str(i), "analogLib", "gnd", (x, low), "R0", {"gnd!": "gnd!"}, {})
+            ops.append(draw_wire([(x, high), (x, low)]))
+        ops += [
+            note(.875, 6.4375, "ADC bias mirror testbench", .16),
+            note(3.1, 5.625, "External reference  {:g} uA".format(req["reference_uA"]), .1125),
+            note(8.05, 4.55, "Output voltage", .1125),
+            note(.875, 1.125, "IREF load {:g} fF. DC error <= {:g}% over 0.40 to 1.20 V.".format(
+                req["reference_load_fF"], req["max_error_pct"]), .105),
+            note(.875, .825, "At 0.80 V, settle within +/-1% in {:g} ns from IREF reaching 99%.".format(
+                req["max_settling_ns"]), .105),
+        ]
+        return ops, instances
     ops += [
         draw_wire([(2, 7.875), (2, 8.5), (4, 8.5), (4, 7.875)], "VDD", (2.65, 8.5)),
         draw_wire([(4, 7.5), (4, 4.875), (5.375, 4.875), (7, 4.875)], "IREF", (5.875, 4.875)),
@@ -169,15 +236,16 @@ def bench(req):
     return ops, instances
 
 
-def sources(pdk, width, length, req):
+def sources(pdk, width, length, req, *, archived=False):
     core_ops, core_instances = core(pdk, width, length, req["reference_uA"])
-    bench_ops, bench_instances = bench(req)
+    bench_ops, bench_instances = bench(req, archived=archived)
+    symbol_ops = archived_symbol() if archived else symbol()
     text = (
         "\n".join(
             [
                 (SHARED / "native_helpers.il").read_text(encoding="utf-8"),
                 view_procedure("biasCore", CORE, "schematic", core_ops, LIB),
-                view_procedure("biasSymbol", CORE, "symbol", symbol(), LIB),
+                view_procedure("biasSymbol", CORE, "symbol", symbol_ops, LIB),
                 view_procedure("biasBench", TB, "schematic", bench_ops, LIB),
                 f"""procedure(biasBuild() let((lib dest)
         cmpCheckPDK({q(pdk)}) dest=strcat(getWorkingDir() "/{LIB}")
@@ -232,8 +300,11 @@ def build(folder, config, width, length, req):
 
 def readback(folder, pdk, width, length, req):
     script, expected = sources(pdk, width, length, req)
-    if (folder / "build.il").read_text(encoding="utf-8") != script:
-        raise ValueError("Native drawing source differs from the planned dimensions and testbench")
+    recorded = (folder / "build.il").read_text(encoding="utf-8")
+    if recorded != script:
+        archived, expected = sources(pdk, width, length, req, archived=True)
+        if recorded != archived:
+            raise ValueError("Native drawing source differs from the planned dimensions and testbench")
     log = (folder / "build.log").read_text(encoding="utf-8", errors="replace")
     for cell in (CORE, TB):
         if re.findall(r"CMP_CHECK " + cell + r" (\([^\n]*\))", log) != ["(0 0)"]:

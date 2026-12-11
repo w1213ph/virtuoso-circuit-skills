@@ -93,6 +93,7 @@ class TaskSetup(unittest.TestCase):
                                      '--out', str(dest)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             task = (dest / 'TASK.md').read_text(encoding='utf-8')
+            self.assertIn('## 当前进度', task)
             self.assertIn('## 规格与工程', task)
             self.assertIn('## 验证与证据', task)
             for target in re.findall(r'\]\(([^)]+)\)', task):
@@ -105,7 +106,7 @@ class TaskSetup(unittest.TestCase):
             self.assertEqual(record['goals'], [])
             self.assertFalse(record['new_simulations_authorized'])
 
-    def test_public_example_requires_a_local_document_in_case_index(self):
+    def test_public_example_requires_its_homepage_in_the_case_catalog(self):
         spec = importlib.util.spec_from_file_location('repo_index_check', REPO / 'scripts/check_repo.py')
         check = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(check)
@@ -114,11 +115,18 @@ class TaskSetup(unittest.TestCase):
             example = root / 'examples/new-circuit'
             example.mkdir(parents=True)
             (example / 'README.md').write_text('# New circuit', encoding='utf-8')
+            (example / 'review.md').write_text('# Recorded result', encoding='utf-8')
             index = root / 'skills/paper-to-virtuoso/references/case-index.md'
             index.parent.mkdir(parents=True)
-            index.write_text('[External example](https://example.com/README.md)\n', encoding='utf-8')
+            index.write_text('## 按电路找工程\n\n'
+                             '[External example](https://example.com/README.md)\n'
+                             '[Deep report](../../../examples/new-circuit/review.md)\n'
+                             '\n## 电路与失效现象\n\n'
+                             '[Homepage in the wrong section](../../../examples/new-circuit/README.md)\n',
+                             encoding='utf-8')
             self.assertEqual(check.unindexed_examples(root), ['new-circuit'])
-            index.write_text('[Local example](../../../examples/new-circuit/README.md#start)\n', encoding='utf-8')
+            index.write_text('## 按电路找工程\n\n'
+                             '[Local example](../../../examples/new-circuit/README.md)\n', encoding='utf-8')
             self.assertEqual(check.unindexed_examples(root), [])
 
 if __name__ == '__main__':

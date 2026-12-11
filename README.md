@@ -4,7 +4,7 @@
 
 | 你现在想做什么 | 从这里开始 |
 |---|---|
-| **第一次试用** | 下载 8 µA、275 fF 的 ADC 偏置工程，解压后打开 `index.html` 看原理图和波形。电脑有 Python 3 即可运行 `python bias.py` 复算。[下载工程](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip) · [首用题与结果说明](docs/FIRST_USE_TRIAL.md) |
+| **第一次试用** | 打开 8 µA、275 fF 偏置示例的 `index.html` 看图，用 `python bias.py` 复算 v1 确定性结果。再试改一项规格。 [下载 v1](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip) · [开图、复算和重跑](docs/FIRST_USE_TRIAL.md#先打开一份做好的电路) |
 | **搭建新电路** | 描述用途、输入和真实负载，让 agent 从工程读出工艺与供电，与你确认待测指标。按论文搭建时附图号。[新手指南](docs/BEGINNER.md) · [复制设计提示](docs/AI_START.md#从功能需求搭建或继续工程) |
 | **优化或整理旧工程** | 提供库、cell 和目标工况。优化时要求基线和候选在相同测试台比较。改图时说明要整理的 schematic、symbol 和直接父级。[优化提示](docs/AI_START.md#优化已有电路的性能) · [整理原理图提示](docs/AI_START.md#整理已有原理图和-symbol) |
 
@@ -20,13 +20,13 @@
 
 ### 从简单功能 symbol 开始看
 
-在 1∶1 偏置电流镜的 symbol 上先读两条吸电流箭头，再看测试台的参考电流与输出测量。也可以查看 CTDSM18 中单元怎样表示前馈路径。[电流镜 symbol、核心和父级](examples/smic18-bias-mirror/README.md) · [前馈 OTA 的功能 symbol](docs/images/ota-symbol.png)
+在 1∶1 偏置电流镜的 symbol 上可以看到参考管栅漏相接、两管共栅与共源，对照实际测试台的参考电流与输出测量。也可以查看 CTDSM18 中单元怎样表示前馈路径。[电流镜 symbol、核心和父级](examples/smic18-bias-mirror/README.md) · [前馈 OTA 的功能 symbol](docs/images/ota-symbol.png)
 
 没有 Cadence 时可用开源采样例练习读图，沿 `OUT` 经过传输门找到实际采样节点 `SAMPLE`。[Xschem 采样 symbol 和测试台](examples/sky130-adc-driver/README.md#怎样在采样电容上验收)
 
 ## 按电路类型选案例
 
-从 [分层案例索引](skills/paper-to-virtuoso/references/case-index.md) 按电路类型或现象进入对应章节。新建设计时用 [任务初始化](docs/TOOLS.md#建立一份任务记录) 生成项目自己的 `TASK.md`，在同一页找到规格、工程入口和验证证据。
+从 [案例索引](skills/paper-to-virtuoso/references/case-index.md) 按电路类型进入工程首页，或按现象直接查相关测量。新建设计时生成项目自己的 `TASK.md`，用它找到当前阶段、工程入口和验证证据。[任务初始化](docs/TOOLS.md#建立一份任务记录) · [仓库结构与案例登记](docs/PROJECT_STRUCTURE.md)
 
 | 电路 | 图纸和结果能帮助你核对什么 |
 |---|---|
@@ -35,6 +35,8 @@
 | [SKY130 LDO](examples/sky130-ldo/README.md) · [可编程增益级](examples/sky130-programmable-gain/README.md) | 同条件比较拓扑，或从配置码追到导通支路和测量结果 |
 | [SMIC18 全差分 OTA](examples/smic18-ota-sizing/OTA.md) · [失调修调](examples/smic18-ota-sizing/TRIM.md) | 带实际负载的差模和共模环路、噪声、建立、物理修调码及失配代价 |
 | [SMIC18 偏置支路](examples/smic18-bias-mirror/README.md) · [动态比较器](examples/dynamic-comparator/README.md) | 在授权 Virtuoso 环境重建单元，打开 Maestro 测试台并复测 |
+
+275 fF 偏置案例记录两种工艺的尺寸取舍、确定性开启和 SKY130 局部失配直流结果。看好原理图后，可以用同一前仿工具复算 ADC 偏置与 LDO 的建立时间，再核对 LDO 与采样驱动器的环路相位裕量。[275 fF 偏置案例](examples/cross-pdk-current-mirror/README.md#275-ff-首次试用题的判定范围) · [前仿复算练习](docs/FIRST_USE_TRIAL.md#用同一入口复算建立时间和相位裕量)
 
 ## 怎样验收交付
 
@@ -55,4 +57,4 @@ python skills/paper-to-virtuoso/scripts/render_symbols.py --out build/reference
 
 仓库另提供 Virtuoso IC6.1.8 独立测试库中的原生重放记录。设计案例的图纸、仿真工况和结果按各自记录查阅。实际项目的 PDK、模型与连接由你自己的环境提供。[验证记录](docs/VALIDATION.md) · [工程审计](docs/ENGINEERING_AUDIT.md) · [命令参考](docs/TOOLS.md)
 
-Agent 从 [AGENTS.md](AGENTS.md) 和 [paper-to-virtuoso Skill](skills/paper-to-virtuoso/SKILL.md) 进入。功能图表达参考 [analog-artist-skills](https://github.com/JPWang-OvO/analog-artist-skills)，版本来源见 [NOTICE](NOTICE)，项目采用 [GPL-3.0](LICENSE)。
+Agent 从 [AGENTS.md](AGENTS.md) 进入。设计和前仿用 [paper-to-virtuoso](skills/paper-to-virtuoso/SKILL.md)，原理图、symbol 与父级验收用 [virtuoso-schematic](skills/virtuoso-schematic/SKILL.md)。功能图表达参考 [analog-artist-skills](https://github.com/JPWang-OvO/analog-artist-skills)，版本来源见 [NOTICE](NOTICE)，项目采用 [GPL-3.0](LICENSE)。

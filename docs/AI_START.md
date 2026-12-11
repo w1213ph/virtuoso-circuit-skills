@@ -6,6 +6,8 @@ AI 需要能读取仓库文件。若它打不开 GitHub，就下载仓库，放�
 
 还不熟悉电路和指标时，直接使用[新手提示](BEGINNER.md)。完整复现由 agent 按[阶段流程](../skills/paper-to-virtuoso/references/paper-reproduction.md)执行，不要求使用者先替它选好所有器件和偏置结构。
 
+已有工程从项目的 `TASK.md` 接着做。想找同类型的参考电路或核对已知的失效指标，可以沿[案例索引](../skills/paper-to-virtuoso/references/case-index.md)直接打开对应的案例首页或现象章节。
+
 ## 先说明你的任务
 
 不必重复填写项目中已经有的信息，写“从当前项目配置读取”即可。
@@ -96,8 +98,8 @@ AI 需要能读取仓库文件。若它打不开 GitHub，就下载仓库，放�
 
 ```text
 请使用 https://github.com/w1213ph/virtuoso-circuit-skills。
-读取 AGENTS.md、skills/paper-to-virtuoso/SKILL.md，
-以及该 Skill 的 references/drawing.md、symbols.md、migration.md、acceptance.md。
+读取 AGENTS.md 和 skills/virtuoso-schematic/SKILL.md，按其中索引选功能模板和父级检查。
+需要迁移 Maestro 时，再读 skills/paper-to-virtuoso/references/migration.md。
 
 现有工程：[目录]；库与 cell：[名称或清单]；新输出位置：[目录]。
 只整理 schematic/symbol、规范命名，并迁移现有 Maestro。
@@ -120,7 +122,7 @@ AI 需要能读取仓库文件。若它打不开 GitHub，就下载仓库，放�
 交付新库/cell/view 入口、截图、检查报告和回退方法。
 ```
 
-只整理图纸时，可删去迁移 Maestro 的要求。从 [SMIC18 偏置支路](../examples/smic18-bias-mirror/README.md) 对照同一个 DUT 的原生核心、symbol 和实际父级。看差分输入、电源和偏置端一起出现的例子，打开[六管 OTA 测试台](../examples/engineering-ota/README.md)。
+只整理图纸时，可删去迁移 Maestro 的要求。先看[绘图 Skill](../skills/virtuoso-schematic/SKILL.md)，再看同一电路的核心、symbol 和实际父级。[SMIC18 电流镜](../examples/smic18-bias-mirror/README.md) · [两级全差分 OTA](../examples/smic18-ota-sizing/OTA.md#从父级读到晶体管级)
 
 ## 只迁移 Maestro 环境
 

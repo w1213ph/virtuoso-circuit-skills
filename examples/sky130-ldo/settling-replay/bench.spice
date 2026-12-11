@@ -1,0 +1,75 @@
+SKY130 LDO load
+* Unprojected ngspice output SHA-256 b66b64d65e32b4bc3a243fa261d141463f14ad24fea9b8ccbdcc94d2cc0bca73
+.lib "models/sky130/mirror.lib.spice" ss
+.lib "models/ldo/ldo-passives.model.spice" ss
+.temp 85
+.option reltol=1e-5
+.subckt LDO VIN VREF VOUT VSS
+XPBIAS BP BP VIN VIN sky130_fd_pr__pfet_01v8 w=1.5 l=1.5 nf=1 ad=0.45 as=0.45 pd=3.6 ps=3.6 m=1
+XPTAIL TAIL BP VIN VIN sky130_fd_pr__pfet_01v8 w=1.5 l=1.5 nf=1 ad=0.45 as=0.45 pd=3.6 ps=3.6 m=1
+XIN2 GATE VREF TAIL VIN sky130_fd_pr__pfet_01v8 w=18 l=1 nf=1 ad=5.4 as=5.4 pd=36.6 ps=36.6 m=1
+XNOUT GATE MIR VSS VSS sky130_fd_pr__nfet_01v8 w=4 l=1 nf=1 ad=1.2 as=1.2 pd=8.6 ps=8.6 m=1
+XIN1 MIR FB TAIL VIN sky130_fd_pr__pfet_01v8 w=18 l=1 nf=1 ad=5.4 as=5.4 pd=36.6 ps=36.6 m=1
+XNREF MIR MIR VSS VSS sky130_fd_pr__nfet_01v8 w=4 l=1 nf=1 ad=1.2 as=1.2 pd=8.6 ps=8.6 m=1
+XPASS VOUT GATE VIN VIN sky130_fd_pr__pfet_01v8 w=5 l=0.15 nf=1 ad=1.5 as=1.5 pd=10.6 ps=10.6 m=16
+XBIAS1 BP BIAS_1 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS2 BIAS_1 BIAS_2 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS3 BIAS_2 BIAS_3 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS4 BIAS_3 BIAS_4 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XBIAS5 BIAS_4 VSS VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=35.427585 mult=1
+XFB11 VOUT FBSENSE VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=13.737741 mult=1
+XFB21 FBSENSE VSS VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=13.852806 mult=1
+XCOMPR1 GATE COMPR_1 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR2 COMPR_1 COMPR_2 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR3 COMPR_2 COMPR_3 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR4 COMPR_3 COMPR_4 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR5 COMPR_4 COMPR_5 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR6 COMPR_5 COMPR_6 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR7 COMPR_6 COMPR_7 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR8 COMPR_7 COMPR_8 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR9 COMPR_8 COMPR_9 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR10 COMPR_9 COMPR_10 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR11 COMPR_10 COMPR_11 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR12 COMPR_11 COMPR_12 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR13 COMPR_12 COMPR_13 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR14 COMPR_13 COMPR_14 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR15 COMPR_14 COMPR_15 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR16 COMPR_15 COMPR_16 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR17 COMPR_16 COMPR_17 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR18 COMPR_17 COMPR_18 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR19 COMPR_18 COMPR_19 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR20 COMPR_19 COMPR_20 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR21 COMPR_20 COMPR_21 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR22 COMPR_21 COMPR_22 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR23 COMPR_22 COMPR_23 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR24 COMPR_23 COMPR_24 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR25 COMPR_24 COMPR_25 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR26 COMPR_25 COMPR_26 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR27 COMPR_26 COMPR_27 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR28 COMPR_27 COMPR_28 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR29 COMPR_28 COMPR_29 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR30 COMPR_29 COMPR_30 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR31 COMPR_30 COMPR_31 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR32 COMPR_31 COMPR_32 VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMPR33 COMPR_32 COMP_R VSS sky130_fd_pr__res_high_po_0p35 w=0.35 l=34.882767 mult=1
+XCOMP COMP_R VOUT sky130_fd_pr__cap_mim_m3_1 w=19.82 l=19.82 mf=1 m=28
+VLOOP FB FBSENSE DC 0 AC 1
+.ends LDO
+
+VVIN VIN 0 DC 1.5
+VVREF VREF 0 DC 0.6
+XLDO VIN VREF VOUT 0 LDO
+ILOAD VOUT LS DC 10u PWL(0 10u 200u 10u 201u 1m 401u 1m 402u 10u 602u 10u)
+VLOAD LS 0 DC 0
+RESR VOUT VC 0.68
+CEXT VC 0 33n
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=12
+tran 0.05u 602u 0 0.05u
+wrdata results.dat v(vin) v(vref) v(vout) i(vload) v(xldo.bp) v(xldo.fb) v(xldo.gate) v(xldo.mir) v(xldo.tail)
+echo analysis_complete
+quit
+.endc
+.end

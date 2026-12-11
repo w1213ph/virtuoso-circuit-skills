@@ -41,16 +41,9 @@ python skills/paper-to-virtuoso/scripts/render_symbols.py --out build/reference
 
 ## 3. 让 AI 读取工作规则
 
-将仓库链接和 [AI_START.md](AI_START.md) 中适合任务的提示交给 AI。它应先读取：
+将仓库链接和适合的任务提示交给 AI。先读仓库的 `AGENTS.md`。设计、选型和前仿进入 `paper-to-virtuoso`，原理图、symbol 和实际父级进入 `virtuoso-schematic`。[任务提示](AI_START.md) · [仓库入口](../AGENTS.md)
 
-```text
-AGENTS.md
-skills/paper-to-virtuoso/SKILL.md
-```
-
-如果 AI 无法访问网页，把下载好的仓库放到它可读取的项目中，并提供实际位置。它需要按任务继续读取 Skill 中链接的 references；只复制首页的文字会丢掉细则。
-
-支持项目内 Skill 的工具，也可以把整个 `skills/paper-to-virtuoso/` 目录复制到该工具的项目技能目录。保留 `SKILL.md`、`references/`、`assets/`、`scripts/` 和 `agents/` 的相对位置。具体发现方式沿用你所用工具的规则；手动读取无需全局安装。
+如果 AI 无法访问网页，把完整仓库放到它可读取的目录，提供实际位置。让它从对应的 `SKILL.md` 按任务打开功能模板、工具和案例。两份 Skill 共用仓库中的资料，保留仓库的相对目录结构即可直接读取。
 
 ## 4. 接通你自己的 Virtuoso
 

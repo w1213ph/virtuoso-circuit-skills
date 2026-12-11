@@ -1,0 +1,42 @@
+SKY130 current mirror from Xschem
+* Unprojected ngspice output SHA-256 bbae38f5a08cf0987446a5210d87a797997415b03a98f3816f468c4755e7231d
+.lib "../../../models/sky130/mirror.lib.spice" ss
+.temp 85
+.param VDDTEST=1.62 ISET=8u VOUTTEST=0.8
+** sch_path: TB_BIAS_MIRROR.sch
+**.subckt TB_BIAS_MIRROR
+VBIAS VDD 0 DC 'VDDTEST'
+IREFDRV VDD IREF DC 'ISET' PULSE(0 'ISET' 10n 1n 1n 1u 2u)
+CREF IREF 0 225f m=1
+XBIAS IREF IOUT 0 BIAS_MIRROR
+VFORCE IOUT 0 DC 'VOUTTEST'
+**.ends
+
+* expanding   symbol:  BIAS_MIRROR.sym # of pins=3
+** sym_path: BIAS_MIRROR.sym
+** sch_path: BIAS_MIRROR.sch
+.subckt BIAS_MIRROR IREF IOUT VSS
+*.ipin IREF
+*.opin IOUT
+*.iopin VSS
+XREF IREF IREF VSS VSS sky130_fd_pr__nfet_01v8 w=2.8 l=0.5 nf=1 ad=0.84 as=0.84 pd=6.2 ps=6.2
+XMIR IOUT IREF VSS VSS sky130_fd_pr__nfet_01v8 w=2.8 l=0.5 nf=1 ad=0.84 as=0.84 pd=6.2 ps=6.2
+.ends
+
+
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=12
+save v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+save @m.xbias.xref.msky130_fd_pr__nfet_01v8[gm] @m.xbias.xref.msky130_fd_pr__nfet_01v8[gds] @m.xbias.xref.msky130_fd_pr__nfet_01v8[w] @m.xbias.xref.msky130_fd_pr__nfet_01v8[l] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[gm] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[gds] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[w] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[l]
+op
+wrdata op.dat v(iref) v(iout) i(vbias) i(vforce) @m.xbias.xref.msky130_fd_pr__nfet_01v8[gm] @m.xbias.xref.msky130_fd_pr__nfet_01v8[gds] @m.xbias.xref.msky130_fd_pr__nfet_01v8[w] @m.xbias.xref.msky130_fd_pr__nfet_01v8[l] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[gm] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[gds] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[w] @m.xbias.xmir.msky130_fd_pr__nfet_01v8[l]
+dc VFORCE 0 1.50 0.01
+wrdata dc.dat v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+tran 0.2n 300n 0 0.2n
+wrdata transient.dat v(iout) v(iref) i(vforce) i(vbias) v(vdd)
+echo analysis_complete
+quit
+.endc
+.end

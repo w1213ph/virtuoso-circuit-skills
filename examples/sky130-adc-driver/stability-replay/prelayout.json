@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "inputs": [],
+  "tests": [
+    {
+      "id": "track",
+      "metric": "采样驱动器相位裕量",
+      "unit": "deg",
+      "testbench": "TB_ADRV",
+      "analysis": "ac",
+      "inputs": [
+        "track-bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "input_dc_V": 0.95,
+        "sample_cap_pF": 1.5,
+        "mode": "track",
+        "candidate": "long-plus2-tg2",
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "对复数返回比展开相位，在唯一的下降 0 dB 交越处读取相位裕量",
+      "target": {
+        "source": "8 位、1.50 pF 采样驱动器的原始规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "track-return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.01668333333333333
+      }
+    },
+    {
+      "id": "hold",
+      "metric": "采样驱动器相位裕量",
+      "unit": "deg",
+      "testbench": "TB_ADRV",
+      "analysis": "ac",
+      "inputs": [
+        "hold-bench.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "input_dc_V": 0.95,
+        "sample_cap_pF": 1.5,
+        "mode": "hold",
+        "candidate": "long-plus2-tg2",
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436"
+      },
+      "measurement": "对复数返回比展开相位，在唯一的下降 0 dB 交越处读取相位裕量",
+      "target": {
+        "source": "8 位、1.50 pF 采样驱动器的原始规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "hold-return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.01668333333333333
+      }
+    }
+  ],
+  "results": {}
+}

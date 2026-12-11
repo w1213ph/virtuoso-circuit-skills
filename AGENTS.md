@@ -3,11 +3,11 @@
 ## 按任务读取
 
 1. 先确认用户要设计、优化、改图、迁移还是只读核对。已有工程继续沿用保存状态、实际工艺和本机连接配置。
-2. 打开 [paper-to-virtuoso Skill](skills/paper-to-virtuoso/SKILL.md)，只沿当前任务对应的入口读。任务已经给出案例或文件时，直接定位相关章节。
-3. 按当前步骤追加资料和命令。需要查案例时，先搜[案例索引](skills/paper-to-virtuoso/references/case-index.md)的标题或电路型号，再打开一个匹配案例。
-4. 新工程从其 `TASK.md` 进入。新增公开案例时，在案例索引的相应类别填一条入口，链接到案例自己的工程说明和证据。
+2. 绘制、重排或审查原理图与 symbol 时，从 [virtuoso-schematic Skill](skills/virtuoso-schematic/SKILL.md) 进入。设计、选型、前仿和迁移从 [paper-to-virtuoso Skill](skills/paper-to-virtuoso/SKILL.md) 进入。任务已经给出案例或文件时，直接定位相关章节。
+3. 按当前步骤追加资料和命令。需要查案例时，从[案例索引](skills/paper-to-virtuoso/references/case-index.md)找到一个匹配的工程或现象，再打开对应章节。需要复算时，从测量记录定位原始文件。
+4. 新建或接续工程时，从项目的 `TASK.md` 读取当前阶段、下一步和关联证据。新增公开案例时，在索引的[按电路找工程](skills/paper-to-virtuoso/references/case-index.md#按电路找工程)登记案例目录下的 `README.md`。
 
-首页服务第一次使用的人。设计提示见 [AI_START.md](docs/AI_START.md)，命令按用途查 [TOOLS.md](docs/TOOLS.md)。
+首页服务第一次使用的人。设计提示见 [AI_START.md](docs/AI_START.md)，命令按用途查 [TOOLS.md](docs/TOOLS.md#先选工具)。调整目录或增加案例时，查[仓库结构](docs/PROJECT_STRUCTURE.md)。
 
 ## 执行边界
 

@@ -1,5 +1,7 @@
 # 用 SKY130 放大器驱动 ADC 采样电容
 
+[7 位工程复跑](#从空目录开始) · [8 位精度优化](#precision) · [改采样负载](#change-load) · [失配复验](MATCHING.md) · [定位采样测量点](#怎样在采样电容上验收)
+
 已有仿真结果时，可以从仓库运行 `python examples/sky130-adc-driver/settling_detail.py <结果目录>`。下载工程的结果位于 `evidence`。程序对每组实际时钟和采样电容电压回读首次进入半 LSB 误差带的时刻、随后越界次数和最终建立时间。公开的 7 位案例中，原方案在 SS、FF 上升采样时均未达到半 LSB，候选在这两个角分别用 81.625 ns 和 49.625 ns 稳定。[测量方法及另一种电路](../smic18-ota-sizing/RECOVERY.md)
 
 > 给 7 位、量化范围 1 V 的单端 ADC 驱动 1 pF 采样电容。输入在 0.85 V 和 1.05 V 间跳变，100 ns 内采好，断开后 20 ns 内仍要在半个 LSB 内。
@@ -74,6 +76,10 @@ sh work/adc-driver/candidate/open.sh sampler
 ```
 
 若要从源码改条件，复制 `requirements.example.json`，修改后用 `--requirements 新文件 --out 新目录` 重跑。若已有本仓库电流镜案例的运行目录，可加 `--models work/mirror/models --reuse-lut work/mirror/characterization`。程序校验模型、工况、查表输入、求解器和原始数据后复用器件表，两版驱动器均重新网表化和仿真。新工程在仿真前记录所有可编辑图和符号。复算会重读实际器件曲线、还原定尺寸与激励，并检查归档图与测量的一致性。需沿用已有尺寸时，可以先做[单独改变采样电容的复测](#change-load)。
+
+## 复算跟踪与保持的相位裕量
+
+用 8 位、1.50 pF 工程入选 `long-plus2-tg2` 的两份慢角扫频，分别检查跟踪和保持。两份数据都在 SS、85 °C、1.62 V、输入直流 0.95 V 导出。跟踪在 20.684 MHz 交越，裕量 98.34°。保持在 45.814 MHz 交越，裕量 74.50°。两项均通过 60°，与专用测量脚本的结果一致。实际采样电容上的动态误差在瞬态测试中另行验收。[两种开关状态的网表和复算计划](stability-replay/prelayout.json) · [共用复算命令](../../docs/TOOLS.md#从复数返回比复算相位裕量)
 
 ## 由采样需求推导设计指标
 

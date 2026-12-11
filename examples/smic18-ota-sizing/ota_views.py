@@ -132,7 +132,8 @@ def symbol(cell,interface=INTERFACE):
     for name, (direction, (x, y), _) in pins.items():
         ops.append("cmpSymbolPin({} {} list({} {}))".format(q(name), q(direction),
                    pt(x - 0.0125, y - 0.0125), pt(x + 0.0125, y + 0.0125)))
-    ops.append('dbCreateRect(cv list("instance" "drawing") list(0:0 4:3))')
+    frame_left = 1.75 if cell == BIAS else 0
+    ops.append(f'dbCreateRect(cv list("instance" "drawing") list({frame_left:g}:0 4:3))')
     order = "list(" + " ".join(q(n) for n in pins) + ")"
     ops.extend(['dbReplaceProp(cv "portOrder" "ILList" {})'.format(order),
                 'unless(schSymbolToPinList({} {} "symbol") error("Missing symbol"))'.format(q(LIB), q(cell)),
@@ -322,7 +323,8 @@ def common_mode(d):
         d.text(6, 6.55, "PG sums the two sense currents.")
 
 
-def amplifier(d):
+def archived_amplifier(d):
+    """Reproduce the parent placement found in existing simulation archives."""
     probed = d.cell == PROBED
     for name, cell, xy in (("XI", INPUT, (7, 9)), ("XO", OUTPUT, (16, 9)),
                            ("XB", BIAS, (1, 2)), ("XC", CMFB, (10, 2))):
@@ -366,7 +368,46 @@ def amplifier(d):
         d.text(15, 2.45, "PCM: zero-volt CM loop probe", 0.12)
 
 
-def bench(d):
+def amplifier(d):
+    probed = d.cell == PROBED
+    placements = (("XI", INPUT, (4.5, 4.5)), ("XO", OUTPUT, (9.625, 4.5)),
+                  ("XB", BIAS, (-.8, 5.575)), ("XC", CMFB, (.5, .875)))
+    wired_supplies = {"XI": "VDD", "XC": "VSS"}
+    for name, master, (x, y) in placements:
+        nets = {port: port for port in d.interface[master]}
+        if name == "XC" and probed:
+            nets["PG"] = "CMG"
+        d.block(name, master, (x, y), nets)
+        for port, (_, (dx, dy), axis) in d.interface[master].items():
+            if port in ("BN", "VDD", "VSS") and port != wired_supplies.get(name):
+                d.stub((x+dx, y+dy), axis, port, .4375)
+
+    for letter, y in (("P", 6.5), ("N", 5.5)):
+        d.port("IN"+letter, 3.075, y, "R0")
+        d.wire((3.075, y), (4.5, y))
+        d.wire((8.5, y), (9.625, y), net="X"+letter, label=(8.925, y))
+        d.port("OUT"+letter, 14.875, y, "R0")
+        d.wire((13.625, y), (14.875, y))
+        d.stub((.5, y-3.625), LEFT, "OUT"+letter, .5875)
+
+    for name, x, y, inner, orientation in (("VCM", 1.375, .15, .875, "R90"),
+                                             ("VSS", 3.5, .15, .875, "R270"),
+                                             ("VDD", 6.5, 8.275, 7.5, "R90")):
+        d.port(name, x, y, orientation)
+        d.wire((x, y), (x, inner))
+
+    start = (4.5, 2.375)
+    if probed:
+        d.device("PCM", "analogLib", "iprobe", (4.975, 2.6875), "R0", {"PLUS": "CMG", "MINUS": "PG"})
+        d.wire(start, (4.9125, 2.375), net="CMG", label=(4.54, 2.375), justify="upperLeft")
+        start = (5.0375, 2.375)
+        d.text(4.28, 1.875, "CM loop probe", .109375)
+    d.wire(start, (5.375, 2.375), (5.375, 4.5), net="PG", label=(5.375, 3.7125))
+    d.text(8.20, 8.275, "Two-stage fully differential OTA", .1625)
+
+
+def archived_bench(d):
+    """Keep the archived, full-scale and trim testbench fixtures available."""
     large_step = d.sizes.get("fullscale_bench",False)
     amplitude = "300m" if large_step else "50m"
     common_step = "0" if large_step else "20m"
@@ -430,9 +471,66 @@ def bench(d):
            "BETA = 0 for differential gain. BETA = 1 for both loops and step response.")
 
 
-def ground(d, x, y, name):
-    d.device("GND"+name, "analogLib", "gnd", (x, y-0.625), "R0", {"gnd!":"gnd!"})
-    d.wire((x, y), (x, y-0.625))
+def bench(d):
+    terms = {n: n for n in d.interface[CORE]}
+    terms["VSS"] = "gnd!"
+    d.block("XDUT", PROBED, (6.25, 3.625), terms)
+    for letter, y, x in (("P", 5.625, 12.5), ("N", 4.625, 11.375)):
+        net = "OUT" + letter
+        d.wire((10.25, y), (x, y), (x, 3.75), net=net, label=(10.5, y))
+        d.device("CL"+letter, "analogLib", "cap", (x, 3.75), "R0", {"PLUS": net, "MINUS": "gnd!"}, {"c": "2p"})
+        d.text(x+.175, 3.475, "2 pF", .102)
+        ground(d, x, 3.375, "L"+letter, distance=.5)
+    d.stub((8.25, 6.625), TOP, "VDD", .5)
+    d.stub((7.25, 3.625), BOTTOM, "VCM", .625)
+    ground(d, 9.25, 3.625, "D", distance=.5)
+
+    for name, x, net, caption, props in (
+        ("VSUP", 1.125, "VDD", "Supply ramp", dict(vdc="VDDVAL", v1="0", v2="VDDVAL", td="0", tr="1u", tf="10n", pw="20u", per="40u")),
+        ("VD", 5.875, "CMD", "Differential command", dict(vdc="0", acm="1", v1="-50m", v2="50m", td="4u", tr="5n", tf="5n", pw="2u", per="20u")),
+        ("VOFF", 10.625, "OFF", "Common-mode step", dict(vdc="0", v1="0", v2="20m", td="8u", tr="5n", tf="5n", pw="5u", per="20u")),
+    ):
+        d.device(name, "analogLib", "vpulse", (x, 7.625), "R0", {"PLUS": net, "MINUS": "gnd!"}, props)
+        d.stub((x, 7.625), TOP, net, .4375)
+        ground(d, x, 7.25, name, distance=.5)
+        d.text(x+.625, 7.375, caption, .106)
+    d.text(.5, 8.5, "Loaded differential OTA", .194)
+
+    controls = (
+        ("EVIC", 1.125, 4.625, "VIC", "gnd!", "VDD", "gnd!", "0.6"),
+        ("EVCM", 5.875, 1.6875, "VCM", "OFF", "VDD", "gnd!", "0.5"),
+        ("EFB", 1.375, 1.6875, "SUM", "CMD", "OUTP", "OUTN", "-BETA"),
+        ("EIP", 4.25, 5.625, "INP", "VIC", "ERR", "gnd!", "0.5"),
+        ("EIN", 4.25, 4.625, "INN", "VIC", "ERR", "gnd!", "-0.5"),
+    )
+    for name, x, y, plus, minus, sensep, sensen, gain in controls:
+        d.device(name, "analogLib", "vcvs", (x, y), "R0",
+                 {"PLUS": plus, "MINUS": minus, "NC+": sensep, "NC-": sensen}, {"egain": gain})
+        d.text(x+.1625, y-.2625, name+"  "+gain, .099)
+        if name in ("EIP", "EIN"):
+            d.wire((x, y), (6.25, y), net=plus, label=(5.125, y))
+            d.stub((x-.125, y-.125), LEFT, sensep, .375)
+            d.wire((x-.125, y-.25), (x-.5, y-.25), net=sensen, label=(x-.5, y-.25), justify="upperRight")
+        else:
+            if name == "EFB":
+                d.wire((x, y), (3.3125, y), net=plus, label=(2.0625, y))
+            else:
+                d.stub((x, y), TOP, plus, .5)
+            d.wire((x-.125, y-.125), (x-.5, y-.125), (x-.5, y+.2125),
+                   net=sensep, label=(x-.5, y+.2125), justify="lowerRight")
+            d.wire((x-.125, y-.25), (x-.5, y-.25), (x-.5, y-.5625),
+                   net=sensen, label=(x-.5, y-.5625), justify="lowerRight")
+        d.stub((x, y-.375), BOTTOM, minus, .375)
+    d.device("PDM", "analogLib", "iprobe", (3.375, 2), "R0", {"PLUS": "SUM", "MINUS": "ERR"})
+    d.stub((3.4375, 1.6875), RIGHT, "ERR", .5)
+    d.text(.5, 2.55, "Differential return", .132)
+    d.text(5.125, 2.55, "Common-mode reference", .132)
+    d.text(.5, .5, "BETA = 0: differential gain. BETA = 1: feedback and step response.", .105)
+
+
+def ground(d, x, y, name, *, distance=.625):
+    d.device("GND"+name, "analogLib", "gnd", (x, y-distance), "R0", {"gnd!":"gnd!"})
+    d.wire((x, y), (x, y-distance))
 
 
 def sources(pdk, sizes, *, archived_symbols=False):
@@ -440,9 +538,12 @@ def sources(pdk, sizes, *, archived_symbols=False):
     expected, calls = {}, []
     draw_symbol = legacy_symbol if archived_symbols else symbol
     if archived_symbols:
-        sizes = dict(sizes, legacy_output_vss=True)
+        sizes = dict(sizes, legacy_output_vss=True, legacy_parent_layout=True)
+    old_parent = sizes.get("legacy_parent_layout") or "source_trim" in sizes
+    draw_parent = archived_amplifier if old_parent else amplifier
+    draw_bench = archived_bench if old_parent or sizes.get("fullscale_bench") else bench
     for i, (cell, draw) in enumerate(((BIAS,bias), (INPUT,input_stage), (OUTPUT,output_stage), (CMFB,common_mode),
-                                      (CORE,amplifier), (PROBED,amplifier), (TB,bench))):
+                                      (CORE,draw_parent), (PROBED,draw_parent), (TB,draw_bench))):
         d = Drawing(cell, pdk, sizes)
         draw(d)
         expected[cell] = d.instances

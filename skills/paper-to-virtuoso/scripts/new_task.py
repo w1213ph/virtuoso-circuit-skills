@@ -68,6 +68,7 @@ def task_index(project, mode, family):
     lines = [f"# {project}", "", f"任务类型 `{mode}`。先读项目规格，再按当前步骤打开下一级资料。"]
     if family is not None:
         lines.extend(["", f"电路类别 `{family}`。规格里的问题供逐项确认。"])
+    lines.extend(["", "## 当前进度", "", "当前阶段为任务确认。接续工程时，在这里记录已完成的阶段、下一步和对应证据入口。"])
     lines.extend(["", "## 规格与工程", "", "- [需求、待确认项和目标库](requirements.json)"])
     if mode in DESIGN_MODES:
         lines.extend(["- [设计计划与阶段交付](DESIGN_PLAN.md)",

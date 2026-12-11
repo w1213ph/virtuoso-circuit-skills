@@ -2,7 +2,7 @@
 
 > 用 SMIC18 给 ADC 复制外部 8 µA 参考，参考端接 300 fF。输出在 0.40–1.20 V 时电流误差最多 8%，开启后 32 ns 内稳定。请打开满足要求且两管总栅面积最小的方案，并告诉我为什么选它。
 
-两只四端 NMOS 构成 1∶1 吸电流镜。左管的栅漏短接，确定公共栅压，右管从 IOUT 吸电流。外部电路提供 IREF，两管的源和体接 VSS。测试台用电流脉冲开启参考，在 IREF 接 300 fF，用 VFORCE 设置输出电压并读取电流。图中 IREF 向左、IOUT 向右、VSS 向下引出。[可修改的需求](fast-bias.example.json) · [原生 symbol](images/symbol.png)
+两只四端 NMOS 构成 1∶1 吸电流镜。左管的栅漏短接，确定公共栅压，右管从 IOUT 吸电流。外部电路提供 IREF，两管的源和体接 VSS。功能 symbol 从经典 NMOS 电流镜模板取得参考侧栅漏相接、共栅和共源图形，三条端口从实际父级分别向左、向右和向下直出。测试台用电流脉冲开启参考，在 IREF 接 300 fF，用 VFORCE 设置输出电压并读取电流。[可修改的需求](fast-bias.example.json) · [原生 symbol](images/symbol.png) · [原生图面与网表验收](../../docs/VALIDATION.md#virtuoso-原理图与直接父级验收)
 
 ![原生 Virtuoso 父级测试台，外部参考和电容在左，电流测量在右，地在下](images/testbench.png)
 

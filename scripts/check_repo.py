@@ -12,14 +12,18 @@ def unindexed_examples(root):
     root = root.resolve()
     index = root / 'skills/paper-to-virtuoso/references/case-index.md'
     examples = root / 'examples'
+    catalog = re.search(
+        r'^## 按电路找工程[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)',
+        index.read_text(encoding='utf-8'), flags=re.M | re.S,
+    )
     referenced = set()
-    for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', index.read_text(encoding='utf-8')):
+    for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', catalog[1] if catalog else ''):
         relative = link.strip('<>').split('#', 1)[0]
         if not relative or re.match(r'\w+://|mailto:', relative):
             continue
         target = (index.parent / relative).resolve()
-        if target.suffix.lower() == '.md' and target.is_file() and examples in target.parents:
-            referenced.add(target.relative_to(examples).parts[0])
+        if target.name == 'README.md' and target.parent.parent == examples and target.is_file():
+            referenced.add(target.parent.name)
     return sorted(case.name for case in examples.iterdir()
                   if case.is_dir() and not case.name.startswith(('.', '_')) and case.name not in referenced)
 
@@ -41,7 +45,7 @@ def main():
     if not (p.parent/target).exists():bad.append([rel,'Missing link',target])
  d=load();assert len(d['symbols'])==18
  for case in unindexed_examples(ROOT):
-  bad.append([f'examples/{case}', 'Missing documentation entry in case-index.md'])
+  bad.append([f'examples/{case}/README.md', 'Missing case homepage in case-index.md (按电路找工程)'])
  for p in [ROOT/'skills/paper-to-virtuoso/assets/ctdsm18-layouts.json',ROOT/'examples/ctdsm18/validation.json']:json.loads(p.read_text())
  manifest=ROOT/'MANIFEST.sha256'
  if manifest.exists():

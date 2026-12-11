@@ -4,6 +4,48 @@ from bisect import bisect_left
 from itertools import chain
 
 
+SETTLING_TIME_UNITS = {"s": 1, "ms": 1e3, "us": 1e6, "ns": 1e9, "ps": 1e12}
+
+
+def sampled_settling(path, spec, unit):
+    """Measure the last entry into the band from an ngspice wrdata transient."""
+    trigger = spec.get("trigger")
+    names = ["time", spec["signal"]]
+    if trigger:
+        names.append(trigger["column"])
+    with path.open(encoding="ascii") as stream:
+        header = stream.readline().split()
+        if not header or header[0] != "time" or any(header.count(name) != 1 for name in names):
+            raise ValueError("Expected distinct time, signal and trigger columns in the transient")
+        indices = [header.index(name) for name in names]
+        rows = []
+        for line in stream:
+            fields = line.split()
+            if fields:
+                if len(fields) != len(header):
+                    raise ValueError("Incomplete transient row")
+                rows.append(tuple(float(fields[i]) for i in indices))
+    if len(rows) < 2 or not all(math.isfinite(value) for row in rows for value in row):
+        raise ValueError("Expected at least two finite transient rows")
+    times, values, *trigger_values = zip(*rows)
+    start = spec.get("start_s")
+    if trigger:
+        level = trigger["threshold"]
+        polarity = 1 if trigger["direction"] == "rising" else -1
+        control = trigger_values[0]
+        right = next((i for i, (a, b) in enumerate(zip(control, control[1:]), 1)
+                      if polarity*(a-level) < 0 <= polarity*(b-level)), None)
+        if right is None:
+            raise ValueError("Transient does not contain the specified trigger crossing")
+        left = right - 1
+        start = times[left] + (times[right]-times[left]) * (level-control[left]) / (control[right]-control[left])
+    stop = spec["stop_s"]
+    detail = settling_window(times, values, spec["target"], spec["tolerance"], start, stop, spec["max_step_s"])
+    elapsed = detail["permanent_entry_s"]
+    return (None if elapsed is None else elapsed * SETTLING_TIME_UNITS[unit],
+            {"start_s": start, "stop_s": stop, **detail})
+
+
 def settling_window(times, values, target, tolerance, start, stop, max_sample_interval=None, *, deadline_s=None):
     """Return seconds relative to the edge, with optional sampled excursions after a relative deadline."""
     if (len(times)!=len(values) or len(times)<2 or not all(math.isfinite(n) for n in (start,stop,target,tolerance))
