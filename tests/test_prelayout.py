@@ -203,6 +203,47 @@ class PrelayoutCommands(unittest.TestCase):
                     self.assertEqual(row["status"], status)
                     self.assertAlmostEqual(row["value"], value, places=6)
 
+    def test_expand_derives_the_planned_points_and_the_missing_case_from_one_sweep(self):
+        path, draft = self.plan("expanded", self.comparator)
+        draft["tests"] = []
+        prototype = dict(self.comparator, id="sweep_delay", conditions={"temperature_C": 25},
+                         inputs=["ac/${corner}_${supply_V}V.spice"])
+        draft["required_sweeps"] = [{"metric": self.comparator["metric"],
+                                    "axes": {"corner": ["SS", "FF"], "supply_V": [1.8, 1.62]},
+                                    "test_template": prototype}]
+        self.save(path, draft)
+        output = path.parent / "explicit.json"
+        report = self.invoke("expand", path, out=output)
+        self.assertEqual(report["status"], "PLAN_EXPANDED")
+        self.assertEqual((report["tests"], report["coverage"][0]["missing"]), (4, 0))
+        self.assertEqual(json.loads(path.read_bytes()), draft)
+        explicit = json.loads(output.read_bytes())
+        self.assertNotIn("test_template", explicit["required_sweeps"][0])
+        self.assertEqual(explicit["tests"][0]["inputs"], ["ac/FF_1.62V.spice"])
+        self.assertEqual(explicit["tests"][0]["conditions"], {"corner": "FF", "supply_V": 1.62, "temperature_C": 25})
+        for test in explicit["tests"]:
+            fixture = path.parent / test["inputs"][0]
+            fixture.parent.mkdir(exist_ok=True)
+            fixture.write_text("Testbench for the declared operating point\n")
+        self.assertEqual(self.invoke("snapshot", output)["coverage"][0]["planned"], 4)
+        removed = explicit["tests"].pop()
+        self.save(output, explicit)
+        missing = self.invoke("check", output, expected=1)["coverage"][0]
+        self.assertEqual(missing["missing"], 1)
+        self.assertEqual(missing["missing_examples"], [{"corner": removed["conditions"]["corner"],
+                                                         "supply_V": removed["conditions"]["supply_V"]}])
+        self.assertEqual(self.invoke("expand", path, out=path.parent / "second.json"), report)
+        prototype["unit"] = "deg"
+        prototype["recompute"] = {"method": "loop_phase_margin", "file": "one-sweep.csv", "real": "real", "imag": "imag",
+                                  "return_sign": 1, "range_Hz": [1, 10000], "max_step_decades": 1.01}
+        self.save(path, draft)
+        duplicate = path.parent / "duplicate.json"
+        rejected = subprocess.run([sys.executable, str(SCRIPT), "expand", "--plan", str(path), "--out", str(duplicate)],
+                                  capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn("distinct raw measurement path", rejected.stderr)
+        self.assertFalse(duplicate.exists())
+
     def test_empty_plan_and_missing_measurement_require_review(self):
         path, plan = self.plan("candidate", self.comparator)
         report = self.invoke("check", path, expected=1)

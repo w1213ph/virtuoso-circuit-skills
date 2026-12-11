@@ -9,6 +9,7 @@ import math
 import operator
 from pathlib import Path
 import statistics
+from string import Template
 import sys
 
 
@@ -556,8 +557,62 @@ def sweep_coverage(plan):
     return reports
 
 
-def load_plan(path):
-    plan = json.loads(path.read_text(encoding="utf-8"))
+def sweep_path(path, labels):
+    if not text_present(path):
+        raise ValueError("A sweep template path must be nonempty text")
+    try:
+        return Template(path).substitute(labels)
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"Invalid sweep path template {path!r}: {error}") from error
+
+
+def expand_sweeps(plan):
+    """Generate explicit acceptance tests from the condition axes in the plan."""
+    tests = list(plan["tests"])
+    sweeps = []
+    for group in required_sweeps(plan):
+        sweeps.append({key: value for key, value in group.items() if key != "test_template"})
+        if "test_template" not in group:
+            continue
+        template = group["test_template"]
+        metric = group["metric"]
+        if (not isinstance(template, dict) or not text_present(template.get("id"))
+                or template.get("metric", metric) != metric or template.get("role", "acceptance") != "acceptance"):
+            raise ValueError(f"{metric}: provide an acceptance test template with an ID prefix")
+        fixed = template.get("conditions", {})
+        axes = group["axes"]
+        if not isinstance(fixed, dict) or fixed.keys() & axes.keys():
+            raise ValueError(f"{metric}: declare each fixed or swept condition once")
+        for field in ("inputs", "reference_inputs"):
+            if field in template:
+                check_paths(template[field], f"{metric}.{field}")
+        recompute = template.get("recompute")
+        if "recompute" in template and not isinstance(recompute, dict):
+            raise ValueError(f"{metric}: recompute must be an object")
+
+        keys = sorted(axes)
+        ordered = (sorted(axes[key], key=condition_value) for key in keys)
+        traces = set()
+        for index, point in enumerate(itertools.product(*ordered), 1):
+            varied = dict(zip(keys, point))
+            labels = {key: value if isinstance(value, str) else condition_value(value) for key, value in varied.items()}
+            test = dict(template, id=f"{template['id']}_{index:04d}", metric=metric, conditions={**fixed, **varied})
+            for field in ("inputs", "reference_inputs"):
+                if field in template:
+                    test[field] = [sweep_path(path, labels) for path in template[field]]
+            if recompute is not None:
+                trace = sweep_path(recompute.get("file"), labels)
+                if trace in traces:
+                    raise ValueError(f"{metric}: use a distinct raw measurement path for each expanded point: {trace}")
+                traces.add(trace)
+                test["recompute"] = dict(recompute, file=trace)
+            tests.append(test)
+    if len(tests) == len(plan["tests"]):
+        raise ValueError("Add a test_template to at least one required sweep")
+    return validate_plan(dict(plan, tests=tests, required_sweeps=sweeps))
+
+
+def validate_plan(plan):
     if not isinstance(plan, dict) or type(plan.get("schema_version")) is not int:
         raise ValueError("The plan must be an object with schema_version 1")
     if plan["schema_version"] != 1:
@@ -607,6 +662,10 @@ def load_plan(path):
         raise ValueError("Every result must reference a test ID in the plan")
     required_sweeps(plan)
     return plan
+
+
+def load_plan(path):
+    return validate_plan(json.loads(path.read_text(encoding="utf-8")))
 
 
 def file_hash(path, hashes):
@@ -925,28 +984,38 @@ def measurement_markdown(plan, report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["snapshot", "replay", "check", "compare"])
+    parser.add_argument("operation", choices=["expand", "snapshot", "replay", "check", "compare"])
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--baseline", type=Path, help="Baseline plan for compare")
-    parser.add_argument("--out", type=Path, help="New recorded plan in the same directory (replay only)")
+    parser.add_argument("--out", type=Path, help="New plan in the same directory (expand or replay)")
     parser.add_argument("--markdown", action="store_true", help="Human-readable report for replay or check")
     args = parser.parse_args()
     if (args.operation == "compare") != (args.baseline is not None):
         parser.error("Use --baseline with compare")
-    if args.out is not None and (args.operation != "replay" or args.plan.resolve().parent != args.out.resolve().parent):
-        parser.error("Use --out with replay and keep the recorded plan alongside the input plan")
+    if args.out is not None and (args.operation not in ("expand", "replay")
+                                 or args.plan.resolve().parent != args.out.resolve().parent):
+        parser.error("Use --out with expand or replay and keep the output alongside the input plan")
+    if args.operation == "expand" and args.out is None:
+        parser.error("Use --out to save expanded tests to a new plan")
     if args.markdown and args.operation not in ("replay", "check"):
         parser.error("Use --markdown with replay or check")
     try:
         hashes = {}
-        plan, contexts = load_records(args.plan, hashes)
-        if args.baseline is not None:
-            baseline, baseline_contexts = load_records(args.baseline, hashes)
-        if args.operation == "replay":
-            plan = replay_plan(plan, args.plan.parent, contexts, hashes)
+        plan = load_plan(args.plan)
+        if args.operation == "expand":
+            plan = expand_sweeps(plan)
+        else:
+            contexts = snapshot(plan, args.plan.parent, hashes)
+            if args.baseline is not None:
+                baseline, baseline_contexts = load_records(args.baseline, hashes)
+            if args.operation == "replay":
+                plan = replay_plan(plan, args.plan.parent, contexts, hashes)
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    if args.operation == "snapshot":
+    if args.operation == "expand":
+        report = {"status": "PLAN_EXPANDED", "tests": len(plan["tests"]), "coverage": sweep_coverage(plan)}
+        complete = all(not group["missing"] for group in report["coverage"])
+    elif args.operation == "snapshot":
         report = {"tests": contexts}
         complete = bool(contexts) and all("error" not in context for context in contexts.values())
         if plan.get("required_sweeps"):

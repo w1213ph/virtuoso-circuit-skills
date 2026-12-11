@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "inputs": ["core.spice"],
+  "required_sweeps": [
+    {
+      "metric": "LDO 环路相位裕量",
+      "axes": {
+        "corner": ["tt", "ss", "ff"],
+        "temperature_C": [-20, 27, 85],
+        "input_V": [1.5, 1.8, 1.89],
+        "load_uA": [10, 100, 1000],
+        "cap_nF": [22, 47],
+        "esr_ohm": [0.1, 1]
+      },
+      "test_template": {
+        "id": "ldo_loop",
+        "unit": "deg",
+        "testbench": "TB_LDO",
+        "analysis": "ac",
+        "conditions": {"process": "sky130", "reference_V": 0.6},
+        "inputs": ["ac/${corner}_${temperature_C}C_${input_V}V_${load_uA}uA_${cap_nF}nF_${esr_ohm}ohm/input.spice"],
+        "measurement": "由实际两端口返回比的下降 0 dB 交越量相位裕量",
+        "target": {"source": "LDO 原开发题环路规格", "confirmed": true, "limits": {">=": 55}},
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "ac/${corner}_${temperature_C}C_${input_V}V_${load_uA}uA_${cap_nF}nF_${esr_ohm}ohm/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [0.1, 1000000000],
+          "max_step_decades": 0.0182
+        }
+      }
+    }
+  ],
+  "tests": [],
+  "results": {}
+}

@@ -2,6 +2,7 @@
   "schema_version": 1,
   "inputs": [],
   "reference_inputs": [],
+  "required_sweeps": [],
   "tests": [],
   "results": {}
 }

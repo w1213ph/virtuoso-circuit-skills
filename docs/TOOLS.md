@@ -10,12 +10,26 @@
 | [`render_symbols.py`](#预览-18-个参考-symbol) | 仓库自带参考数据 | 18 个 SVG 预览 |
 | [`emit_symbols.py`](#在-virtuoso-中生成原生-symbol) | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
 | [`new_task.py`](#建立一份任务记录) | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
-| [`check_prelayout.py`](#核对和比较前仿记录) | 前仿计划、输入文件、证据 | 复算原始波形或测量表，核对验收范围，比较同条件的候选 |
+| [`check_prelayout.py`](#核对和比较前仿记录) | 前仿计划、输入文件、证据 | 生成工况计划，复算波形或测量表，并比较同条件的候选 |
 | [`audit_electrical.py`](#比较重排前后的电气数据) | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
 | [`compare_netlists.py`](#比较重排前后的电气数据) | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
 | [`scripts/check_repo.py`](#检查仓库与工具) | 当前仓库文件 | 检查本地链接、案例首页登记、参考数据和发布文件 |
 
 比较器入口位于 `examples/dynamic-comparator/`。通用电路工具位于 `skills/paper-to-virtuoso/scripts/`，可用 `--help` 查看参数。仓库维护工具直接从 `scripts/` 运行。[目录职责](PROJECT_STRUCTURE.md#文件放在哪里)
+
+## 从规格生成前仿工况
+
+把已确认的工艺角、温度、电源、负载等离散取值写到 `required_sweeps` 的 `axes`。同一项指标、限值、探针和测量方法写一次，放在该组 `test_template`。下面用 LDO 的已测范围生成新的前仿计划。
+
+```sh
+mkdir -p work/ldo-conditions
+cp examples/sky130-ldo/stability-plan.example.json work/ldo-conditions/draft.json
+python skills/paper-to-virtuoso/scripts/check_prelayout.py expand --plan work/ldo-conditions/draft.json --out work/ldo-conditions/prelayout.json
+```
+
+这个例子要求 **324 个工况**。`expand` 用工况轴自动生成测试 ID、实际条件和文件路径，输出计划文件和覆盖数。路径可用 `$` 加花括号引用轴名，例如 `ac/` 下以 `${corner}` 开头的测试目录。输入和输出计划放在同一目录，实际相对路径见[模板](../examples/sky130-ldo/stability-plan.example.json)。固定值放在 `test_template.conditions`。如果温度和电源随工艺角成组给定，就按每组各写一条 `required_sweeps`，组内再展开。例如三个指定 PVT 点各测跟踪、保持，只需六项。
+
+有原生网表后用 `snapshot` 核对输入和计划覆盖，有扫频或波形后用 `replay` 或 `check` 判定实测。逐工况复算时给每个点一个独立的原始文件路径，共用的模型和测试台定义可在 `reference_inputs` 记录。`required`、`planned` 和 `missing` 分别指要求数、列入计划的工况数和缺口。选择工艺角和极端条件时，以目标 PDK 支持的模型与项目确认的工作范围为准。 [真实矩阵对照](VALIDATION.md#工况计划与真实矩阵的对照)
 
 ## 从原始建立波形生成验收报告
 
