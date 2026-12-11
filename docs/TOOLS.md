@@ -31,6 +31,22 @@ python skills/paper-to-virtuoso/scripts/check_prelayout.py expand --plan work/ld
 
 有原生网表后用 `snapshot` 核对输入和计划覆盖，有扫频或波形后用 `replay` 或 `check` 判定实测。逐工况复算时给每个点一个独立的原始文件路径，共用的模型和测试台定义可在 `reference_inputs` 记录。`required`、`planned` 和 `missing` 分别指要求数、列入计划的工况数和缺口。选择工艺角和极端条件时，以目标 PDK 支持的模型与项目确认的工作范围为准。 [真实矩阵对照](VALIDATION.md#工况计划与真实矩阵的对照)
 
+## 从规格运行前仿和自动验收
+
+准备锁定的 [SKY130 模型与 LDO 无源器件](../examples/sky130-ldo/README.md#重新仿真)后，在仓库根目录运行。每次使用一个新输出目录。
+
+```sh
+python examples/sky130-ldo/run.py direct --mos work/ldo-models/mos --passives work/ldo-models/passives --plan examples/sky130-ldo/prelayout.example.json --out work/ldo-prelayout
+python skills/paper-to-virtuoso/scripts/check_prelayout.py check --plan work/ldo-prelayout/recorded.json --markdown
+
+python examples/sky130-adc-driver/run_plan.py --spec examples/sky130-adc-driver/prelayout.example.json --sizing examples/sky130-adc-driver/frozen-sizing.example.json --models work/ldo-models/mos --out work/adc-prelayout
+python skills/paper-to-virtuoso/scripts/check_prelayout.py check --plan work/adc-prelayout/recorded.json --markdown
+```
+
+LDO 计划写明工艺角、温度、供电、负载、电容、ESR 和验收限值。命令将展开的工况用于生成实际仿真网表。ADC 输入文件写明位数、量化范围、电容、时序、相位裕量与配对 PVT，命令用冻结尺寸从 Xschem 重新导出核心和采样负载，再生成跟踪、保持及双向阶跃测试。
+
+两种电路共用工况展开、仿真调度和证据查验。一个实际仿真可以支持多项测量，例如 LDO 的双向恢复分别验收。输出目录保存原始规格、展开后的 `prelayout.json`、实际网表和求解日志、绑定证据的 `recorded.json` 与 `ACCEPTANCE.md`。返回 `0` 表示计划达标，返回 `1` 表示记录里有超限或缺证项目，返回 `2` 可按出错提示检查输入或准备工具。[两种电路的实跑回执](VALIDATION.md#从规格到真实前仿与自动验收) · [可离线复算的 8 位与 10 位数据](../examples/sky130-adc-driver/pipeline-replay/README.md)
+
 ## 从原始建立波形生成验收报告
 
 先确认计时起点、误差带、观察终点和时限，再把它们写入已有的 `prelayout.json`。下面两个例子提供实测 ngspice 波形的相关列和对应测试网表，复算使用 Python 标准库。

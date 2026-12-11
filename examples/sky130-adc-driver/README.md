@@ -77,9 +77,24 @@ sh work/adc-driver/candidate/open.sh sampler
 
 若要从源码改条件，复制 `requirements.example.json`，修改后用 `--requirements 新文件 --out 新目录` 重跑。若已有本仓库电流镜案例的运行目录，可加 `--models work/mirror/models --reuse-lut work/mirror/characterization`。程序校验模型、工况、查表输入、求解器和原始数据后复用器件表，两版驱动器均重新网表化和仿真。新工程在仿真前记录所有可编辑图和符号。复算会重读实际器件曲线、还原定尺寸与激励，并检查归档图与测量的一致性。需沿用已有尺寸时，可以先做[单独改变采样电容的复测](#change-load)。
 
+`feedback-budget.json` 在仿真前记录有限直流环路增益与一阶建立的下限。以 8 位、1 V 量化范围、0.20 V 跳变和 85 ns 跟踪为例，按 1 V 静态摆幅及半 LSB 误差作初算，直流环路增益至少 **54.17 dB**，一阶闭环带宽至少 **8.67 MHz**。两个估算都把全部半 LSB 预算给当前的单项误差机制。选定电路后，从实测分别检查失调、增益、静态残差和瞬态建立。[预算方法与电流镜复用案例](../../skills/paper-to-virtuoso/references/engineering-circuits.md#先算启动与反馈预算)
+
 ## 复算跟踪与保持的相位裕量
 
 用 8 位、1.50 pF 工程入选 `long-plus2-tg2` 的两份慢角扫频，分别检查跟踪和保持。两份数据都在 SS、85 °C、1.62 V、输入直流 0.95 V 导出。跟踪在 20.684 MHz 交越，裕量 98.34°。保持在 45.814 MHz 交越，裕量 74.50°。两项均通过 60°，与专用测量脚本的结果一致。实际采样电容上的动态误差在瞬态测试中另行验收。[两种开关状态的网表和复算计划](stability-replay/prelayout.json) · [共用复算命令](../../docs/TOOLS.md#从复数返回比复算相位裕量)
+
+## 从规格运行并验收冻结尺寸
+
+用当前规格与冻结尺寸重新生成 Xschem 视图，将三个配对 PVT 展开为六次环路／瞬态仿真。输入的位数和量化跨度决定半 LSB，电容与时序进入实际测试台。验收同时核对两种环路状态、双向建立时间和保持期的剩余误差余量。 [8 位运行规格](prelayout.example.json) · [已测候选尺寸](frozen-sizing.example.json)
+
+```sh
+python examples/sky130-adc-driver/run_plan.py --spec examples/sky130-adc-driver/prelayout.example.json --sizing examples/sky130-adc-driver/frozen-sizing.example.json --models work/ldo-models/mos --out work/adc-prelayout
+python skills/paper-to-virtuoso/scripts/check_prelayout.py check --plan work/adc-prelayout/recorded.json --markdown
+```
+
+与 LDO 共用工况展开、调度及验收。输出目录里的 `views/` 和 `open.sh` 可打开本次从规格生成的测试台。修改规格时使用新目录。想重新选尺寸，可用上方从空目录的设计流程生成候选后，把其 `sizing.json` 交给这个入口复验。 [实跑结果](../../docs/VALIDATION.md#从规格到真实前仿与自动验收)
+
+只有 Python 时，直接复算归档的原始数据。8 位在三个配对 PVT 通过 18 项，10 位慢角在同一电路上有三项超限。 [完整命令、波形和两份验收记录](pipeline-replay/README.md)
 
 ## 由采样需求推导设计指标
 

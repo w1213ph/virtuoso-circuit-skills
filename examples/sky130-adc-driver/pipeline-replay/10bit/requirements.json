@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    "requested.json",
+    "sizing.json",
+    "native.spice",
+    "native-readback.json"
+  ],
+  "required_sweeps": [
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      },
+      "test_template": {
+        "testbench": "TB_ADRV_SAMPLE",
+        "id": "point-001-loop",
+        "analysis": "ac",
+        "unit": "deg",
+        "conditions": {
+          "process": "sky130",
+          "sample_cap_pF": 1.5,
+          "output_cap_pF": 0.6
+        },
+        "inputs": [
+          "point-001/${mode}/input.spice"
+        ],
+        "measurement": "0 dB 下降交越处的相位裕量",
+        "target": {
+          "confirmed": true,
+          "source": "ADC 规格",
+          "limits": {
+            ">=": 60.0
+          }
+        },
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "point-001/${mode}/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [
+            10,
+            10000000000.0
+          ],
+          "max_step_decades": 0.0167
+        }
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    }
+  ],
+  "tests": [
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.00048828125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.00048828125,
+          0.00048828125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.00048828125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.00048828125,
+          0.00048828125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    }
+  ],
+  "results": {}
+}

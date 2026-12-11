@@ -1,0 +1,20 @@
+{
+  "requirements": {
+    "purpose": "使用同一 1.50 pF 采样负载和冻结尺寸检验 10 位规格。",
+    "adc_bits": 10,
+    "full_scale_span_V": 1.0,
+    "input_low_V": 0.85,
+    "input_high_V": 1.05,
+    "sample_cap_pF": 1.5,
+    "track_ns": 85.0,
+    "hold_ns": 25.0,
+    "min_phase_margin_deg": 60.0
+  },
+  "operating_points": [
+    {
+      "corner": "ss",
+      "temperature_C": 85,
+      "supply_V": 1.62
+    }
+  ]
+}

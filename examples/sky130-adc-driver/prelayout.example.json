@@ -1,0 +1,18 @@
+{
+  "requirements": {
+    "purpose": "为 8 位 ADC 驱动 1.50 pF 采样电容，在三组指定 PVT 中核对环路、跟踪建立及保持误差。",
+    "adc_bits": 8,
+    "full_scale_span_V": 1.0,
+    "input_low_V": 0.85,
+    "input_high_V": 1.05,
+    "sample_cap_pF": 1.5,
+    "track_ns": 85.0,
+    "hold_ns": 25.0,
+    "min_phase_margin_deg": 60.0
+  },
+  "operating_points": [
+    {"corner": "tt", "temperature_C": 27, "supply_V": 1.8},
+    {"corner": "ss", "temperature_C": 85, "supply_V": 1.62},
+    {"corner": "ff", "temperature_C": -40, "supply_V": 1.8}
+  ]
+}

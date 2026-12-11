@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    "core.spice"
+  ],
+  "required_sweeps": [
+    {
+      "metric": "LDO 环路相位裕量",
+      "axes": {
+        "corner": [
+          "tt",
+          "ss",
+          "ff"
+        ],
+        "temperature_C": [
+          -20,
+          27,
+          85
+        ],
+        "input_V": [
+          1.5,
+          1.8,
+          1.89
+        ],
+        "load_uA": [
+          10,
+          100,
+          1000
+        ],
+        "cap_nF": [
+          22,
+          47
+        ],
+        "esr_ohm": [
+          0.1,
+          1
+        ]
+      },
+      "test_template": {
+        "id": "ldo_loop",
+        "unit": "deg",
+        "testbench": "TB_LDO",
+        "analysis": "ac",
+        "conditions": {
+          "process": "sky130",
+          "reference_V": 0.6
+        },
+        "inputs": [
+          "ac/${corner}_${temperature_C}C_${input_V}V_${load_uA}uA_${cap_nF}nF_${esr_ohm}ohm/input.spice"
+        ],
+        "measurement": "由实际两端口返回比的下降 0 dB 交越量相位裕量",
+        "target": {
+          "source": "LDO 原开发题环路规格",
+          "confirmed": true,
+          "limits": {
+            ">=": 55
+          }
+        },
+        "recompute": {
+          "method": "loop_phase_margin",
+          "file": "ac/${corner}_${temperature_C}C_${input_V}V_${load_uA}uA_${cap_nF}nF_${esr_ohm}ohm/return-ratio.csv",
+          "real": "loop_real",
+          "imag": "loop_imag",
+          "return_sign": 1,
+          "range_Hz": [
+            0.1,
+            1000000000
+          ],
+          "max_step_decades": 0.0182
+        }
+      }
+    }
+  ],
+  "tests": [
+    {
+      "id": "ldo_load_up",
+      "metric": "LDO 负载恢复",
+      "unit": "us",
+      "testbench": "TB_LDO",
+      "analysis": "tran",
+      "inputs": [
+        "load/ss_85C_1.5V_33nF/input.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "esr_ohm": 0.68,
+        "load_step_uA": [
+          10,
+          1000
+        ],
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436",
+        "reference_V": 0.6,
+        "load_uA": 10,
+        "cap_nF": 33,
+        "edge": "up"
+      },
+      "measurement": "负载斜坡结束起算，输出进入 1.176–1.224 V 并保持至观察结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 65
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "load/ss_85C_1.5V_33nF/results.dat",
+        "signal": "v(vout)",
+        "target": 1.2,
+        "tolerance": 0.024,
+        "start_s": 0.00020099999999999998,
+        "stop_s": 0.000401,
+        "max_step_s": 5.005e-08
+      }
+    },
+    {
+      "id": "ldo_load_down",
+      "metric": "LDO 负载恢复",
+      "unit": "us",
+      "testbench": "TB_LDO",
+      "analysis": "tran",
+      "inputs": [
+        "load/ss_85C_1.5V_33nF/input.spice"
+      ],
+      "conditions": {
+        "process": "sky130",
+        "corner": "ss",
+        "temperature_C": 85,
+        "input_V": 1.5,
+        "esr_ohm": 0.68,
+        "load_step_uA": [
+          1000,
+          10
+        ],
+        "model_revision": "f62031a1be9aefe902d6d54cddd6f59b57627436",
+        "reference_V": 0.6,
+        "load_uA": 10,
+        "cap_nF": 33,
+        "edge": "down"
+      },
+      "measurement": "负载斜坡结束起算，输出进入 1.176–1.224 V 并保持至观察结束",
+      "target": {
+        "source": "本次复用验证练习",
+        "confirmed": true,
+        "limits": {
+          "<=": 65
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "load/ss_85C_1.5V_33nF/results.dat",
+        "signal": "v(vout)",
+        "target": 1.2,
+        "tolerance": 0.024,
+        "start_s": 0.00040199999999999996,
+        "stop_s": 0.000602,
+        "max_step_s": 5.005e-08
+      }
+    }
+  ],
+  "results": {}
+}

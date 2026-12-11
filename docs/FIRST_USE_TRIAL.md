@@ -67,6 +67,8 @@ python examples/sky130-ldo/review.py --baseline direct --json
 
 准备换成自己的条件时，先用 `expand` 生成工况计划，核对需要跑多少点，以及温度、电源和负载是否按题设配对。[LDO 工况展开练习](TOOLS.md#从规格生成前仿工况)
 
+已有冻结尺寸时，可以用公开规格直接生成真实测试台并运行。初次复算先看同一 ADC 驱动器的 8 位通过和 10 位超限，确认限值改变后是哪几项没过。 [规格、执行命令与两组证据](../examples/sky130-adc-driver/pipeline-replay/README.md)
+
 ## 记录这次试用
 
 完成后，用自己的话留下一份简短的试用记录。以下信息便于下一位使用者或维护者找到具体卡点。

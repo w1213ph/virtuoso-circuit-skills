@@ -20,6 +20,7 @@ MODEL_DOC = "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.ht
 ASD_DOC = "https://nmg.gitlab.io/ngspice-manual/analysesandoutputcontrol_batchmode/analyses/noise_noiseanalysis.html"
 RETURN_RATIO = "https://doi.org/10.1109/101.900125"
 STOP_LOAD_US = 602
+LOAD_WINDOWS_US = (("up", 200, 401), ("down", 401, STOP_LOAD_US))
 STEP_US = .05
 NOMINAL = 1.20
 BAND = (1.176, 1.224)
@@ -217,7 +218,7 @@ def crossing(a, b, wanted, frequencies, index):
     return frequency, ratio
 
 
-def ac_metrics(folder):
+def return_ratio(folder):
     op = table(folder / "op.dat", ("v(outv)", "v(outi)", "v(xldv.fb)", "v(xldi.fb)"))
     if len(op) != 1 or abs(op[0][1]-op[0][2]) > 1e-8 or abs(op[0][3]-op[0][4]) > 1e-8:
         raise ValueError("The two return-ratio copies have different DC operating points")
@@ -226,10 +227,19 @@ def ac_metrics(folder):
     if not (math.isclose(frequencies[0], .1) and math.isclose(frequencies[-1], 1e9, rel_tol=1e-6)
             and all(a < b for a, b in zip(frequencies, frequencies[1:]))):
         raise ValueError("Incomplete return-ratio frequency sweep")
-    gains, phases, separate = [], [], []
+    samples = []
     for row in raw:
         phasors = [complex(*row[i:i+2]) for i in range(1, len(row), 2)]
         ratio, voltage_only = two_port(phasors[:3], phasors[3:])
+        samples.append((row[0], ratio, voltage_only))
+    return op[0][1], samples
+
+
+def ac_metrics(folder):
+    dc_bias, samples = return_ratio(folder)
+    frequencies, gains, phases, separate = [], [], [], []
+    for frequency, ratio, voltage_only in samples:
+        frequencies.append(frequency)
         magnitude = max(abs(ratio), 1e-300)
         gain = 20*math.log10(magnitude)
         phase = math.degrees(math.atan2(ratio.imag, ratio.real))
@@ -255,7 +265,7 @@ def ac_metrics(folder):
     gm = min((item["gain_margin_dB"] for item in inverse), default=None)
     return {"unity_crossings": unity, "phase_crossings": inverse, "phase_margin_deg": pm, "gain_margin_dB": gm,
             "low_frequency_gain_dB": gains[0], "low_frequency_phase_deg": phases[0],
-            "DC_bias_V": op[0][1], "frequencies": len(frequencies),
+            "DC_bias_V": dc_bias, "frequencies": len(frequencies),
             "checks": {"phase_margin": pm is not None and pm >= 55 and len(unity) == 1 and gains[0] > 0
                        and abs(phases[0]) < 90 and gains[-1] < 0,
                        "gain_margin": None if gm is None else gm >= 8},
@@ -312,7 +322,7 @@ def dynamic_metrics(path, mode, devices, vin, load, ramp_us, step_us=STEP_US):
             raise ValueError("Load transient does not contain the specified pair of edges")
         result = {}
         checks = {}
-        for label, start, stop in (("up", 200, 401), ("down", 401, 602)):
+        for label, start, stop in LOAD_WINDOWS_US:
             entry = settling(times, output, start+1, stop)
             deviation = max(abs(v-NOMINAL) for t, v in zip(times, output) if start <= t*1e6 <= stop+1e-9)
             entry["peak_absolute_error_V"] = deviation

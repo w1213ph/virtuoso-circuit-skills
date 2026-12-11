@@ -51,7 +51,15 @@ python examples/sky130-ldo/run.py direct --mos work/ldo-models/mos --passives wo
 python examples/sky130-ldo/run.py buffered --mos work/ldo-models/mos --passives work/ldo-models/passives --out work/ldo-buffered
 ```
 
-每个工况生成输入 deck、原始数据和日志，汇总在输出目录的 `summary.json`。退出码 0 表示本次运行的性能检查及有据可查的端压范围内检查均通过，1 表示超限或某工况未通过，2 表示运行入口错误。`--quick` 只跑 22 nF 和三个代表性工况。改了可编辑图后，需重新导出并核对 DUT 网表。父级 `TB_LDO.sch` 是名义电路；矩阵脚本从同一 DUT 网表生成实际各工况，按测量需求插入 DC 为零的反馈探针。
+加 `--plan` 可从显式规格运行已声明的测试并自动验收。下面的计划包含 324 项环路 PM 和 33 nF 慢角的双向负载恢复。325 次仿真生成 326 项测量，原因是一次阶跃仿真同时保存加载和卸载。[可执行规格](prelayout.example.json) · [实际结果](../../docs/VALIDATION.md#从规格到真实前仿与自动验收)
+
+```sh
+python examples/sky130-ldo/run.py direct --mos work/ldo-models/mos --passives work/ldo-models/passives --plan examples/sky130-ldo/prelayout.example.json --out work/ldo-prelayout
+```
+
+该命令的测试台支持实际 AC 工况与既有 10 µA ↔ 1 mA 双向阶跃。环路负载、电源、温度和输出电容由计划生成，恢复带和时限由测量与目标字段指定。结果在 `work/ldo-prelayout/ACCEPTANCE.md`，原始证据可从 `recorded.json` 查到。
+
+原开发矩阵在每个工况生成输入 deck、原始数据和日志，汇总到 `summary.json`。退出码 0 表示本次运行的性能检查及端压范围检查通过，1 表示超限或某工况未通过，2 表示运行入口错误。`--quick` 只跑 22 nF 和三个代表性工况。改了可编辑图后，需重新导出并核对 DUT 网表。父级 `TB_LDO.sch` 是名义电路，矩阵脚本从同一 DUT 网表生成实际各工况，按测量需求插入 DC 为零的反馈探针。
 
 可从完成的矩阵里选择一条原始瞬态，把最大步长从 50 ns 减到 25 ns。以下命令复测选定版最慢的卸载工况。[三次细步长复测及波形哈希](refinement.json)
 

@@ -1,0 +1,1124 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    "requested.json",
+    "sizing.json",
+    "native.spice",
+    "native-readback.json",
+    "requirements.json",
+    "environment.json"
+  ],
+  "required_sweeps": [
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "tt"
+        ],
+        "temperature_C": [
+          27
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "ss"
+        ],
+        "temperature_C": [
+          85
+        ],
+        "supply_V": [
+          1.62
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 环路相位裕量",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "mode": [
+          "track",
+          "hold"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 跟踪建立",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    {
+      "metric": "ADC 保持误差余量",
+      "axes": {
+        "corner": [
+          "ff"
+        ],
+        "temperature_C": [
+          -40
+        ],
+        "supply_V": [
+          1.8
+        ],
+        "edge": [
+          "up",
+          "down"
+        ]
+      }
+    }
+  ],
+  "tests": [
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-001/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "temperature_C": 27,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "id": "point-001-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-001/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-002/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-002/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-002/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "temperature_C": 85,
+        "supply_V": 1.62,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "id": "point-002-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-002/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-track-up",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-003/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 1.05,
+        "tolerance": 0.001953125,
+        "start_s": 8.000000000000001e-07,
+        "stop_s": 8.850000000000001e-07,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "up"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-hold-up",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-003/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          8.860000000000001e-07,
+          9.11e-07
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-track-down",
+      "metric": "ADC 跟踪建立",
+      "unit": "ns",
+      "measurement": "采样电容在跟踪窗口最后一次进入半 LSB 带的时间",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          "<=": 85.0
+        }
+      },
+      "recompute": {
+        "method": "settling_time",
+        "file": "point-003/track/transient.dat",
+        "signal": "v(sample)",
+        "target": 0.85,
+        "tolerance": 0.001953125,
+        "start_s": 1.085e-06,
+        "stop_s": 1.17e-06,
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "analysis": "tran",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "temperature_C": -40,
+        "supply_V": 1.8,
+        "mode": "track",
+        "edge": "down"
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "id": "point-003-hold-down",
+      "metric": "ADC 保持误差余量",
+      "unit": "mV",
+      "measurement": "保持期内采样电压减输入电压，距 ±半 LSB 的最小余量",
+      "target": {
+        "source": "ADC 规格",
+        "confirmed": true,
+        "limits": {
+          ">=": 0
+        }
+      },
+      "recompute": {
+        "method": "terminal_voltage_margin",
+        "file": "point-003/track/sample.csv",
+        "positive": "sample_V",
+        "negative": "input_V",
+        "bounds_V": [
+          -0.001953125,
+          0.001953125
+        ],
+        "window_s": [
+          1.171e-06,
+          1.196e-06
+        ],
+        "max_step_s": 2.525e-10
+      }
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-001-loop_0001",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "mode": "hold",
+        "supply_V": 1.8,
+        "temperature_C": 27
+      },
+      "inputs": [
+        "point-001/hold/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-001/hold/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-001-loop_0002",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "tt",
+        "mode": "track",
+        "supply_V": 1.8,
+        "temperature_C": 27
+      },
+      "inputs": [
+        "point-001/track/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-001/track/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-002-loop_0001",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "mode": "hold",
+        "supply_V": 1.62,
+        "temperature_C": 85
+      },
+      "inputs": [
+        "point-002/hold/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-002/hold/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-002-loop_0002",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ss",
+        "mode": "track",
+        "supply_V": 1.62,
+        "temperature_C": 85
+      },
+      "inputs": [
+        "point-002/track/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-002/track/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-003-loop_0001",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "mode": "hold",
+        "supply_V": 1.8,
+        "temperature_C": -40
+      },
+      "inputs": [
+        "point-003/hold/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-003/hold/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    },
+    {
+      "testbench": "TB_ADRV_SAMPLE",
+      "id": "point-003-loop_0002",
+      "analysis": "ac",
+      "unit": "deg",
+      "conditions": {
+        "process": "sky130",
+        "sample_cap_pF": 1.5,
+        "output_cap_pF": 0.6,
+        "corner": "ff",
+        "mode": "track",
+        "supply_V": 1.8,
+        "temperature_C": -40
+      },
+      "inputs": [
+        "point-003/track/input.spice"
+      ],
+      "measurement": "0 dB 下降交越处的相位裕量",
+      "target": {
+        "confirmed": true,
+        "source": "ADC 规格",
+        "limits": {
+          ">=": 60.0
+        }
+      },
+      "recompute": {
+        "method": "loop_phase_margin",
+        "file": "point-003/track/return-ratio.csv",
+        "real": "loop_real",
+        "imag": "loop_imag",
+        "return_sign": 1,
+        "range_Hz": [
+          10,
+          10000000000.0
+        ],
+        "max_step_decades": 0.0167
+      },
+      "metric": "ADC 环路相位裕量"
+    }
+  ],
+  "results": {
+    "point-001-track-up": {
+      "context_sha256": "23d1a4568cc9d237be8b7dada15169bb579da88164251314511fb6dce0ecf3ab",
+      "unit": "ns",
+      "evidence": {
+        "point-001/track/transient.dat": "4df131926e87989b6369838b958a29531a139c830781f637d405a5e0f5eac02e",
+        "point-001/track/ngspice.log": "8f0cb58468650bd960a572fcf9ea96c9dbc515d2ce70bc7bc270f3cb622004b3",
+        "point-001/track/op.dat": "5f50ae4724030c3a095ca907b01ab52ee63368796300fb2addd0ec24b01f9eb4",
+        "point-001/track/ac.dat": "7fb55de63f2f7c776704859c4e5aa6098adc1a9733b873e0bced04879c6cc9d9"
+      },
+      "status": "measured",
+      "value": 26.124999999999897
+    },
+    "point-001-hold-up": {
+      "context_sha256": "a9c0339e5334da631bb0672635f62b8f22c09f2854eef6eba1e1454aa3759d4a",
+      "unit": "mV",
+      "evidence": {
+        "point-001/track/sample.csv": "1177cc46304b56ea93c057ad084d65af182f7f0dd17ac2be2fd35c9f15eb18c9",
+        "point-001/track/ngspice.log": "8f0cb58468650bd960a572fcf9ea96c9dbc515d2ce70bc7bc270f3cb622004b3",
+        "point-001/track/op.dat": "5f50ae4724030c3a095ca907b01ab52ee63368796300fb2addd0ec24b01f9eb4",
+        "point-001/track/ac.dat": "7fb55de63f2f7c776704859c4e5aa6098adc1a9733b873e0bced04879c6cc9d9",
+        "point-001/track/transient.dat": "4df131926e87989b6369838b958a29531a139c830781f637d405a5e0f5eac02e"
+      },
+      "status": "measured",
+      "value": 1.8405032079999994
+    },
+    "point-001-track-down": {
+      "context_sha256": "b1693c0e184671990fd9c874219780485f92303d0407a77de694be99e55c7b5a",
+      "unit": "ns",
+      "evidence": {
+        "point-001/track/transient.dat": "4df131926e87989b6369838b958a29531a139c830781f637d405a5e0f5eac02e",
+        "point-001/track/ngspice.log": "8f0cb58468650bd960a572fcf9ea96c9dbc515d2ce70bc7bc270f3cb622004b3",
+        "point-001/track/op.dat": "5f50ae4724030c3a095ca907b01ab52ee63368796300fb2addd0ec24b01f9eb4",
+        "point-001/track/ac.dat": "7fb55de63f2f7c776704859c4e5aa6098adc1a9733b873e0bced04879c6cc9d9"
+      },
+      "status": "measured",
+      "value": 24.12499999999996
+    },
+    "point-001-hold-down": {
+      "context_sha256": "fa6e4c0b6fe180a46247a437f5f4ba4f19890e48ccceead8e59ecedc938991ac",
+      "unit": "mV",
+      "evidence": {
+        "point-001/track/sample.csv": "1177cc46304b56ea93c057ad084d65af182f7f0dd17ac2be2fd35c9f15eb18c9",
+        "point-001/track/ngspice.log": "8f0cb58468650bd960a572fcf9ea96c9dbc515d2ce70bc7bc270f3cb622004b3",
+        "point-001/track/op.dat": "5f50ae4724030c3a095ca907b01ab52ee63368796300fb2addd0ec24b01f9eb4",
+        "point-001/track/ac.dat": "7fb55de63f2f7c776704859c4e5aa6098adc1a9733b873e0bced04879c6cc9d9",
+        "point-001/track/transient.dat": "4df131926e87989b6369838b958a29531a139c830781f637d405a5e0f5eac02e"
+      },
+      "status": "measured",
+      "value": 1.393463906700032
+    },
+    "point-002-track-up": {
+      "context_sha256": "f84b6900762fece813833276a8a4562b09d7fc42a8659b94b925b1dad75e36d5",
+      "unit": "ns",
+      "evidence": {
+        "point-002/track/transient.dat": "8d9399fb636d650e205375c624727f819c3f95ea9d771f01a0f9cc2242bd71bc",
+        "point-002/track/ngspice.log": "973ccdfec6928ad0723e88643323e2aad96813d6b39d3b2382831c04a1eaa1aa",
+        "point-002/track/op.dat": "45211b8184e24722213208aa9f26f92fd1d0188d7b2a7e5463f58f2f5b493479",
+        "point-002/track/ac.dat": "4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2"
+      },
+      "status": "measured",
+      "value": 50.624999999999936
+    },
+    "point-002-hold-up": {
+      "context_sha256": "c702e7abc057c5a929447410368c8c9e9ee7a5342dfb93e6d18cc77b3db973f5",
+      "unit": "mV",
+      "evidence": {
+        "point-002/track/sample.csv": "40ceb15740f6e9950fc5f29ab76a23e3bcf907229e10732062ca88ff9204e33a",
+        "point-002/track/ngspice.log": "973ccdfec6928ad0723e88643323e2aad96813d6b39d3b2382831c04a1eaa1aa",
+        "point-002/track/op.dat": "45211b8184e24722213208aa9f26f92fd1d0188d7b2a7e5463f58f2f5b493479",
+        "point-002/track/ac.dat": "4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2",
+        "point-002/track/transient.dat": "8d9399fb636d650e205375c624727f819c3f95ea9d771f01a0f9cc2242bd71bc"
+      },
+      "status": "measured",
+      "value": 1.5987658659999404
+    },
+    "point-002-track-down": {
+      "context_sha256": "6fef944665639cf3d0b830da147fc8307ffdbb9f14a2fded8405d420c4e0c34c",
+      "unit": "ns",
+      "evidence": {
+        "point-002/track/transient.dat": "8d9399fb636d650e205375c624727f819c3f95ea9d771f01a0f9cc2242bd71bc",
+        "point-002/track/ngspice.log": "973ccdfec6928ad0723e88643323e2aad96813d6b39d3b2382831c04a1eaa1aa",
+        "point-002/track/op.dat": "45211b8184e24722213208aa9f26f92fd1d0188d7b2a7e5463f58f2f5b493479",
+        "point-002/track/ac.dat": "4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2"
+      },
+      "status": "measured",
+      "value": 69.37500000000007
+    },
+    "point-002-hold-down": {
+      "context_sha256": "727bbfa05e31bb4619a2a0df364a949785eac024c9ff3a21a54f3db55fb953b2",
+      "unit": "mV",
+      "evidence": {
+        "point-002/track/sample.csv": "40ceb15740f6e9950fc5f29ab76a23e3bcf907229e10732062ca88ff9204e33a",
+        "point-002/track/ngspice.log": "973ccdfec6928ad0723e88643323e2aad96813d6b39d3b2382831c04a1eaa1aa",
+        "point-002/track/op.dat": "45211b8184e24722213208aa9f26f92fd1d0188d7b2a7e5463f58f2f5b493479",
+        "point-002/track/ac.dat": "4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2",
+        "point-002/track/transient.dat": "8d9399fb636d650e205375c624727f819c3f95ea9d771f01a0f9cc2242bd71bc"
+      },
+      "status": "measured",
+      "value": 1.0219395909000228
+    },
+    "point-003-track-up": {
+      "context_sha256": "17b86f97a03bb6c27faf07cc8e0f4b7244c7c39333ac8590bdc9a6fcc56cfa78",
+      "unit": "ns",
+      "evidence": {
+        "point-003/track/transient.dat": "9f735cafcae55660b63232eaec23c714fe82dc8739df4e3164f8e892bc04e515",
+        "point-003/track/ngspice.log": "25d8fa550c480f0e3237af2b2db2c7a55a4213ad2489d2e80ee6ef3983aa7195",
+        "point-003/track/op.dat": "c865a1512a1d11a8f34d3ab64ef1317420c96590d5f8e505b629a30359c673a2",
+        "point-003/track/ac.dat": "4accab9fa24adbcb111221b6ecb2fe3e124703e25c7193db8a29123941ede3f2"
+      },
+      "status": "measured",
+      "value": 36.37499999999993
+    },
+    "point-003-hold-up": {
+      "context_sha256": "c7a02df36b60788062456a6dccdbc67261fe06e8e7411befd9eac5a30b121802",
+      "unit": "mV",
+      "evidence": {
+        "point-003/track/sample.csv": "7f303e3ed0ec8eb40ad26ef15b36a7c6bc4166975a7609ff4eb0ccdfacc8345f",
+        "point-003/track/ngspice.log": "25d8fa550c480f0e3237af2b2db2c7a55a4213ad2489d2e80ee6ef3983aa7195",
+        "point-003/track/op.dat": "c865a1512a1d11a8f34d3ab64ef1317420c96590d5f8e505b629a30359c673a2",
+        "point-003/track/ac.dat": "4accab9fa24adbcb111221b6ecb2fe3e124703e25c7193db8a29123941ede3f2",
+        "point-003/track/transient.dat": "9f735cafcae55660b63232eaec23c714fe82dc8739df4e3164f8e892bc04e515"
+      },
+      "status": "measured",
+      "value": 0.6884101139998933
+    },
+    "point-003-track-down": {
+      "context_sha256": "f76ba54b8f1bf4f77376050fdcccf0a68fee4c376d90343131329216f8b4ed81",
+      "unit": "ns",
+      "evidence": {
+        "point-003/track/transient.dat": "9f735cafcae55660b63232eaec23c714fe82dc8739df4e3164f8e892bc04e515",
+        "point-003/track/ngspice.log": "25d8fa550c480f0e3237af2b2db2c7a55a4213ad2489d2e80ee6ef3983aa7195",
+        "point-003/track/op.dat": "c865a1512a1d11a8f34d3ab64ef1317420c96590d5f8e505b629a30359c673a2",
+        "point-003/track/ac.dat": "4accab9fa24adbcb111221b6ecb2fe3e124703e25c7193db8a29123941ede3f2"
+      },
+      "status": "measured",
+      "value": 23.875000000000046
+    },
+    "point-003-hold-down": {
+      "context_sha256": "60f56cd7428e77acd9ee08d7aca2aabbba7e370a27ecd9c251ce846d6b0d003a",
+      "unit": "mV",
+      "evidence": {
+        "point-003/track/sample.csv": "7f303e3ed0ec8eb40ad26ef15b36a7c6bc4166975a7609ff4eb0ccdfacc8345f",
+        "point-003/track/ngspice.log": "25d8fa550c480f0e3237af2b2db2c7a55a4213ad2489d2e80ee6ef3983aa7195",
+        "point-003/track/op.dat": "c865a1512a1d11a8f34d3ab64ef1317420c96590d5f8e505b629a30359c673a2",
+        "point-003/track/ac.dat": "4accab9fa24adbcb111221b6ecb2fe3e124703e25c7193db8a29123941ede3f2",
+        "point-003/track/transient.dat": "9f735cafcae55660b63232eaec23c714fe82dc8739df4e3164f8e892bc04e515"
+      },
+      "status": "measured",
+      "value": 1.4874931367000466
+    },
+    "point-001-loop_0001": {
+      "context_sha256": "f89401148169c139912a6be0af59b012cb659fdda2e7522e407d13b190e55758",
+      "unit": "deg",
+      "evidence": {
+        "point-001/hold/return-ratio.csv": "84627cc697da141b4a8f0c8566b00159fd5dbab4304554f1e163bac28e4d671a",
+        "point-001/hold/ngspice.log": "d49178ad0b4f0ef86079e9b29bdd13656e823d16805fe270092c149baf453642",
+        "point-001/hold/op.dat": "7c3bf30e98a91dfbf47690515a22d1bdf4d087002ea07a5169a97ad263ece186",
+        "point-001/hold/ac.dat": "8e4fa8fb307a9a82c41116f792473bafa1041dbc981fc888db78cfbbfad360a4"
+      },
+      "status": "measured",
+      "value": 74.48144180152084
+    },
+    "point-001-loop_0002": {
+      "context_sha256": "c04d4ee4f168ffd4f691eed32bf21cdd726bd340b76a8828bb16b2c6d0365a56",
+      "unit": "deg",
+      "evidence": {
+        "point-001/track/return-ratio.csv": "c47d74b2f9847fb34dfec534613a45d22475da319127ebe9d550ed0dc4b875cd",
+        "point-001/track/ngspice.log": "8f0cb58468650bd960a572fcf9ea96c9dbc515d2ce70bc7bc270f3cb622004b3",
+        "point-001/track/op.dat": "5f50ae4724030c3a095ca907b01ab52ee63368796300fb2addd0ec24b01f9eb4",
+        "point-001/track/ac.dat": "7fb55de63f2f7c776704859c4e5aa6098adc1a9733b873e0bced04879c6cc9d9",
+        "point-001/track/transient.dat": "4df131926e87989b6369838b958a29531a139c830781f637d405a5e0f5eac02e"
+      },
+      "status": "measured",
+      "value": 101.17726793045807
+    },
+    "point-002-loop_0001": {
+      "context_sha256": "aaec65facba92e5a33e362943a1545823fbfe00d71730659683475386367abb7",
+      "unit": "deg",
+      "evidence": {
+        "point-002/hold/return-ratio.csv": "b42bdd4d4f9e67e3e5b1ba2b29075c08c05e6290e71972a22774b508a7d685cc",
+        "point-002/hold/ngspice.log": "5518a69b11148e4b0714ccb58407cac93b4dbdf5aff1c92d5c48d44d7c5895ea",
+        "point-002/hold/op.dat": "d8900e321fb4c1134dda18f1b8461780ebfc49ad425008479b990f374cddf328",
+        "point-002/hold/ac.dat": "6880f5bb91bf13e8f939567d68a6452e1bf3e1712d8596a904318874d0224680"
+      },
+      "status": "measured",
+      "value": 74.49638026125048
+    },
+    "point-002-loop_0002": {
+      "context_sha256": "eda47e3aba7f38b7a046543bbea5775e0a3772d8db7e84836b333a1ca6eb92ae",
+      "unit": "deg",
+      "evidence": {
+        "point-002/track/return-ratio.csv": "7575cc502105f5f7ffe0f9b8fd7f30316506d6f4528cb5dbc925894aab498f3d",
+        "point-002/track/ngspice.log": "973ccdfec6928ad0723e88643323e2aad96813d6b39d3b2382831c04a1eaa1aa",
+        "point-002/track/op.dat": "45211b8184e24722213208aa9f26f92fd1d0188d7b2a7e5463f58f2f5b493479",
+        "point-002/track/ac.dat": "4e8643211851b6bcb9ff5e42b7167c42e7f1b003404f92692cc31f1064f57df2",
+        "point-002/track/transient.dat": "8d9399fb636d650e205375c624727f819c3f95ea9d771f01a0f9cc2242bd71bc"
+      },
+      "status": "measured",
+      "value": 98.34417149746697
+    },
+    "point-003-loop_0001": {
+      "context_sha256": "0f4ccd30833415c5057dbbc78fb8fc8e43d5a00620ee1964f5b2402a874558dc",
+      "unit": "deg",
+      "evidence": {
+        "point-003/hold/return-ratio.csv": "d13604f5c3ca017a07661b1445d9c2ece0ed9bdad2e8bacdb4f10b60731b881f",
+        "point-003/hold/ngspice.log": "239ad6fa227c6cd7b046311cddd1e8b2fc02caf276cb0423a30ef3d260175910",
+        "point-003/hold/op.dat": "354a7839bf3aa988a198a17b1d8d313da5e21136a0830e77abace6ff1c352921",
+        "point-003/hold/ac.dat": "46d344f0b67ee94cec777daad6d62734c2443c348788e69f5e2bc04eb321a629"
+      },
+      "status": "measured",
+      "value": 73.67370525393682
+    },
+    "point-003-loop_0002": {
+      "context_sha256": "03877d15c10139875f0728acd53b86c0b8030e4b4f61f593596662f34db488a4",
+      "unit": "deg",
+      "evidence": {
+        "point-003/track/return-ratio.csv": "bce5434801f2b9f6d4c89f8b087c8a05cb26f890f9635ea163882c0c6d4553ea",
+        "point-003/track/ngspice.log": "25d8fa550c480f0e3237af2b2db2c7a55a4213ad2489d2e80ee6ef3983aa7195",
+        "point-003/track/op.dat": "c865a1512a1d11a8f34d3ab64ef1317420c96590d5f8e505b629a30359c673a2",
+        "point-003/track/ac.dat": "4accab9fa24adbcb111221b6ecb2fe3e124703e25c7193db8a29123941ede3f2",
+        "point-003/track/transient.dat": "9f735cafcae55660b63232eaec23c714fe82dc8739df4e3164f8e892bc04e515"
+      },
+      "status": "measured",
+      "value": 95.08808931963188
+    }
+  }
+}

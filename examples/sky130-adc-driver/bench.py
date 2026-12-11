@@ -16,7 +16,10 @@ FIELDS = ("adc_bits", "full_scale_span_V", "input_low_V", "input_high_V", "sampl
 
 
 def requirements(path):
-    r = json.loads(path.read_text(encoding="utf-8"))
+    return validate_requirements(json.loads(path.read_text(encoding="utf-8")))
+
+
+def validate_requirements(r):
     if not isinstance(r, dict) or set(r) != set(FIELDS) | {"purpose"}:
         raise ValueError("Supply purpose and all fields from requirements.example.json, with the specified units")
     if not isinstance(r["purpose"], str) or not r["purpose"].strip():
@@ -86,7 +89,7 @@ def deck(native, lib, state, r, tracked):
     return "\n".join(lines + ["echo analysis_complete", "quit", ".endc", ".end", ""])
 
 
-def loop_metrics(folder, vdd, tracked, r):
+def loop_operating_point(folder, vdd, tracked, r):
     op = (folder / "op.dat").read_text().lower().splitlines()
     if len(op) != 2 or op[0].split()[1:] != ["v(vdd)", "v(clk)", "v(clkb)", "v(vin)", "v(out)", "v(xdrv.vb)", "i(vvdd)"]:
         raise ValueError("Missing DC operating-point vectors")
@@ -96,6 +99,12 @@ def loop_metrics(folder, vdd, tracked, r):
             or max(abs(supply-vdd), abs(clk-vdd*tracked), abs(clkb-vdd*(1-tracked)), abs(vin-mid)) > 1e-6
             or not (0 < out < supply and 0 < bias < supply and current < 0)):
         raise ValueError("AC operating point, clock state or injection bias differs")
+    return {"dc_output_V": out, "bias_V": bias, "quiescent_uA": -current*1e6,
+            "quiescent_power_uW": -vdd*current*1e6}
+
+
+def loop_metrics(folder, vdd, tracked, r):
+    operating_point = loop_operating_point(folder, vdd, tracked, r)
     rows = table(folder / "ac.dat", ("loop", "loop"))
     if not math.isclose(rows[0][0], 10) or not math.isclose(rows[-1][0], 1e10) or rows[0][1] <= 1:
         raise ValueError("Loop sweep does not bracket the expected negative-feedback bandwidth")
@@ -116,8 +125,7 @@ def loop_metrics(folder, vdd, tracked, r):
     if len(crossings) != 1 or last[1] >= 0:
         raise ValueError("Review the loop sweep: expected one descending unity-gain crossing")
     return {"unity_MHz": crossings[0][0]/1e6, "phase_margin_deg": crossings[0][1],
-            "dc_gain_dB": 20*math.log10(math.hypot(*rows[0][1:])), "dc_output_V": out,
-            "bias_V": bias, "quiescent_uA": -current*1e6, "quiescent_power_uW": -vdd*current*1e6}
+            "dc_gain_dB": 20*math.log10(math.hypot(*rows[0][1:])), **operating_point}
 
 
 def transient_metrics(folder, r, vdd, *, settling_detail=False):

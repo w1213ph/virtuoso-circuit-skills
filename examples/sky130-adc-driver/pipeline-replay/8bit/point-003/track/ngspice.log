@@ -1,0 +1,52 @@
+Note: can't find the initialization file spinit.
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+ Reference value :  0.00000e+00Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+Note: vclk: dc value used for op instead of transient time=0 value.
+Note: vvdd: dc value used for op instead of transient time=0 value.
+Note: vdata: dc value used for op instead of transient time=0 value.
+
+Note: No compatibility mode selected!
+
+
+Circuit: adc driver with a switched sampling capacitor
+
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 1
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 541
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+xdrv.vb                           -6.04632e-69
+vdd                                          0
+xdrv.vx                            1.53983e-16
+out                                1.53891e-16
+vin                                          0
+xdrv.tail                         -2.14297e-15
+fb                                 1.53891e-16
+sample                            -4.09886e-18
+clk                                          0
+clkb                                         0
+vclkb#branch                                 0
+vclk#branch                                  0
+vvdd#branch                        1.78483e-26
+vprobe#branch                      3.90046e-43
+vdata#branch                                 0
+
+ Reference value :  9.96375e-07
+No. of Data Rows : 4927
+analysis_complete
+ngspice-39 done

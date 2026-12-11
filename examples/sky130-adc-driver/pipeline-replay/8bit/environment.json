@@ -1,0 +1,14 @@
+{
+  "native_dut_sha256": "7a5a2b5975f423d7defdcb8d6a8e601f32fd9a396ced9b11db3b647bb4fc3b6d",
+  "ngspice": [
+    "******",
+    "** ngspice-39 : Circuit level simulation program",
+    "** The U. C. Berkeley CAD Group",
+    "** Copyright 1985-1994, Regents of the University of California.",
+    "** Copyright 2001-2022, The ngspice team.",
+    "** Please get your ngspice manual from http://ngspice.sourceforge.net/docs.html",
+    "** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html",
+    "** Creation Date: Tue Nov 24 13:20:59 UTC 2026"
+  ],
+  "mos_library_sha256": "c30ecfba52f7afa906e5542fb457449877281d757d1ec2b871f345c4b02cd15a"
+}
