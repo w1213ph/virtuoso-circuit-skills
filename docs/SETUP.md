@@ -15,7 +15,7 @@
 安装 Git 的电脑可以运行：
 
 ```sh
-git clone https://github.com/w1213ph/virtuoso-circuit-skills.git
+git clone --branch codex/prelayout-voltage-evidence https://github.com/w1213ph/virtuoso-circuit-skills.git
 cd virtuoso-circuit-skills
 ```
 

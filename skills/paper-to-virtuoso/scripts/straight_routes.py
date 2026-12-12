@@ -1,0 +1,220 @@
+"""Find unobstructed, aligned two-terminal detours in saved Manhattan schematics."""
+from collections import defaultdict
+from math import isfinite
+
+from symbol_spacing import box_distance, grid_point
+
+
+def series_order(stages, first_net, last_net=None):
+    """Trace an input/output chain. A named sink selects one path even at fanout."""
+    if last_net is not None:
+        drivers = defaultdict(list)
+        for inst, (source, target) in stages.items():
+            drivers[target].append((inst, source))
+        net, visited, path = last_net, set(), []
+        while net != first_net:
+            if not net or net in visited or len(drivers[net]) != 1:
+                raise ValueError("Missing, cyclic or multiply driven path at "+str(net))
+            visited.add(net)
+            inst, net = drivers[net][0]
+            path.append(inst)
+        return path[::-1]
+    by_input = {}
+    outputs = set()
+    for inst, (source, target) in stages.items():
+        if not source or not target or source in by_input or target in outputs or target == first_net:
+            raise ValueError("Ambiguous, missing or returning series connection")
+        by_input[source] = (inst, target)
+        outputs.add(target)
+    ordered, net = [], first_net
+    while net in by_input:
+        inst, net = by_input.pop(net)
+        ordered.append(inst)
+    if by_input or not ordered:
+        raise ValueError("Disconnected series path or cycle")
+    return ordered
+
+
+def series_rows(stages, first_net, spans, gap, available):
+    """Balance a folded chain using its longest input-to-output pin span as a column."""
+    order = series_order(stages, first_net)
+    if set(spans) != set(order) or any(not isfinite(v) or v <= 0 for v in (*spans.values(), gap, available)):
+        raise ValueError("Expected positive stage spans, clearance and row width")
+    capacity = int((available+gap)//(max(spans.values())+gap))
+    if not capacity:
+        raise ValueError("A single stage exceeds the row width")
+    rows = (len(order)+capacity-1)//capacity
+    each, extra = divmod(len(order), rows)
+    result, start = [], 0
+    for i in range(rows):
+        stop = start+each+(i < extra)
+        result.append(order[start:stop])
+        start = stop
+    return result
+
+
+def facing_origin(anchor, side, target, gap):
+    """Place a child so its local pin faces an existing anchor at the requested pitch."""
+    if gap <= 0 or not all(isinstance(n, (float, int)) for n in (*anchor, *target["xy"])):
+        raise ValueError("Need a positive gap and numeric anchors")
+    vector = {("right", "left"): (1, 0), ("left", "right"): (-1, 0),
+              ("up", "down"): (0, 1), ("down", "up"): (0, -1)}.get((side, target["side"]))
+    if vector is None:
+        raise ValueError("Pins must face each other")
+    return tuple(a+gap*d-b for a, b, d in zip(anchor, target["xy"], vector))
+
+
+def facing_bank(first, second, side):
+    """Pair two already placed pin banks by net. Coordinates include instance transforms.
+
+    Both dictionaries map terminal IDs to (xy, outward side, net). Supply only the
+    intended banks. Reversed ordering or fanout needs a deliberate routing plan.
+    """
+    other = {"left": "right", "right": "left", "up": "down", "down": "up"}[side]
+    axis = 0 if side in ("left", "right") else 1
+    sign = 1 if side in ("right", "up") else -1
+    def collect(bank, direction):
+        found = {}
+        for key, (point, face, net) in bank.items():
+            if face != direction or not net or net in found:
+                raise ValueError("Wrong face, missing net or ambiguous branch")
+            found[net] = key, point
+        return found
+    a, b = collect(first, side), collect(second, other)
+    if not a or set(a) != set(b):
+        raise ValueError("Pin banks do not carry the same nets")
+    result = []
+    tracks = set()
+    for net, (key, x) in a.items():
+        peer, y = b[net]
+        track = x[1-axis]
+        if track in tracks or track != y[1-axis] or sign*(y[axis]-x[axis]) <= 0:
+            raise ValueError("Realign the bank before routing "+str(net))
+        tracks.add(track)
+        result.append((key, peer, tuple((u+v)/2 for u, v in zip(x, y))))
+    return result
+
+
+def chain(edges, start, end):
+    """Walk by contact, independent of stored line order and drawing direction."""
+    links = defaultdict(list)
+    for _, _, a, b in edges:
+        links[a].append(b)
+        links[b].append(a)
+    if any(len(links[p]) != 1 for p in (start, end)):
+        return
+    if any(len(neighbors) != 2 for p, neighbors in links.items() if p not in (start, end)):
+        return
+    path = [start]
+    seen = {start}
+    while path[-1] != end:
+        choices = [p for p in links[path[-1]] if p not in seen]
+        if len(choices) != 1:
+            return
+        path.append(choices[0])
+        seen.add(choices[0])
+    if len(path) == len(edges)+1:
+        return path
+
+
+def straight_routes(data, segments, issues, gap):
+    """Offer a redraw only for a complete, simple net with two outward leads."""
+    if not data.get("instances") or "ports" not in data:
+        return
+    if any(e["kind"] in ("unsupported_wire_shape", "diagonal_wire", "zero_length_wire", "missing_wire_net")
+           for e in issues):
+        return
+    dbu = data["dbu"]
+    points = defaultdict(list)
+    contacts = []
+    grouped = defaultdict(list)
+    invalid = {e.get("net") for e in issues}
+    rejected_leads = {(e.get("instance"), e.get("terminal")) for e in issues if e.get("instance")}
+    for item in issues:
+        if item["kind"] in ("different_net_contact", "different_net_overlap"):
+            invalid.update(item["nets"])
+    for edge in segments:
+        grouped[edge[1]].append(edge)
+    if not any(len(edges) >= 5 for edges in grouped.values()):
+        return
+
+    def terminal(name, t):
+        net = t["net"]
+        anchors = t.get("anchors")
+        contacts.extend((net, grid_point(p, dbu)) for p in anchors or [])
+        if not anchors or len(anchors) != 1:
+            invalid.add(net)
+            return
+        points[net].append((grid_point(anchors[0], dbu), name))
+
+    boxes = []
+    for inst in data["instances"]:
+        if not inst.get("bbox") or "terms" not in inst:
+            return
+        lo, hi = (grid_point(p, dbu) for p in inst["bbox"])
+        boxes.append((lo, hi, {term["net"] for term in inst["terms"]}))
+        for t in inst["terms"]:
+            if (inst["name"], t["name"]) in rejected_leads:
+                invalid.add(t["net"])
+            terminal(inst["name"]+"/"+t["name"], t)
+    for port in data["ports"]:
+        terminal(port["name"], port)
+
+    # Keep label-only branches, dots, notes, and pin boxes out of the
+    # proposed corridor. Only connected wire labels on a retained lead can stay.
+    obstacles = []
+    for idx, shape in enumerate(data["shapes"]):
+        if shape["lpp"] == ["wire", "drawing"] and shape["type"] == "line":
+            continue
+        if not shape.get("bbox"):
+            return
+        a, b = [grid_point(p, dbu) for p in shape["bbox"]]
+        own = shape.get("net") if shape["lpp"] == ["wire", "label"] else None
+        obstacles.append((idx, own, a, b))
+    for net, edges in sorted(grouped.items()):
+        if not net or net in invalid or net.endswith("!") or len(edges) < 5 or len(points[net]) != 2:
+            continue
+        (a, left), (b, right) = sorted(points[net])
+        if (a[0] == b[0]) == (a[1] == b[1]):
+            continue
+        route = chain(edges, a, b)
+        if route is None:
+            continue
+        axis = int(a[0] == b[0])
+        # Preserve BOTH original departures. Moving a bend at a vertical
+        # input to a horizontal face is a placement decision for the designer.
+        c, d = route[1], route[-2]
+        if (c[1-axis] != a[1-axis] or d[1-axis] != b[1-axis]
+                or not a[axis] < c[axis] < d[axis] < b[axis]):
+            continue
+        length = sum(abs(u[0]-v[0])+abs(u[1]-v[1]) for _, _, u, v in edges)
+        direct = b[axis]-a[axis]
+        if length <= direct:
+            continue
+
+        def blocks(p, q, u, v):
+            distance = box_distance(p, q, u, v)[0]
+            return distance == 0 or distance < gap
+
+        if any(blocks(a, b, u, v) for _, other, u, v in segments if other != net):
+            continue
+        if any(blocks(a, b, p, p) for other, p in contacts if other != net):
+            continue
+        # Only the portion between the old lead tips is new. The remaining
+        # stretches necessarily touch the terminal-owning instances.
+        if any(box_distance(c, d, u, v)[0] == 0 if net in owners else blocks(a, b, u, v)
+               for u, v, owners in boxes):
+            continue
+        keep = []
+        for idx, owner, u, v in obstacles:
+            if net == owner:
+                if not (box_distance(a, c, u, v)[0] <= 1 or box_distance(d, b, u, v)[0] <= 1):
+                    break
+                keep.append(idx)
+            elif blocks(c, d, u, v):
+                break
+        else:
+            yield dict(kind="aligned_pin_detour", net=net, terminals=[left, right],
+                       at=[[p/dbu for p in xy] for xy in (a, b)],
+                       shapes=sorted({idx for idx, _, _, _ in edges}), label_shapes=keep,
+                       segments=len(edges), length_dbu=length, direct_dbu=direct, saved_dbu=length-direct)

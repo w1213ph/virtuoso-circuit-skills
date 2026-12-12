@@ -1,0 +1,75 @@
+{
+  "ports": {
+    "A": "input",
+    "B": "input",
+    "Y": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MN0",
+      "type": "NMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "A",
+        "S": "NET_N",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "B",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP0",
+      "type": "PMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "A",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MN1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "NET_N",
+        "G": "B",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "drive": {
+      "A": 1,
+      "B": 0
+    },
+    "load_pF": 0.05
+  }
+}

@@ -37,12 +37,12 @@ def build_without_symbol_artwork(source):
     return "".join(lines)
 
 
-def netlist(folder, site, cell):
+def netlist(folder, site, cell, library=LIB):
     target = folder / cell
     target.mkdir()
     (target / ".cdsinit").write_text("; Isolated SI export\n", encoding="utf-8")
     (target / "si.env").write_text(
-        f'simLibName="{LIB}"\nsimCellName="{cell}"\nsimViewName="schematic"\nsimSimulator="spectre"\n'
+        f'simLibName="{library}"\nsimCellName="{cell}"\nsimViewName="schematic"\nsimSimulator="spectre"\n'
         'simNotIncremental=nil\nsimReNetlistAll=t\nsimViewList=list("spectre" "veriloga" "schematic")\n'
         'simStopList=list("spectre" "veriloga")\nsimNetlistHier=t\n', encoding="utf-8")
     execute([site["si"], "-batch", "-cdslib", folder / "cds.lib", "-command", "nl"], target, "si.stdout", 180)
@@ -70,7 +70,9 @@ def views(folder, site, sizes):
     if recorded != script and build_without_symbol_artwork(recorded) != build_without_symbol_artwork(script):
         # Match a known historical presentation, including its parent wire locations.
         recorded_structure = build_without_symbol_artwork(recorded)
-        revisions = ("legacy_passive_notes", "legacy_output_vss", "legacy_parent_layout")
+        revisions = ("legacy_passive_notes", "legacy_output_vss", "legacy_parent_layout", "legacy_sheet_layout")
+        if "source_trim" in sizes or sizes.get("fullscale_bench"):
+            revisions += ("legacy_control_layout",)
         for flags in product((False, True), repeat=len(revisions)):
             legacy = {key: True for key, active in zip(revisions, flags) if active}
             if not legacy:
@@ -155,6 +157,43 @@ def cdf_value(props, key):
     return spice_number(token)
 
 
+def resistor_strip(defs, master, params, spec, props):
+    device = spec["cell"]
+    order, resistors = defs[master]
+    if set(order) != {"PLUS","MINUS"} or spice_number(params["m"]) != 1:
+        raise ValueError("Unexpected resistor wrapper")
+    length, width = [spice_number(params[k]) * 1e6 for k in ("segL","segW")]
+    target_width = spice_number(spec["parameters"]["segW"])*1e6
+    if not (math.isclose(length, cdf_value(props,"segL")*1e6)
+            and math.isclose(width, target_width)
+            and ("segW" not in props or math.isclose(width, cdf_value(props,"segW")*1e6))):
+        raise ValueError("Resistor strip geometry differs")
+    # Walk from one end to the other. Reject parallel, disconnected and extra segments.
+    edges = []
+    for pair, model, p in resistors.values():
+        if model != device or p != {"m":"1","l":"segL","w":"segW"} or len(pair)!=2 or pair[0]==pair[1]:
+            raise ValueError("Unexpected process resistor model")
+        edges.append(pair)
+    count = spec["parameters"]["segments"]
+    degree = Counter(n for pair in edges for n in pair)
+    if (len(edges) != count or degree["PLUS"]!=1 or degree["MINUS"]!=1
+            or any(d!=2 for n,d in degree.items() if n not in order)):
+        raise ValueError("Unexpected series resistor structure")
+    node = "PLUS"
+    while True:
+        edge = next((e for e in edges if node in e), None)
+        if edge is None:
+            break
+        edges.remove(edge)
+        node = edge[1] if edge[0] == node else edge[0]
+    if edges or node != "MINUS":
+        raise ValueError("Open resistor chain")
+    resistance = cdf_value(props, "r")
+    if not math.isclose(resistance, float(spec["parameters"]["r"]), rel_tol=.001):
+        raise ValueError("CDF resistance differs from the sizing target")
+    return order, dict(ohm=resistance, segments=count, segment_length_um=length, segment_width_um=width)
+
+
 def audit(folder, site, sizes):
     actual = views(folder, site, sizes)
     pin_maps = interfaces(sizes)
@@ -213,40 +252,9 @@ def audit(folder, site, sizes):
                 areas["mim_plate_um2"] += spice_number(params["l"]) * spice_number(params["w"]) * 1e12
                 audited[name] = dict(capacitance_pF=cdf_value(props,"c")*1e12, side_um=sizes["plate_um"])
             elif device == "rhrpo":
-                order, resistors = defs[master]
-                if set(order) != {"PLUS","MINUS"} or spice_number(params["m"]) != 1:
-                    raise ValueError("Unexpected resistor wrapper")
-                length, width = [spice_number(params[k]) * 1e6 for k in ("segL","segW")]
-                target_width = spice_number(spec["parameters"]["segW"])*1e6
-                if not (math.isclose(length, cdf_value(props,"segL")*1e6)
-                        and math.isclose(width, target_width)
-                        and ("segW" not in props or math.isclose(width, cdf_value(props,"segW")*1e6))):
-                    raise ValueError("Resistor strip geometry differs")
-                # Walk from one end to the other. Reject parallel, disconnected and extra segments.
-                edges = []
-                for pair, model, p in resistors.values():
-                    if model != device or p != {"m":"1","l":"segL","w":"segW"} or len(pair)!=2 or pair[0]==pair[1]:
-                        raise ValueError("Unexpected process resistor model")
-                    edges.append(pair)
-                count = spec["parameters"]["segments"]
-                degree = Counter(n for pair in edges for n in pair)
-                if (len(edges) != count or degree["PLUS"]!=1 or degree["MINUS"]!=1
-                        or any(d!=2 for n,d in degree.items() if n not in order)):
-                    raise ValueError("Unexpected series resistor structure")
-                node = "PLUS"
-                while True:
-                    edge = next((e for e in edges if node in e), None)
-                    if edge is None:
-                        break
-                    edges.remove(edge)
-                    node = edge[1] if edge[0] == node else edge[0]
-                if edges or node != "MINUS":
-                    raise ValueError("Open resistor chain")
-                resistance = cdf_value(props, "r")
-                if not math.isclose(resistance, float(spec["parameters"]["r"]), rel_tol=.001):
-                    raise ValueError("CDF resistance differs from the sizing target")
-                areas["resistor_strip_um2"] += length * width * count
-                audited[name] = dict(ohm=resistance, segments=count, segment_length_um=length, segment_width_um=width)
+                order, strip = resistor_strip(defs, master, params, spec, props)
+                areas["resistor_strip_um2"] += strip["segment_length_um"] * strip["segment_width_um"] * strip["segments"]
+                audited[name] = strip
             elif spec["lib"] == LIB:
                 order = defs[master][0]
                 if master != device or set(order) != set(pin_maps[device]) or len(set(order))!=len(order):

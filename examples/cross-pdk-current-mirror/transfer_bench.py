@@ -43,8 +43,10 @@ def operating_point(path, model, sizing, req, dc):
     for name, current, vds, offset in (("reference", -ibias, gate, 5), ("output", -iforce, output, 9)):
         gm, gds, width_m, length_m = numbers[offset:offset+4]
         width, length = width_m*1e6, length_m*1e6
-        if min(current, gm, gds) <= 0 or not (math.isclose(width, sizing["width_um"], rel_tol=1e-7)
-                                                and math.isclose(length, sizing["length_um"], rel_tol=1e-7)):
+        reference_wl = (sizing["width_um"], sizing["length_um"])
+        expected_width, expected_length = sizing.get("output_wl_um", reference_wl) if name == "output" else reference_wl
+        if min(current, gm, gds) <= 0 or not (math.isclose(width, expected_width, rel_tol=1e-7)
+                                                and math.isclose(length, expected_length, rel_tol=1e-7)):
             raise ValueError("Simulator MOS dimensions in metres or currents differ: " + name)
         branches[name] = dict(width_um=width, length_um=length, vgs_V=gate, vds_V=vds, vbs_V=0.0,
                               current_uA=current*1e6, gm_id_per_V=gm/current, gm_gds=gm/gds,
@@ -59,13 +61,14 @@ def replay_table(folder, process, model, state, lengths, identity):
 def measure_design(folder, process, model, states, sizing, req, tools=None, allow_unsettled=False):
     views = folder / "views"
     fixture = (req["reference_load_fF"], req["max_settling_ns"])
+    output_wl = sizing.get("output_wl_um")
     if tools:
         native.build(views, sizing, tools["xschem"], *fixture, model=model)
-    for name, source in native.view_sources(sizing["width_um"], sizing["length_um"], *fixture, model=model):
+    for name, source in native.view_sources(sizing["width_um"], sizing["length_um"], *fixture, model=model, output_wl=output_wl):
         if (views / name).read_text(encoding="utf-8") != source:
             raise ValueError("Editable schematic or symbol differs from the sized design: " + name)
     netlist = (views / "TB_BIAS_MIRROR.spice").read_text(encoding="utf-8")
-    readback, _top = native.audit(netlist, sizing["width_um"], sizing["length_um"], *fixture, model=model)
+    readback, _top = native.audit(netlist, sizing["width_um"], sizing["length_um"], *fixture, model=model, output_wl=output_wl)
     readback["parent_leads"] = native.leads(views)
     cases = {}
     for state in states:

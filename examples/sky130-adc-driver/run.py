@@ -10,6 +10,7 @@ MIRROR=HERE.parent/"sky130-current-mirror"
 sys.path.insert(0,str(MIRROR))
 sys.path.insert(0,str(HERE.parents[1]/"skills/paper-to-virtuoso/scripts"))
 import check_prelayout as checks
+from first_order_budget import feedback_floor
 from fetch_models import LOCK, checksum, prepare, verify
 from mos_table import STATES, characterize, command, save_json, simulate
 from bench import FIXED_OUTPUT_PF, budget, deck, loop_metrics, requirements, transient_metrics
@@ -19,6 +20,13 @@ import precision
 
 def digest(p):
     return checksum(p.read_bytes())
+
+
+def feedback_preflight(r, theory):
+    span = r["full_scale_span_V"]
+    error = theory["half_lsb_mV"] / 1000
+    return dict(assumed_dc_excursion_V=span, step_V=theory["step_V"], track_ns=r["track_ns"],
+                allowable_error_V=error, **feedback_floor(theory["step_V"], error, r["track_ns"], span))
 
 
 def tests_for(corner, temp, vdd, r, theory, include_diagnostics=False, include_dc=False):
@@ -125,9 +133,15 @@ def report(out,r,theory,geometry,measurements,reviews,pick,incomplete=False,sear
            "跟踪 {:g} ns，关断后观察 {:g} ns；跟踪和保持工作点的小信号相位裕度目标均为 {:g}°。".format(
                r["track_ns"],r["hold_ns"],r["min_phase_margin_deg"]),
            "单极点初算 τ ≤ {:.2f} ns，带宽 ≥ {:.2f} MHz，等效跨导 ≥ {:.2f} µS。查表与尺寸见各版 sizing.json。".format(
-               theory["tau_max_ns"],theory["one_pole_bandwidth_MHz"],theory["gm_floor_uS"]),"",
-           "**有测量未完成，无法完成两版选型。**" if incomplete else
-           ("**选中 "+pick+"。**" if pick else "**当前条件下没有全部达标的版本。**"),""]
+               theory["tau_max_ns"],theory["one_pole_bandwidth_MHz"],theory["gm_floor_uS"]),""]
+    if (out / "feedback-budget.json").is_file():
+        floor = feedback_preflight(r, theory)
+        lines += ["若把整个半 LSB 误差预算都留给有限环路增益，并按 {:.3g} V 静态摆幅初算，"
+                  "所需最低直流环路增益为 {:.2f} dB。另按独立的阶跃建立项估算最低带宽。"
+                  " [仿真前预算与假设](feedback-budget.json)".format(floor["assumed_dc_excursion_V"],
+                                                                    floor["dc_loop_gain_min_dB"]), ""]
+    lines += ["**有测量未完成，无法完成两版选型。**" if incomplete else
+              ("**选中 "+pick+"。**" if pick else "**当前条件下没有全部达标的版本。**"), ""]
     if pick:
         lines+=["[选中原理图]({0}/views/ADRV_OTA.sch) · [实际采样负载]({0}/views/ADRV_SAMPLER.sch) · "
                 "[测试台]({0}/views/TB_ADRV_SAMPLE.sch) · [逐项结果]({0}/checked.json)".format(pick),"",
@@ -191,6 +205,7 @@ def run(out,r,models,previous,xschem,ngspice,optimize=False):
     save_json(out/"requirements.json",r)
     theory=budget(r)
     save_json(out/"budget.json",theory)
+    save_json(out/"feedback-budget.json",feedback_preflight(r,theory))
     lib=verify(models) if models else prepare(out/"models")
     if '"' in str(lib) or "\n" in str(lib):
         raise ValueError("Unsupported model path")

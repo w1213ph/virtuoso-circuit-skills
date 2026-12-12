@@ -28,10 +28,11 @@ MEASUREMENT_FIELDS = {"ratio": ("reference_uA", "max_error_pct"),
                       "settling": ("reference_uA", "reference_load_fF", "max_settling_ns")}
 
 
-def load_requirements(path, reference_uA=None, max_error_pct=None):
+def load_requirements(path, reference_uA=None, max_error_pct=None, *, optional_fields=()):
     supplied = json.loads(path.read_text(encoding="utf-8-sig")) if path else {}
-    if not isinstance(supplied, dict) or set(supplied) - set(DEFAULTS) - {"purpose", "assumed_fields"}:
-        raise ValueError("Expected a requirements object with fields: " + ", ".join(["purpose", *DEFAULTS, "assumed_fields"]))
+    fields = ["purpose", *DEFAULTS, "assumed_fields", *optional_fields]
+    if not isinstance(supplied, dict) or set(supplied) - set(fields):
+        raise ValueError("Expected a requirements object with fields: " + ", ".join(fields))
     previous_assumptions = supplied.pop("assumed_fields", [])
     if not isinstance(previous_assumptions, list) or any(k not in ELECTRICAL_FIELDS for k in previous_assumptions):
         raise ValueError("assumed_fields must list electrical requirement names")

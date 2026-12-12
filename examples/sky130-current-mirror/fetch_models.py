@@ -23,7 +23,7 @@ def checksum(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def model_library(root):
+def model_library(root, *, corners=CORNERS):
     """Retain upstream global option and parameter blocks. Only the two MOS families enter the deck."""
     common = []
     keep = False
@@ -36,7 +36,7 @@ def model_library(root):
     if not common or not any("scale=" in l.lower() for l in common):
         raise ValueError("Missing upstream geometry scaling")
     lines = ["* SKY130 1.8 V MOS subset for the current mirror", "* Upstream revision " + LOCK["revision"]]
-    for corner in CORNERS:
+    for corner in corners:
         lines.extend([".lib " + corner, *common, '.include "models/parameters/lod.spice"'])
         for device in DEVICES:
             stem = "cells/{}/sky130_fd_pr__{}__".format(device, device)

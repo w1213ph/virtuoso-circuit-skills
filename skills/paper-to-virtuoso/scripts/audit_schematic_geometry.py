@@ -5,18 +5,11 @@ import json
 import math
 from pathlib import Path
 
+from straight_routes import straight_routes
+from symbol_spacing import check_symbol_space, grid_point
+
 
 SIDES = {"left": (-1, 0), "right": (1, 0), "up": (0, 1), "down": (0, -1)}
-
-
-def grid_point(point, dbu):
-    if (not isinstance(point, list) or len(point) != 2
-            or any(type(value) not in (float, int) or not math.isfinite(value) for value in point)):
-        raise ValueError("Expected a two-dimensional coordinate in user units")
-    rounded = tuple(round(value * dbu) for value in point)
-    if any(abs(value * dbu - integer) > 1e-5 for value, integer in zip(point, rounded)):
-        raise ValueError("Coordinate does not resolve to the snapshot's native DBU grid")
-    return rounded
 
 
 def intersection(a, b, c, d):
@@ -67,7 +60,90 @@ def check_parent(directions, data, segments, dbu, issues):
     return checked
 
 
-def audit(data, directions=None):
+def box_dbu(box, dbu):
+    if not isinstance(box, list) or len(box) != 2:
+        raise ValueError("Expected a bounding box from --include-geometry")
+    (l, b), (r, t) = (grid_point(p, dbu) for p in box)
+    if l >= r or b >= t:
+        raise ValueError("Expected a nonempty bounding box")
+    return l, b, r, t
+
+
+def crossing_context(data, issues):
+    """Locate visible dot boxes near a crossing. This never changes the electrical report."""
+    dbu = data["dbu"]
+    dots = [(i, box_dbu(shape["bbox"], dbu)) for i, shape in enumerate(data["shapes"])
+            if shape["lpp"] == ["wire", "drawing"] and shape["type"] == "ellipse" and shape.get("bbox")]
+    result = []
+    for issue in issues:
+        if issue["kind"] != "different_net_crossing":
+            continue
+        x, y = issue["at_dbu"][0]
+        hits = [i for i, (l, b, r, t) in dots if l <= x <= r and b <= y <= t]
+        nearest = min((math.hypot(x-(l+r)/2, y-(b+t)/2) for _, (l, b, r, t) in dots), default=None)
+        result.append(dict(nets=issue["nets"], at=[x/dbu, y/dbu], dot_boxes_here=hits,
+                           nearest_dot_center_dbu=nearest))
+    return result
+
+
+def reading_hints(data, segments, viewport, issues, symbols, clearance_dbu):
+    """Locate places to inspect in a native screenshot. No pass/fail or quality score."""
+    dbu = data["dbu"]
+    labels, findings = [], []
+    wires = list(segments)
+    skipped, path_count = 0, 0
+    for i, shape in enumerate(data["shapes"]):
+        layer = shape["lpp"]
+        if layer in (["wire", "label"], ["text", "drawing"]) and shape.get("text"):
+            if not shape.get("bbox"):
+                skipped += 1
+                continue
+            labels.append((i, shape, box_dbu(shape["bbox"], dbu)))
+        elif layer == ["wire", "drawing"] and shape["type"] == "path" and shape.get("points"):
+            # Width and connectivity are outside this display hint. Leave the original
+            # unsupported_wire_shape issue and the parent lead checks untouched.
+            points = [grid_point(p, dbu) for p in shape["points"]]
+            for a, b in zip(points, points[1:]):
+                if (a[0] == b[0]) != (a[1] == b[1]):
+                    wires.append((i, shape["net"], a, b))
+                    path_count += 1
+
+    # Ignore frame-edge contact and very small font-box rounding differences.
+    inset = 2
+    for j, label, (l, b, r, t) in labels:
+        for i, net, (x1, y1), (x2, y2) in wires:
+            if not net or label.get("net") == net:
+                continue
+            if (max(x1, x2) > l+inset and min(x1, x2) < r-inset and
+                    max(y1, y2) > b+inset and min(y1, y2) < t-inset):
+                findings.append(dict(kind="wire_through_text_box", label=j, text=label["text"],
+                                     wire=i, net=net, bbox=label["bbox"]))
+    for (i, a, (l, b, r, t)), (j, other, (x, y, u, v)) in combinations(labels, 2):
+        if min(r, u)-max(l, x) > inset and min(t, v)-max(b, y) > inset:
+            findings.append(dict(kind="text_boxes_overlap", labels=[i, j], text=[a["text"], other["text"]],
+                                 bboxes=[a["bbox"], other["bbox"]]))
+    result = dict(checked_labels=len(labels), missing_boxes=skipped, crossings=crossing_context(data, issues),
+                  path_center_segments=path_count, inspect=findings)
+    if symbols is not None or clearance_dbu is not None:
+        space = check_symbol_space(data, symbols, wires, 0 if clearance_dbu is None else clearance_dbu)
+        findings.extend(space.pop("inspect"))
+        result["symbols"] = space
+    findings.extend(straight_routes(data, segments, issues, clearance_dbu or 0))
+    if viewport is not None:
+        if len(viewport) != 2 or any(type(n) is not int or n <= 0 for n in viewport):
+            raise ValueError("Viewport requires positive integer width and height")
+        l, b, r, t = box_dbu(data.get("bbox"), dbu)
+        scale = min(viewport[0]/(r-l), viewport[1]/(t-b))
+        result["viewport_px"] = list(viewport)
+        result["fit_estimates"] = [
+            dict(label=i, text=label["text"], bbox=label["bbox"],
+                 short_side_px=round(min(u-x, v-y)*scale, 2))
+            for i, label, (x, y, u, v) in labels]
+        result["fit_estimates"].sort(key=lambda row: row["short_side_px"])
+    return result
+
+
+def audit(data, directions=None, *, readability=False, viewport=None, symbols=None, clearance_dbu=None):
     if (not isinstance(data, dict) or data.get("view") != "schematic"
             or type(data.get("dbu")) is not int or data["dbu"] <= 0
             or not isinstance(data.get("shapes"), list)):
@@ -101,20 +177,30 @@ def audit(data, directions=None):
             kind, where = hit
             issues.append(dict(kind="different_net_" + kind, shapes=[i, j], nets=[net_a, net_b], at_dbu=where))
     leads = check_parent(directions, data, segments, dbu, issues) if directions is not None else []
-    return dict(cell=data["cell"], dbu_per_user_unit=dbu, checked_segments=len(segments), parent_leads=leads, issues=issues)
+    report = dict(cell=data["cell"], dbu_per_user_unit=dbu, checked_segments=len(segments), parent_leads=leads, issues=issues)
+    if readability or viewport is not None or symbols is not None or clearance_dbu is not None:
+        report["readability"] = reading_hints(data, segments, viewport, issues, symbols, clearance_dbu)
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--directions", type=Path, help="JSON {instance: {terminal: left|right|up|down}} in parent coordinates")
+    parser.add_argument("--readability", action="store_true", help="Locate possible wire/text and text/text collisions")
+    parser.add_argument("--viewport", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"),
+                        help="Include reading hints and estimate fitted label box sizes in pixels")
+    parser.add_argument("--symbol", type=Path, action="append", help="Saved symbol geometry (repeat per master)")
+    parser.add_argument("--clearance-dbu", type=int, help="Also flag gaps smaller than this distance in parent DBU")
     args = parser.parse_args()
     try:
         data = json.loads(args.snapshot.read_text(encoding="utf-8"))
         directions = json.loads(args.directions.read_text(encoding="utf-8")) if args.directions else None
         if args.directions and directions is None:
             raise ValueError("A directions file must contain an instance/port mapping")
-        report = audit(data, directions)
+        symbols = [json.loads(path.read_text(encoding="utf-8")) for path in args.symbol] if args.symbol else None
+        report = audit(data, directions, readability=args.readability, viewport=args.viewport,
+                       symbols=symbols, clearance_dbu=args.clearance_dbu)
     except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
         parser.exit(2, "Invalid geometry input: " + str(error) + "\n")
     print(json.dumps(report, indent=2))

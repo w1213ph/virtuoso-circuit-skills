@@ -69,15 +69,43 @@ class CommonModeDetector(unittest.TestCase):
         sizes = dict(length_um=1.5,input=1.3,tail=2.75,load=5.05,driver=14.75,sink=4.1,reference=1.35,
                      bias_ohm=1075000,null_ohm=18905,plate_um=27.5)
         script, current = sources("example", sizes)
-        _, archived = sources("example", dict(sizes, legacy_parent_layout=True))
-        for cell in (CORE, PROBED, TB):
-            before = {name: {k:v for k,v in spec.items() if k != "xy"} for name,spec in archived[cell].items()}
-            after = {name: {k:v for k,v in spec.items() if k != "xy"} for name,spec in current[cell].items()}
-            self.assertEqual(after, before)
-        self.assertLess(current[CORE]["XC"]["xy"][0], current[CORE]["XI"]["xy"][0])
-        self.assertIn('cmpWire(list(list(4.5 2.375) list(5.375 2.375) list(5.375 4.5)) "PG"', script)
+        earlier, archived = sources("example", dict(sizes, legacy_sheet_layout=True))
+        self.assertIn('cmpWire(list(list(4.5 2.375) list(5.375 2.375) list(5.375 4.5)) "PG"', earlier)
+        for cell in current:
+            # The probe and one detector branch are mirrored. The electrical map stays exact.
+            def electrical(design):
+                return {name: {k: v for k, v in inst.items() if k not in ("xy", "orient")}
+                        for name, inst in design[cell].items()}
+            self.assertEqual(electrical(archived), electrical(current))
+        for cell in (CORE, PROBED):
+            self.assertLess(current[cell]["XC"]["xy"][1], current[cell]["XI"]["xy"][1])
+            self.assertLess(current[cell]["XI"]["xy"][0], current[cell]["XO"]["xy"][0])
+        self.assertEqual("MY", current[PROBED]["PCM"]["orient"])
+        self.assertEqual(list(interfaces(sizes)[CMFB]), list(interfaces(dict(sizes, legacy_sheet_layout=True))[CMFB]))
+        self.assertEqual((-1, 0), interfaces(sizes)[CMFB]["PG"][2])
+        self.assertIn('cmpWire(list(list(7.25 2.375) list(5.375 2.375) list(5.375 5)) "PG"', script)
+        for wire in ('list(15.625 7) list(15.625 1.875) list(11.25 1.875)) "OUTP"',
+                     'list(14.25 6) list(14.25 2.875) list(11.25 2.875)) "OUTN"'):
+            self.assertEqual(2, script.count(wire))
         self.assertIn('cmpWire(list(list(4.125 5.5) list(3.75 5.5)) "ERR"', script)
         self.assertIn('dbCreateRect(cv list("instance" "drawing") list(1.75:0 4:3))', script)
+
+    def test_detector_bridge_retains_the_reference_gate_and_paired_tails(self):
+        sizes = dict(length_um=1, input=.85, tail=1.75, load=3.5, driver=10.1, sink=2.65, reference=.9,
+                     bias_ohm=1066667, null_ohm=18551, plate_um=27.5, cm_bridge_ohm=60000)
+        script, design = sources("example", sizes)
+        stage = design[CMFB]
+        self.assertEqual({"PLUS": "RCG", "MINUS": "PG"}, stage["RREC"]["terms"])
+        self.assertEqual("RCG", stage["MCM"]["terms"]["G"])
+        for side in ("P", "N"):
+            sense, ref = stage["MDET"+side], stage["MCREF"+side]
+            self.assertEqual("TC"+side, sense["terms"]["S"])
+            self.assertEqual("TC"+side, ref["terms"]["S"])
+            self.assertEqual("VCM", ref["terms"]["G"])
+            self.assertEqual("OUT"+side, sense["terms"]["G"])
+            self.assertEqual(sense["xy"][1], ref["xy"][1])
+        self.assertIn("RREC  60 kOhm", script)
+        self.assertEqual(1, script.count("RZP = RZN"))
 
     def test_a_mismatched_quiescent_control_cannot_be_used_for_attribution(self):
         row = dict(command_V=0,output_p_V=.91,output_n_V=.91,control_V=1.25,current_uA={"MCTP":1.1})

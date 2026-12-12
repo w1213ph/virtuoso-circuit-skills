@@ -6,11 +6,14 @@
 
 | 工具 | 输入 | 得到什么 |
 |---|---|---|
+| [10 位 SAR 整机](../examples/monotonic-sar-adc/PROJECT.md) | `python examples/monotonic-sar-adc/liu.py ideal`，原生建库另给本地 SMIC18 配置 | 1024 个码中心、逐位电荷、整机与测试台、两份 SI 网表、原生前仿和留档复算 |
 | [`run_native.py`](../examples/dynamic-comparator/README.md#从空目录复跑) | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
 | [`render_symbols.py`](#预览-18-个参考-symbol) | 仓库自带参考数据 | 18 个 SVG 预览 |
 | [`emit_symbols.py`](#在-virtuoso-中生成原生-symbol) | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
 | [`new_task.py`](#建立一份任务记录) | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
 | [`check_prelayout.py`](#核对和比较前仿记录) | 前仿计划、输入文件、证据 | 生成工况计划，复算波形或测量表，并比较同条件的候选 |
+| [`draw_stage.py`](../examples/smic18-mos-stages/README.md) | 支持的 SMIC18 四端表、尺寸和测试条件 | 核心、功能 symbol、测试台和核对入口 |
+| [`review_views.py`](#把核心和真实父级放在同一页) | 保存的原生视图和父级实例 | 可离线查看的单页或多组图，含局部、端子和参数对照 |
 | [`audit_electrical.py`](#比较重排前后的电气数据) | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
 | [`compare_netlists.py`](#比较重排前后的电气数据) | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
 | [`scripts/check_repo.py`](#检查仓库与工具) | 当前仓库文件 | 检查本地链接、案例首页登记、参考数据和发布文件 |
@@ -139,6 +142,28 @@ Monte Carlo 的 CSV 包含 `draw_id`。一个 ID 对应一组实际抽样参数�
 
 报告列出失败样本及超限的工况。求解失败留在分母并阻断验收，缺行、重行、超出声明的轴和非有限数值也会阻断。每个工况的均值、样本标准差、均值 ±3σ 和 Cpk 使用完成了全部工况的样本。单边限值只计算对应方向的能力指数。样本数不足时标准差为空，标准差为零或指标包含等值要求时 Cpk 为空。分布描述和能力指数供诊断，实测判定使用逐样本的联合通过率。95% Wilson 区间只有在各抽样结果可以视为相互独立且同分布时才用于推断。对两版设计做配对比较时，先核对抽样参数向量及对应关系，再用 `paired_outcomes.py` 计算保住、新增和丢失的通过样本。[OTA 的配对复算与实际校准条件](../examples/smic18-ota-sizing/HEADROOM.md)
 
+## 从四端连接识别配对支路
+
+`--inputs` 按测试台的激励顺序填写栅极网名。单端镜像负载级会把感测支路排在左侧，让输出或下一级从右侧接出。
+
+```sh
+python skills/paper-to-virtuoso/scripts/plan_mos.py examples/dynamic-comparator/topology.json --inputs INP INN
+```
+
+输出 `groups` 是按电气功能配对的实例，`columns` 从左到右，每条主支路从输入管列到上一级负载，`nets` 给出追线的中间节点。该例的第二列为 `MNINP → MNQ_N → MPQ_N`，对应 `INP → XP → OUTN`。中心列是尾管。工具只给出组织关系，落图仍需实际 symbol 锚点、文字尺寸和布线空间。
+
+也可传入下节导出的单个晶体管级 schematic 快照。默认识别 `n18`、`p18` 及其 `_ckt` 版本，两级例子可含一只 `mim2`。使用 `--masters masters.json` 替换 MOS 映射时，例如 `{"my_n":"NMOS","my_p":"PMOS"}`，先确认端子确为 `D/G/S/B`。简单电流镜省略 `--inputs`，只允许一个栅漏短接的参考管。
+
+有完整尺寸和测试台条件时，可从[四端表直接画到测试台](../examples/smic18-mos-stages/README.md)。例如 `python examples/smic18-mos-stages/draw_stage.py examples/smic18-mos-stages/six-p.json --inputs A B --out work/six-demo` 生成绘图脚本。该例 B 侧负载栅漏短接，`nets.noninverting` 为 B。在具备 SMIC18 的站点加 `--cds-lib` 可建新库并核对保存视图与两份 SI 网表。
+
+静态互补 CMOS 门按上下拉网络识别反相器、与非门和或非门。[门形和理想逻辑表](../examples/smic18-mos-stages/README.md#数字控制端用什么门形)与实际测试台输入一起生成。
+
+对[两级放大器](../examples/smic18-mos-stages/README.md#带米勒补偿的两级放大器)，先查 `nets.interstage` 驱动的 `groups.gain_branch`，再核对 `nets.plates` 的实际极板顺序。九管和十一管时钟锁存器沿用上例的专用生成器。未识别时先核对完整子电路边界和端子，不要删器件去套示例。
+
+同样是九管或十一管，[折叠级](../examples/smic18-mos-stages/README.md#折叠共源共栅-ota)会在输入漏端接入互补共栅管的源端。`columns` 给出两条外侧电流支路、输入对和尾管的位置关系。选择[分压反馈夹具](../examples/smic18-mos-stages/README.md#两档-pga-的反馈路径)后再核对 `PGA18_TAP` 子图、其独立 SI 与父级嵌入的器件卡。手动调管后可[从有效 CDF 刷新尺寸说明](../examples/smic18-mos-stages/README.md#手改尺寸后刷新白色说明)。
+
+[直驱 LDO](../examples/smic18-mos-stages/README.md#直驱-ldo)沿用同一个命令。`--verify 已保存目录 --ldo-decks 新目录` 核对三层导出后，根据夹具写出直流、环路或瞬态输入。把本地模型段写进新目录的 `models.scs`，再运行 Spectre。[复测条件和读数](VALIDATION.md#直驱-ldo-的负载与启动)。
+
 ## 只读导出与检查父级引线
 
 在已配置库映射和目标 PDK 的独立 Virtuoso 工程中，先生成要读取的单个 saved view 的 SKILL。为脚本和 JSON 指定新路径，将脚本交给该工程的 Virtuoso 进程加载。
@@ -160,6 +185,86 @@ python skills/paper-to-virtuoso/scripts/audit_schematic_geometry.py --snapshot b
 ```
 
 程序报告斜线、不同网络的接触、交叉、重叠和指定端口的首段方向。返回 0 表示这些检查通过，1 表示有图形发现，2 表示输入无法检查。不同网名的交叉提示画面可能难读，电气连接仍以回读网名和网表为准。完整审图还需查看标签、器件留白和清晰度。
+
+需要安排目视复查时，在同一命令后追加 `--readability`。如已知有效画布的像素宽高，也可直接指定视口。
+
+```sh
+python skills/paper-to-virtuoso/scripts/audit_schematic_geometry.py --snapshot build/ota-snapshot.json --viewport 1580 1030
+```
+
+`readability.inspect` 给出网线穿过其他文字框、文字框互叠的候选位置。框坐标采用原始用户单位，忽略边沿的两 DBU。用文字、网名和坐标回到原生图检查。优先移标注或调整相邻器件间隔，复查同一父级的全图和局部。`missing_boxes` 表示缺框而未查的文字数。
+
+`readability.crossings` 对每处异网交叉给出网名、用户坐标、覆盖该点的接点椭圆框编号以及距最近接点中心的 DBU 距离。快照没有可用椭圆框时距离为 `null`。空列表不能证明两网独立，仍需核对截图、回读端子和 SI 网表。有交叉时依然返回 1。
+
+`fit_estimates` 按整图适窗后的文字框短边从小到大排序，未扣除窗口留边。实际字高、笔画、动态 CDF、实例名和图形轮廓仍需目视确认。`path` 只用正交中心线提供提示，原有不支持线型的报告仍保留。阅读提示不改变退出码。
+
+### 把核心和真实父级放在同一页
+
+[五管例子](../examples/smic18-mos-stages/README.md)完成原生建库后，可以为工程师生成本地读图页。下例从仓库根目录运行。生成 `capture.il` 的位置须在 Virtuoso 主机上可见，路径应与生成时一致。
+
+```sh
+tool=skills/paper-to-virtuoso/scripts/review_views.py
+python "$tool" prepare --core STAGE18_DEMO/MOS_STAGE --parent STAGE18_DEMO/TB_MOS_STAGE/XDUT --detail M3 --neighbor analogLib/gnd --cdf w fw l fingers m vdc idc c --out work/reading
+```
+
+在能找到目标 `cds.lib` 的独立图形会话中，用 `load("/absolute/path/to/work/reading/capture.il")` 加载脚本。它只读打开保存后的视图，导出核心、M3 局部、symbol、实际父级中的 XDUT 局部和父级全图。脚本会关闭自己打开的图窗，不退出会话。发现已有同名输出时保留原文件。等 CIW 打印 `VCS_REVIEW_CAPTURED` 后再执行下条命令。
+
+```sh
+python "$tool" page --after work/reading --out work/reading.html
+```
+
+页面内嵌原生 PNG，离线即可打开。按数字选图，展开表格把子模块端口逐个对到父级网名。静态文字与线段检查只覆盖列出的 master。`--neighbor` 可重复，例如额外检查接地符号或邻近模块。`--detail` 可省略。`--cdf` 从核心和父级的实例读取列出的有效参数，能查到有默认值但未写入实例属性的沟道长度等。字段名依 PDK 和器件而定。省略该选项只列出快照中的部分显式属性。
+
+对照时，两次的 `--cdf` 字段集合要相同。展开“器件、端子和所列参数”可查实例名、库、单元名、端子网名与参数变化。默认忽略位置和朝向，数值按原始写法比较，`1u` 和 `1000n` 也会列为变化。两次都没读到的字段不会出现在差异表里。先看清单确认字段覆盖，再查网表、模型和仿真设置。
+
+若全图缩放让部分 PDK 文字消失，在较大的独立图形桌面给 `prepare` 加 `--large`。它同时放大只读窗口和导出尺寸，实测在 3200 × 2080 桌面导出 2960 像素宽的图。小屏幕可继续用 `--detail` 查局部。下面用同一工具检查 PGA 反馈电阻，同时带入旁边的 OTA 和地符号。
+
+```sh
+python "$tool" prepare --large --core STAGE18_DEMO/PGA18_TAP --parent STAGE18_DEMO/TB_MOS_STAGE/XTAP --detail R3 --neighbor STAGE18_DEMO/MOS_STAGE --neighbor analogLib/gnd --cdf w fw l fingers m vdc c r segL segW --out work/taps
+```
+
+重排前后各用新目录导出。给 `page` 加 `--before work/previous` 可以用左右键切换和并排比较，两版要选择同名的核心、父级、实例和局部。允许不同库。两次取景独立，不能用截图尺寸推断器件大小。页面列出可疑交叉和压字等提示，不能证明连通或性能。导出目录和页面可能含项目网名、参数、截图和本地路径，仅在工程授权范围使用。
+
+### 把多个单元装在一个本地图册里
+
+在 `work/sheets.json` 里列出已导出的目录。路径相对该清单。每组有唯一的 `title` 与 `after`。有旧图时加 `before`。可以用 `guide` 提一个读图问题，`start` 可选 `core`、`detail`、`symbol`、`placed`、`parent`。只有实际导出过的局部才能选。两组不同尺寸也可用 `labels` 标出真实含义。
+
+```json
+[
+  {"title": "输入级", "after": "reading", "guide": "哪一路信号通过镜像负载到达输出？"},
+  {"title": "父级引线", "before": "previous", "after": "reading", "start": "placed", "labels": ["初稿", "重排"]}
+]
+```
+
+```sh
+python skills/paper-to-virtuoso/scripts/review_views.py book --index work/sheets.json --out work/review.html
+```
+
+选择顶部的电路名称切换。点图可在该位置放大，拖动查看邻近图元。并排放大按画面比例定位，两张图可分别拖动。键盘左右键切换版本。可用 `review.html#2/placed/both` 直接查看第二组的父级局部对照。所有图片和表格保存在文件内，分享前核对每一组的授权范围。
+
+### 找可以直连的折返线
+
+给 `audit_schematic_geometry.py` 加 `--readability`。`readability.inspect` 中的 `aligned_pin_detour` 会列出两端 `terminals`、直线路径 `at`、原线段图元 `shapes`、需保留的网标 `label_shapes` 和预计缩短的 `saved_dbu`。例如同高度的比较器输出和负载之间绕了五段，原长 580 DBU，直线只需 380 DBU。图元序号只对本次快照有效。
+
+只考虑同一网内恰有两个单锚点、线段连成单一路径、首尾引出方向能保留的情况。跳过分叉、全局网、散段、途中网标、与其他导线或器件相碰的路径。实际图元超出包围框、动态文字或自定义约束仍需看原生画面。工具只给建议。确认可直连后，在生成器里整条重画，保留网名和接点，重新保存并核对端子、网表与附近走线。
+
+### 量导线与 symbol 的实际间距
+
+先用上面的只读导出程序为父级和子模块各取一次 `--include-geometry` 快照。父级用 `--view schematic`，被实例化的单元用 `--view symbol`。例如动态比较器的父级是 `TB_CMP18_CMP_DYNAMIC`，子模块是 `CMP18_CMP_DYNAMIC`。
+
+```sh
+python skills/paper-to-virtuoso/scripts/audit_schematic_geometry.py --snapshot build/bench.json --symbol build/comparator.json --clearance-dbu 10
+```
+
+每个目标 master 提供一次 `--symbol`。程序按库名与 cell 名查找所有匹配实例，将图形变换到父级，并用每个回读引脚复核变换。未匹配或端点不符时退出 2。只提供 `--symbol` 会提示接触轮廓、引脚或静态字框的位置。可选的 `--clearance-dbu` 还列出小于指定间距的线段。例中 10 DBU 是测试值，按实际画面和连线格点选择。
+
+先看 `readability.inspect` 中的 `wire_on_symbol` 或 `wire_near_symbol`。用父级用户坐标 `at`、最近的图形位置 `near` 和网名定位。正常从同网端口向外引出的首段允许接触自己的引脚，转折和回绕仍要查。两个端口同高且中间无遮挡时，优先删掉折返，直接水平连接。改动后重做保存检查和逐端对照。
+
+`symbol_text_overlap` 表示同一 symbol 内的静态字框交叠，`symbol_stroke_through_text` 表示图形线段穿过静态字框。位置和字框按实例朝向换算到父级。按实际文字宽度重排引脚后重画父级，避免缩小字号来掩盖拥挤。
+
+`symbol_outline_crossing` 提示同一条闭合折线内部的交叉。`symbol_lead_gap` 提示存在闭合轮廓的 symbol 中，单段引脚线的内端与其他线段或图形边界相隔超过 1 DBU。圆弧与反相圆按包围框估计，断开的触点可能有意保留。请看实际用途后再决定是否改图。
+
+`readability.symbols.checked` 列出已查实例。检查按线段中心、图形折线和文字框计算，跳过选择框。圆弧等仅以包围框近似，`skipped` 是未处理的图元，`dynamic_labels` 是待在父级查看的动态文字。只有加载的 master 参与，未展开嵌套符号。间距提示不改变电气结果或退出码。
 
 ## 预览 18 个参考 symbol
 

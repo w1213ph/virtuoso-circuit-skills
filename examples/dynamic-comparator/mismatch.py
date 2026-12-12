@@ -8,33 +8,16 @@ from pathlib import Path
 from measure_psf import analyze, sample, scalar_sweep
 from audit_native import check_family
 from run_native import cases, load_config
-from spectre_run import TRANSIENT, execute, read_json, save_json, sha256
+from spectre_run import (TRANSIENT, mismatch_analysis, mismatch_traces, read_json, run_analysis,
+                         sampled_vectors, save_json, sha256)
 
 
 def mc_deck(original, model, corner, section, count, seed):
     include = 'include "{}" section={}'.format(model, corner)
-    header, marker, tran = original.rpartition("\ntran tran ")
-    if not marker or header.splitlines().count(include) != 1 or "\n" in tran.strip():
-        raise ValueError("Expected the single model section and transient of the native comparator")
-    header = header.replace(include, 'include "{}" section={}'.format(model, section), 1)
-    return (header + "\nmc montecarlo variations=mismatch donominal=no savefamilyplots=yes "
-            + "savemismatchparams=yes numruns={} seed={} {{\n".format(count, seed)
-            + "tran tran " + tran.strip() + "\n}\n")
-
-
-def sampled_vectors(path, count):
-    blocks = re.split(r"(?m)^#(\d+)\s*$", path.read_text(encoding="utf-8"))
-    if blocks[0].strip() or len(blocks) != 1 + 2 * count:
-        raise ValueError("Incomplete Spectre mismatch parameter data")
-    draws = {}
-    for index, values in zip(blocks[1::2], blocks[2::2]):
-        vector = tuple(float(value) for value in values.split())
-        if int(index) in draws or not vector or not all(math.isfinite(v) for v in vector):
-            raise ValueError("Duplicate or invalid Spectre mismatch parameter vector")
-        draws[int(index)] = vector
-    if set(draws) != set(range(1, count + 1)) or len({len(x) for x in draws.values()}) != 1:
-        raise ValueError("Inconsistent mismatch vector dimensions or IDs")
-    return len(set(draws.values()))
+    if original.splitlines().count(include) != 1:
+        raise ValueError("Expected the selected model section of the native comparator")
+    source = original.replace(include, 'include "{}" section={}'.format(model, section), 1)
+    return mismatch_analysis(source, count, seed)
 
 
 def sensitivity(rows, distinct):
@@ -65,28 +48,9 @@ def run_draws(folder, original, config, section, count, seed):
     deck = folder / "input.scs"
     deck.write_text(mc_deck(original, config["model_file"], config["corner"],
                             section, count, seed), encoding="utf-8")
-    execute([config["spectre"], "-64", "+mt=1", "input.scs", "-format", "psfascii", "-raw", "psf",
-             "+log", "spectre.out"], folder, "console.out", 600)
-    log = (folder / "spectre.out").read_text(encoding="utf-8", errors="replace")
-    done = re.search(r"spectre completes with (\d+) errors?, (\d+) warnings?", log, re.I)
-    models = {Path(p.strip()).resolve() for p in re.findall(r"(?m)^Reading file:\s*([^\n]+)$", log)}
-    if not done or int(done[1]) or config["model_file"] not in models:
-        raise ValueError("Missing clean Spectre completion or selected PDK model")
-    traces = {}
-    for item in (folder / "psf").glob("*"):
-        match = re.fullmatch(r"mc-(\d+)_tran\.tran(?:\.tran)?", item.name)
-        if match:
-            index = int(match[1])
-            if index in traces:
-                raise ValueError("Duplicate Monte Carlo sample " + str(index))
-            traces[index] = item
-    if set(traces) != set(range(1, count + 1)):
-        raise ValueError("Missing requested mismatch traces: " + str(sorted(traces)))
-    draws = folder / "psf/mc.mismatch.mcdata"
-    parameters = folder / "psf/mc.mismatch.mcparam"
-    return traces, {"deck_sha256": sha256(deck), "warnings": int(done[2]),
-                    "draws_sha256": sha256(draws), "parameters_sha256": sha256(parameters),
-                    "distinct_draws": sampled_vectors(draws, count)}
+    _, warnings = run_analysis(config["spectre"], folder, config["model_file"], timeout=600)
+    traces, evidence = mismatch_traces(folder, count)
+    return traces, dict(evidence, deck_sha256=sha256(deck), warnings=warnings)
 
 
 def verify_grid(axis):

@@ -1,0 +1,42 @@
+{
+  "ports": {
+    "IREF": "input",
+    "OUT1": "output",
+    "VDD": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "M0",
+      "type": "PMOS",
+      "terminals": {
+        "D": "IREF",
+        "G": "IREF",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "M1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OUT1",
+        "G": "IREF",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 1,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "reference_uA": 5,
+    "force_V": 0.9
+  }
+}

@@ -52,8 +52,13 @@ def leads(directory):
     return pins
 
 
-def audit(netlist, width, length, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF, max_settling_ns=MAX_SETTLING_NS, model=SKY130):
-    joined = re.sub(r"\n\s*\+\s*", " ", netlist)
+def join_spice_lines(netlist):
+    return re.sub(r"\n\s*\+\s*", " ", netlist)
+
+
+def audit(netlist, width, length, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF, max_settling_ns=MAX_SETTLING_NS, model=SKY130,
+          *, output_wl=None):
+    joined = join_spice_lines(netlist)
     lines = [line.strip().lower() for line in joined.splitlines() if line.strip() and not line.lstrip().startswith("*")]
     header = ".subckt bias_mirror iref iout vss"
     if lines.count(header) != 1 or lines[-1:] != [".end"]:
@@ -75,8 +80,8 @@ def audit(netlist, width, length, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF, m
         if name not in expected or parts[1:5] != expected[name] or parts[5] != model.nmos:
             raise ValueError("Native device or terminal mismatch: " + name)
         values = dict(s.split("=",1) for s in parts[6:])
-        parameters = dict(w=width, l=length, nf=1, ad=width*0.30, **{"as":width*0.30},
-                          pd=2*(width+0.30), ps=2*(width+0.30))
+        w, l = output_wl if name == "xmir" and output_wl else (width, length)
+        parameters = dict(w=w, l=l, nf=1, ad=w*0.30, **{"as":w*0.30}, pd=2*(w+0.30), ps=2*(w+0.30))
         if values.keys() != parameters.keys():
             raise ValueError("Native device dimensions differ: " + name)
         for key, value in parameters.items():
@@ -86,26 +91,48 @@ def audit(netlist, width, length, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF, m
         terms[name] = dict(zip("DGSB", parts[1:5]))
     if terms.keys() != expected.keys():
         raise ValueError("Missing native device")
-    return {"device_connections":terms, "width_um":width, "length_um":length, "reference_load_fF":reference_load_fF,
-            "parent_port_order":["IREF","IOUT","VSS"]}, top
+    readback = {"device_connections":terms, "width_um":width, "length_um":length, "reference_load_fF":reference_load_fF,
+                "parent_port_order":["IREF","IOUT","VSS"]}
+    if output_wl:
+        readback["output_wl_um"] = list(output_wl)
+    return readback, top
 
 
-def view_sources(width, length, reference_load_fF, max_settling_ns, model=SKY130):
+def replace_dimensions(content, model, width, length):
     dimensions = (("'MIR_W'","w",width), ("'MIR_L'","l",length), ("'MIR_W*0.30'","ad",width*0.30),
                   ("'2*(MIR_W+0.30)'","pd",2*(width+0.30)))
+    for token, field, value in dimensions:
+        if token not in content:
+            raise ValueError("Missing dimension in schematic: " + token)
+        content = content.replace(token, model.geometry(field, value))
+    return content
+
+
+def view_sources(width, length, reference_load_fF, max_settling_ns, model=SKY130, *, output_wl=None):
     for name in VIEWS:
         content = (HERE / name).read_text(encoding="utf-8")
+        if name == "BIAS_MIRROR.sch" and output_wl:
+            lines = content.splitlines(keepends=True)
+            output = [index for index, line in enumerate(lines) if "{name=XMIR " in line]
+            if len(output) != 1:
+                raise ValueError("Missing or ambiguous output transistor")
+            index = output[0]
+            lines[index] = replace_dimensions(lines[index], model, *output_wl)
+            content = "".join(lines)
         if name == "BIAS_MIRROR.sch" or (name == "NMOS18.sym" and model != SKY130):
-            for token, field, value in dimensions:
-                if token not in content:
-                    raise ValueError("Missing dimension in schematic: " + token)
-                content = content.replace(token, model.geometry(field, value))
+            content = replace_dimensions(content, model, width, length)
         if name == "BIAS_MIRROR.sch":
             content = content.replace("NMOS18.sym", model.symbol)
             if model != SKY130:
                 content = content.replace("1:1 NMOS bias current mirror", model.label + " 1:1 NMOS bias current mirror")
-            content = content.replace("MIR_W and MIR_L set both device dimensions in micrometres.",
-                                      "Each NMOS: W = {:g} um, L = {:g} um, one finger.".format(width, length))
+            if output_wl:
+                content = content.replace("1:1 NMOS bias current mirror", "NMOS bias current mirror")
+                content = content.replace("Diode-connected reference", "Reference W/L {:g}/{:g} um".format(width, length))
+                content = content.replace("Matched output branch", "Output W/L {:g}/{:g} um".format(*output_wl))
+                note = "Both NMOS use one finger."
+            else:
+                note = "Each NMOS: W = {:g} um, L = {:g} um, one finger.".format(width, length)
+            content = content.replace("MIR_W and MIR_L set both device dimensions in micrometres.", note)
         elif name == "NMOS18.sym":
             name = model.symbol
             content = content.replace(SKY130.nmos, model.nmos)
@@ -124,7 +151,8 @@ def view_sources(width, length, reference_load_fF, max_settling_ns, model=SKY130
 def build(directory, sizing, xschem, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF, max_settling_ns=MAX_SETTLING_NS, model=SKY130):
     directory.mkdir()
     width, length = sizing["width_um"], sizing["length_um"]
-    for name, content in view_sources(width, length, reference_load_fF, max_settling_ns, model):
+    output_wl = sizing.get("output_wl_um")
+    for name, content in view_sources(width, length, reference_load_fF, max_settling_ns, model, output_wl=output_wl):
         (directory / name).write_text(content, encoding="utf-8")
     env = dict(os.environ, MIRROR_SCHEMATIC_DIR=str(directory))
     command([xschem,"-n","-q","-x","-s","--tcl",TCL_PATH,"--netlist_path",directory,
@@ -134,7 +162,7 @@ def build(directory, sizing, xschem, reference_load_fF=DEFAULT_REFERENCE_LOAD_FF
         raise ValueError("Review native Xschem diagnostics in " + str(directory))
     path = directory / "TB_BIAS_MIRROR.spice"
     netlist = path.read_text(encoding="utf-8")
-    readback, top = audit(netlist, width, length, reference_load_fF, max_settling_ns, model)
+    readback, top = audit(netlist, width, length, reference_load_fF, max_settling_ns, model, output_wl=output_wl)
     readback["parent_leads"] = leads(directory)
     opener = directory.parent / "open.sh"
     opener.write_text(

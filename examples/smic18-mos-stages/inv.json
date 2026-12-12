@@ -1,0 +1,45 @@
+{
+  "ports": {
+    "A": "input",
+    "Y": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "A",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "A",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 1,
+      "length_um": 0.18,
+      "fingers": 2,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "drive": {
+      "A": 1
+    },
+    "load_pF": 0.05
+  }
+}

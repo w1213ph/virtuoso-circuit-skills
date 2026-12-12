@@ -1,0 +1,14 @@
+{
+  "repository": "google/skywater-pdk-libs-sky130_fd_pr",
+  "revision": "f62031a1be9aefe902d6d54cddd6f59b57627436",
+  "files": {
+    "cells/nfet_01v8/sky130_fd_pr__nfet_01v8__sf.corner.spice": "304ad8f1cb845c4e9f638d07a04bb1c7a350a6e04084f858c45af7ac3a4d294c",
+    "cells/nfet_01v8/sky130_fd_pr__nfet_01v8__sf.pm3.spice": "983078df46b52f41a85a07d83f27bef2baefbed1fdcd05fa8d7aaef2ddb83c59",
+    "cells/nfet_01v8/sky130_fd_pr__nfet_01v8__fs.corner.spice": "d87e32075fa5b2616fd07e3f6309ef43eebe866e14c3404ea3928ee3631d6664",
+    "cells/nfet_01v8/sky130_fd_pr__nfet_01v8__fs.pm3.spice": "9f3d40240b7ab8d51a1905f2ebcb20f9e3a2b10ea1a0664f10707016e488f966",
+    "cells/pfet_01v8/sky130_fd_pr__pfet_01v8__sf.corner.spice": "857ce650534be04b5663787f03302f580624d6a6a477d27e293cf6ae93fc7d2f",
+    "cells/pfet_01v8/sky130_fd_pr__pfet_01v8__sf.pm3.spice": "7de7bcc0f24e98f539835b5f13c4b7c36c89264fe35ed9b21e95d6ad9f275bdc",
+    "cells/pfet_01v8/sky130_fd_pr__pfet_01v8__fs.corner.spice": "b3dc4e47f87a780ed7de8126839ca4620454b6de85307341672c903b0c164d01",
+    "cells/pfet_01v8/sky130_fd_pr__pfet_01v8__fs.pm3.spice": "73b33216e4862421728ebd4e46f2ab7b3db56187893842ffe341398e2c345649"
+  }
+}

@@ -18,7 +18,7 @@ SOURCE = {
         "ADRV_OTA.sym", "ADRV_SAMPLER.sch", "ADRV_SAMPLER.sym", "TB_ADRV_SAMPLE.sch"),
     "examples/sky130-current-mirror": ("fetch_models.py", "models.lock.json", "mos_table.py", "mos_model.py",
                                        "native.py", "measure.py", "replay_lut.py"),
-    "skills/paper-to-virtuoso/scripts": ("check_prelayout.py","settling_diagnosis.py"),
+    "skills/paper-to-virtuoso/scripts": ("check_prelayout.py","settling_diagnosis.py","first_order_budget.py"),
 }
 ROOT_FILES = ("requirements.json", "budget.json", "fixture.json", "recipe.json", "status.json", "ngspice-version.txt",
               "comparison.json", "RESULTS.md")
@@ -26,6 +26,8 @@ ROOT_FILES = ("requirements.json", "budget.json", "fixture.json", "recipe.json",
 
 def evidence_names(source, result):
     yield from ROOT_FILES
+    if (source / "feedback-budget.json").is_file():
+        yield "feedback-budget.json"
     if "optimization" in result:
         yield "optimization.json"
     for corner in result["characterization_points"]:

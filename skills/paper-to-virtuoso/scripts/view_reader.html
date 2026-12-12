@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>原生图纸</title>
+<style>
+:root{font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#182625;background:#f3f5f5;--sea:#056358;--soft:#526463;--rule:#d4dedd}
+*{box-sizing:border-box}body{margin:0}main{max-width:1920px;margin:auto;padding:16px 2vw 24px}
+header,nav,.bar,.choices,.links,summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.bar,summary{justify-content:space-between}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:650;overflow-wrap:anywhere}
+code,small{font:13px/1.5 ui-monospace,Consolas,monospace;color:var(--soft);overflow-wrap:anywhere}
+button,summary,select{font:inherit;cursor:pointer}
+#sheets{display:flex;align-items:center;gap:6px;max-width:100%}
+#sheet{min-width:0;padding:5px 26px 5px 9px;min-height:38px;border:1px solid #b9cbc7;border-radius:6px;color:#163f38;background:white;font-weight:650;font-size:17px}
+#sheets button{padding:4px 10px;font-size:17px}
+#sheets button:disabled{color:#96a6a3;border-color:#d7dfdd;cursor:default}
+#guide{font-size:15px;color:#284b47;margin:7px 0 0}
+.viewport img{cursor:zoom-in;user-select:none}
+.pixel .viewport img{cursor:grab}.pixel .viewport img:active{cursor:grabbing}
+button{background:white;color:#223534;border:1px solid #bccac9;border-radius:6px;min-height:36px;padding:5px 13px}
+button:hover{border-color:var(--sea);color:var(--sea)}button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #ce7906;outline-offset:2px}
+.bar{margin:12px 0 8px}.choices{gap:5px}#zoom{margin-left:8px}
+#drawings{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#drawings.dual{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;min-width:0;background:black;border-radius:7px;overflow:hidden;display:flex;flex-direction:column}
+figcaption{background:#152322;display:flex;gap:10px;align-items:center;color:#d3dfdf;min-height:33px;padding:5px 12px;font-size:13px;overflow-wrap:anywhere}
+figcaption b{color:#91efce;flex:none;font-weight:600}
+.viewport{height:clamp(290px,min(61vw,calc(100vh - 270px)),1150px);overflow:auto;overscroll-behavior:contain}
+@media(min-width:821px){.dual:not(.pixel) .viewport{height:clamp(275px,min(32vw,calc(100vh - 270px)),950px)}}
+img{display:block;width:100%;height:100%;object-fit:contain}
+#drawings.pixel img{height:auto;width:auto;max-width:none;max-height:none;margin:auto}
+.under{flex:1;padding:7px 13px;color:#3d524f;background:#e6edeb;font-size:14px;overflow-wrap:anywhere}
+.under strong{color:#193b36}
+.links{padding:8px 0;color:var(--soft);font-size:14px;justify-content:space-between}
+details{background:white;border:1px solid var(--rule);border-radius:6px;margin-bottom:7px}
+summary{padding:8px 14px;color:var(--sea);font-weight:600;list-style:none}
+summary::-webkit-details-marker{display:none}summary:after{content:"＋";font-size:17px}details[open]>summary:after{content:"－"}
+section{padding:0 14px 12px;overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}
+td,th{border-top:1px solid var(--rule);vertical-align:top;padding:7px 10px;white-space:nowrap}
+th{font-size:13px;color:var(--soft)}td{font:14px/1.5 ui-monospace,Consolas,monospace}
+td.diff{font-weight:bold;background:#fff2ce;color:#6d3600}
+.sub+details{margin-top:10px}#devices table{margin:6px 0 12px;table-layout:fixed}#devices td,#devices th{white-space:normal;overflow-wrap:anywhere}#devices>table td:nth-child(4){background:#fef6dc;font-weight:600}#devices section{padding:0 8px}
+p{margin:5px 0}footer,.sub{font-size:13px;color:var(--soft)}
+.issue{border-top:1px solid var(--rule);padding:5px 0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:820px){
+#sheet{font-size:14px;padding-right:5px}#guide{font-size:14px}main{padding:12px}h1{font-size:19px}button{padding:4px 10px;font-size:14px}
+#drawings.dual{grid-template-columns:minmax(0,1fr)}
+.viewport{height:clamp(240px,65vw,64vh)}.pixel .viewport{height:62vh}.wide{display:none}
+th.coordinate,td.coordinate{display:none}th,td{white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:6px 3px}table{table-layout:fixed}
+section{padding:0 9px 8px}summary{font-size:13px;padding:8px;display:grid;grid-template-columns:1fr auto}td:first-child,th:first-child{width:26%}
+figcaption{font-size:12px}.under{font-size:13px}nav{gap:5px}
+}
+@media print{button,.wide{display:none}.viewport{height:auto}img{height:auto}figure{break-inside:avoid}}
+</style>
+<main>
+<header><h1 id="name"></h1>
+<div id="sheets" hidden>
+<button id="prev" aria-label="上一组">←</button>
+<select id="sheet" aria-label="选择电路"></select>
+<button id="next" aria-label="下一组">→</button>
+</div><code id="where"></code></header>
+<p id="guide" hidden></p>
+<div class="bar">
+<nav aria-label="图纸视图" id="roles"></nav>
+<div class="choices" aria-label="显示方式"><div id="modes" class="choices"></div><button id="zoom" aria-pressed="false">原始大小</button></div>
+</div>
+<div id="drawings" aria-live="polite"></div>
+<div class="links"><span id="caption"></span><small id="shortcuts" class="wide"></small></div>
+<details id="connections"><summary id="pinTitle"></summary><section id="mapping"></section></details>
+<details id="parts"><summary id="deviceTitle"></summary><section id="devices"></section></details>
+<details id="notes"><summary id="hintTitle"></summary><section id="hints"></section></details>
+<footer>图像取自保存后的原生视图。两次取景可有缩放差异。连通性、端序和性能请另查网表与测量记录。</footer>
+</main>
+<script type="application/json" id="payload">VCS_VIEW_PAYLOAD</script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const source=JSON.parse(get("payload").textContent);
+const cases=source.cases||[source];
+const book=Boolean(source.cases);
+const blank=document.querySelector("main").cloneNode(true);
+function show(){
+ const path=location.hash.slice(1).split("/");
+ const n=book?Number(path.shift()):1;
+ const index=Number.isInteger(n)&&n>=1&&n<=cases.length?n-1:0;
+ const payload=cases[index];
+ document.querySelector("main").replaceWith(blank.cloneNode(true));
+ if(book){
+  get("name").hidden=true;
+  get("sheets").hidden=false;
+  const select=get("sheet");
+  cases.forEach((c,i)=>select.add(new Option((i+1)+" / "+cases.length+"　"+c.title,i)));
+  select.value=index;
+  const go=i=>{location.hash=String(i+1)};
+  select.onchange=()=>go(select.selectedIndex);
+  get("prev").onclick=()=>go(index-1);
+  get("next").onclick=()=>go(index+1);
+  get("prev").disabled=index===0;
+  get("next").disabled=index===cases.length-1;
+  get("guide").textContent=payload.guide;
+  get("guide").hidden=!payload.guide;
+  window.scrollTo(0,0);
+ }
+ const [startKind,startMode]=path;
+const views=payload.views, last=views.length-1, topView=views[last];
+const names={core:"核心全图",detail:topView.focus?"局部 · "+topView.focus.name:"局部",symbol:"Symbol",placed:"父级局部",parent:"父级全图"};
+const keys=Object.keys(topView.images);
+let role=keys.includes(startKind)?startKind:payload.start||"core", mode=last, pixel=false;
+if(last&&startMode==="before")mode=0;
+if(last&&(startMode==="both"||book&&!startMode))mode=2;
+const captions={
+ core:"沿输入支路找到负载和输出，再检查偏置、电源与反馈的走向。",
+ detail:"核对主器件、尺寸和邻近连接。下方列出本次读到的参数和端子。",
+ symbol:"核对端口顺序、极性和功能轮廓。动态实例名在父级显示。",
+ placed:"查看真实实例，再沿引脚向外追线。留意线头、文字和相邻器件。",
+ parent:"按正常阅读比例检查信号流、控制线和负载。"
+};
+const addr=(v,k)=>k==='parent'||k==='placed'?v.parent.slice(0,2).join('/')+'/schematic':v.core.join('/')+'/'+(k==='symbol'?'symbol':'schematic');
+const edition=i=>last?(payload.labels||["改前","改后"])[i]:"原生视图";
+function add(parent,tag,content,klass){
+ const el=document.createElement(tag);
+ if(content!=null)el.textContent=content;
+ if(klass)el.className=klass;
+ parent.append(el);
+ return el;
+}
+function button(parent,text,fn){
+ const b=add(get(parent),"button",text);
+ b.onclick=fn;
+ return b;
+}
+const tab=keys.map(k=>button("roles",names[k],()=>{role=k;pixel=false;draw()}));
+const modes=last?[...views.map((_,i)=>button("modes",edition(i),()=>{mode=i;draw()})),button("modes","并排",()=>{mode=2;draw()})]:[];
+let center=[.5,.5];
+function point(box,x,y){
+ const img=box.querySelector("img"),bounds=img.getBoundingClientRect();
+ const scale=Math.min(bounds.width/img.naturalWidth,bounds.height/img.naturalHeight);
+ if(!scale)return [.5,.5];
+ const ratio=(p,origin,len,actual)=>Math.max(0,Math.min(1,.5+(p-origin-len/2)/(actual*scale)));
+ return [ratio(x,bounds.left,bounds.width,img.naturalWidth),ratio(y,bounds.top,bounds.height,img.naturalHeight)];
+}
+function position(box){
+ const img=box.querySelector("img");
+ box.scrollTo(img.offsetWidth*center[0]-box.clientWidth/2,img.offsetHeight*center[1]-box.clientHeight/2);
+}
+function applyZoom(){
+ get("drawings").classList.toggle("pixel",pixel);
+ get("zoom").textContent=pixel?"适应窗口":"原始大小";
+ get("zoom").setAttribute("aria-pressed",pixel);
+ for(const box of document.querySelectorAll(".viewport")){
+  if(pixel)position(box);else box.scrollTo(0,0);
+ }
+}
+function toggle(at){
+ center=at||[.5,.5];
+ pixel=!pixel;
+ applyZoom();
+}
+get("zoom").onclick=()=>toggle();
+function inspect(box,img){
+ img.draggable=false;
+ img.onload=()=>{if(pixel)position(box)};
+ let drag=null;
+ box.onpointerdown=e=>{
+  if(!pixel||e.pointerType!=="mouse"||e.button!==0||e.target!==img)return;
+  drag=[e.clientX,e.clientY,box.scrollLeft,box.scrollTop];
+  box.setPointerCapture(e.pointerId);
+ };
+ box.onpointermove=e=>{
+  if(!drag)return;
+  const x=e.clientX-drag[0],y=e.clientY-drag[1];
+  if(Math.abs(x)+Math.abs(y)>4){
+   drag.moved=true;
+   box.scrollTo(drag[2]-x,drag[3]-y);
+  }
+ };
+ box.onlostpointercapture=()=>{drag=null};
+ box.onpointerup=e=>{
+  if(drag&&!drag.moved)toggle();
+  drag=null;
+ };
+ img.onclick=e=>{if(!pixel)toggle(point(box,e.clientX,e.clientY));else if(e.pointerType==="touch")toggle()};
+ box.onscroll=()=>{
+  if(!pixel||!box.isConnected)return;
+  const r=box.getBoundingClientRect();
+  center=point(box,r.left+box.clientWidth/2,r.top+box.clientHeight/2);
+ };
+}
+function draw(){
+ tab.forEach((b,i)=>b.setAttribute("aria-pressed",role===keys[i]));
+ modes.forEach((b,i)=>b.setAttribute("aria-pressed",mode===i));
+ const area=get("drawings");
+ area.replaceChildren();
+ area.classList.toggle("dual",mode===2);
+ for(const [i,v] of views.entries()){
+  if(mode!==2&&i!==mode)continue;
+  const fig=add(area,"figure");
+  const header=add(fig,"figcaption");
+  add(header,"b",edition(i));
+  add(header,"span",addr(v,role)+(role==="placed"?"  ·  "+v.parent[2]+" / "+v.orientation:""));
+  const box=add(fig,"div",null,"viewport");
+  box.tabIndex=0;
+  const img=add(box,"img");
+  img.alt=edition(i)+" · "+names[role]+" · "+addr(v,role);
+  inspect(box,img);
+  img.src=v.images[role];
+  if(role==="detail"){
+   const f=v.focus;
+   const note=add(fig,"div",null,"under");
+   add(note,"strong",f.name+"  /  "+f.cell+"  /  "+f.orient);
+   const words=[...f.params,...f.terms].map(([k,x])=>k+"="+(x??"未连接"));
+   add(note,"span","　"+words.join("　"));
+  }
+ }
+ get("caption").textContent=captions[role];
+ applyZoom();
+}
+const direction={input:"输入",output:"输出",inputOutput:"双向"};
+function table(){
+ const rows=add(get("mapping"),"table");
+ const pins=[...new Set([...topView.pins,...views[0].pins].map(p=>p.name))];
+ const header=add(add(rows,"thead"),"tr");
+ add(header,"th","端口");
+ for(const i of views.keys()){
+  add(header,"th",last?edition(i):"方向");
+  add(header,"th","父级网络");
+  add(header,"th","父级坐标","coordinate");
+ }
+ const body=add(rows,"tbody");
+ let changes=0;
+ for(const pin of pins){
+  const line=add(body,"tr");add(line,"td",pin);
+  const a=views[0].pins.find(p=>p.name===pin), b=topView.pins.find(p=>p.name===pin);
+  const change=!a||!b||a.net!==b.net||a.direction!==b.direction;
+  if(change)changes++;
+  for(const v of views){
+   const p=v.pins.find(p=>p.name===pin);
+   const mark=change?"diff":null;
+   add(line,"td",p?(direction[p.direction]||p.direction):"缺失",mark);
+   add(line,"td",p?(p.net??"未连接"):"—",mark);
+   add(line,"td",p&&p.position?p.position.join(", "):"—","coordinate");
+  }
+ }
+ get("pinTitle").textContent=topView.parent[2]+" 的端口对照 · "+pins.length+" 项"+(last?"　方向或网名变化 "+changes+" 项":"");
+ add(get("mapping"),"p","端口按读回顺序列出，实际网表端序另行核查。宽屏额外显示父级坐标，采用该视图的用户单位。","sub");
+}
+const kinds={symbol_outline_crossing:"闭合轮廓自交",symbol_lead_gap:"引脚线末端与轮廓有空隙",
+ aligned_pin_detour:"端点已对齐，可检查绕线",symbol_text_overlap:"symbol 字框重叠",symbol_stroke_through_text:"symbol 图形穿字",
+ wire_on_symbol:"线与 symbol 相碰",wire_near_symbol:"线靠近 symbol",wire_through_text_box:"线压字",
+ text_boxes_overlap:"文字交叠",different_net_crossing:"异网交叉",different_net_contact:"异网接触",
+ different_net_overlap:"异网重合",diagonal_wire:"斜线",missing_wire_net:"缺少线网",unsupported_wire_shape:"未支持的线型"};
+const deviceFields=topView.cdf.length?"有效 CDF　"+topView.cdf.join(" · "):"快照内的显式属性";
+const scopeLabel=key=>key==="core"?"核心":"父级";
+const value=v=>v==null?"—":v===""?"空值":typeof v==="object"?JSON.stringify(v):String(v);
+function grid(pane,head,rows){
+ const t=add(pane,"table");
+ const header=add(add(t,"thead"),"tr");
+ for(const col of head)add(header,"th",col);
+ const body=add(t,"tbody");
+ for(const cells of rows){
+  const row=add(body,"tr");
+  for(const cell of cells)add(row,"td",value(cell));
+ }
+}
+function deviceTable(){
+ const diffs=payload.changes;
+ get("parts").open=diffs.length>0;
+ const pane=get("devices");
+ get("deviceTitle").textContent=last?"器件、端子和所列参数 · "+diffs.length+" 项变化":"器件与端子对照";
+ add(pane,"p",deviceFields,"sub");
+ if(last&&diffs.length){
+  const data=diffs.map(([s,name,k,a,b])=>[scopeLabel(s)+" / "+name,k,a,b]);
+  grid(pane,["位置 / 实例","字段",edition(0),edition(1)],data);
+ }
+ add(pane,"p","按实例名比较库、单元名、端子网名与选定参数的原始值。未读到的参数不列出，空字符串标为“空值”，单位写法不同也可能列为变化。未比较所有 CDF 或模型。","sub");
+ const all=last?add(pane,"details"):pane;
+ if(last)add(all,"summary","查看"+edition(1)+"的器件清单");
+ const list=add(all,"section");
+ for(const key of ["core","parent"]){
+  const rows=Object.entries(topView.parts[key]).map(([name,info])=>{
+   const pairs=obj=>Object.entries(obj).map(([k,v])=>k+"="+value(v)).join("　");
+   return [name,info.master,pairs(info.nets),pairs(info.params)];
+  });
+  if(rows.length)grid(list,[scopeLabel(key)+"实例","库 / 单元","端子连接","所列参数"],rows);
+ }
+}
+function hints(){
+ const pane=get("hints");
+ const counts=[];
+ for(const [i,v] of views.entries()){
+  const results=v.geometry.flatMap((g,j)=>[...g.issues,...g.inspect].map(x=>[j?"父级":"核心",x]));
+  counts.push(edition(i)+" "+results.length+" 处");
+  for(const [place,x] of results){
+   const div=add(pane,"div",null,"issue");
+   add(div,"strong",edition(i)+" · "+place+" · "+(kinds[x.kind]||x.kind));
+   add(div,"span","　"+[x.instance,x.net,x.nets,x.text].flat().filter(Boolean).join(" / "));
+   if(x.kind==="symbol_lead_gap")add(div,"span","　"+x.terminals.join(" / "));
+   if(x.kind==="aligned_pin_detour"){
+    add(div,"span","　"+x.terminals.join(" → ")+"　现有 "+x.segments+" 段。核对网标后可试直连，少走 "+x.saved_dbu+" DBU。");
+   }
+   const pos=x.at_dbu||x.at||x.bbox||x.bboxes||x.endpoints_dbu;
+   if(pos)add(div,"code","　"+(x.at_dbu||x.endpoints_dbu?"DBU ":"坐标 ")+JSON.stringify(pos));
+  }
+  add(pane,"p",edition(i)+"父级的图形检查范围为 "+v.symbols.join("、")+"。","sub");
+ }
+ get("hintTitle").textContent="需要看图核对的位置　"+counts.join("　");
+ add(pane,"p","交叉处请核对连接点。未展开的 symbol、动态文字和局部遮挡仍需目视确认。","sub");
+}
+document.onkeydown=e=>{
+ if(e.target.closest("select"))return;
+ if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+  if(!last||e.target.closest("section")||pixel&&e.target.classList.contains("viewport"))return;
+  e.preventDefault();mode=e.key==="ArrowLeft"?0:1;draw();
+ }else if(/^[1-5]$/.test(e.key)&&keys[Number(e.key)-1])tab[Number(e.key)-1].click();
+};
+document.title=payload.title+" · 原生读图";
+get("name").textContent=payload.title;
+get("where").textContent=topView.parent.join(" / ");
+get("shortcuts").textContent="点图放大，拖动移图　1–"+keys.length+" 切换视图"+(last?"　← → 切换版本":"");
+draw();table();hints();deviceTable();
+}
+window.addEventListener("hashchange",show);
+show();
+</script>
+</html>

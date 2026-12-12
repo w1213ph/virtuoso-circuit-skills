@@ -13,7 +13,7 @@ from ota_measure import OP_DEVICES
 from ota_mismatch import CM_GROUPS, mask_mismatch
 from ota_noise import group_for
 from ota_robust import within_fullscale_deadline
-from ota_views import BIAS, CORE, INPUT, INTERFACE, OUTPUT, PROBED, TB, interfaces, sources
+from ota_views import BIAS, CMFB, CORE, INPUT, INTERFACE, OUTPUT, PROBED, TB, interfaces, sources
 from trim_calibration import held_measurements, select_codes
 
 
@@ -94,6 +94,57 @@ class TrimHardware(unittest.TestCase):
                     self.assertEqual(design[INPUT]["RS"+side+i]["terms"],dict(PLUS=key+i,MINUS=lo))
                     self.assertEqual(design[INPUT]["MIN"+side]["terms"]["S"],key+"0")
         self.assertIs(interfaces(base),INTERFACE)
+
+    def test_trim_presentation_keeps_both_exports_and_the_four_bit_order(self):
+        base = dict(length_um=1.5, input=1.3, tail=2.75, load=5.05, driver=14.75, sink=4.1,
+                    reference=1.35, bias_ohm=1075000, null_ohm=18905, plate_um=27.5,
+                    cm_input=.45, cm_length_um=3.75, paired_geometry=GEOMETRY)
+
+        def signature(design):
+            # Include ordering for repeatable SI and mismatch studies.
+            return {cell: [(name, d["lib"], d["cell"], d["terms"], d["parameters"])
+                           for name, d in rows.items()] for cell, rows in design.items()}
+
+        for code in range(16):
+            sizes = dict(base, source_trim=dict(BANKS["centered"], code=code), fullscale_bench=code % 2 == 0)
+            old = dict(sizes, legacy_control_layout=True)
+            script, new = sources("example", sizes)
+            with self.subTest(code=code):
+                self.assertEqual(signature(sources("example", old)[1]), signature(new))
+                self.assertIn("Saved T3..T0 = {:04b}".format(code), script)
+                for cell in (INPUT, CORE, PROBED):
+                    pins = interfaces(sizes)[cell]
+                    self.assertEqual(list(pins), list(interfaces(old)[cell]))
+                    self.assertEqual(len(set(row[1] for row in pins.values())), len(pins))
+                    order = [name for name, row in sorted(pins.items(), key=lambda item: item[1][1][0])
+                             if row[2] == (0, -1)]
+                    idx = order.index("T0")
+                    self.assertEqual(order[idx:idx+4], ["T0", "T1", "T2", "T3"])
+                self.assertEqual(interfaces(sizes)[CMFB]["PG"][2], (-1, 0))
+                self.assertEqual(interfaces(old)[CMFB]["PG"][2], (1, 0))
+                for bit in range(4):
+                    eb = new[TB]["EB"+str(bit)]
+                    self.assertEqual(eb["parameters"]["egain"], bit_gain(code, bit))
+                    self.assertEqual(eb["terms"]["PLUS"], "T"+str(bit))
+                    row = new[INPUT]
+                    switch_y = row["MSWP"+str(bit)]["xy"][1]
+                    self.assertEqual(switch_y, row["MSWN"+str(bit)]["xy"][1])
+                    self.assertEqual(2*switch_y, row["MIVP"+str(bit)]["xy"][1] + row["MIVN"+str(bit)]["xy"][1])
+
+    def test_fullscale_stimulus_annotations_and_native_values_change_together(self):
+        base = dict(length_um=1.5, input=1.3, tail=2.75, load=5.05, driver=14.75, sink=4.1,
+                    reference=1.35, bias_ohm=1075000, null_ohm=18905, plate_um=27.5,
+                    cm_input=.45, cm_length_um=3.75)
+        for trim in ({}, dict(source_trim=BANKS["wide"], paired_geometry=GEOMETRY)):
+            script, design = sources("example", dict(base, fullscale_bench=True, **trim))
+            self.assertIn("+/-300 mV", script)
+            self.assertNotIn("+/-50 mV", script)
+            self.assertNotIn("Open-loop gain", script)
+            self.assertIn("VIC = ICMGAIN x VDD", script)
+            self.assertEqual(design[TB]["EVIC"]["parameters"]["egain"], "ICMGAIN")
+            self.assertEqual(design[TB]["VOFF"]["parameters"]["v2"], "0")
+            self.assertEqual(design[TB]["VD"]["parameters"]["v1"], "-300m")
+            self.assertEqual(design[TB]["VD"]["parameters"]["v2"], "300m")
 
     def test_four_bits_and_mismatch_masks_are_applied_to_exact_instances(self):
         bench = "".join("EB{} (T{} 0 VDD 0) vcvs gain={}\n".format(i,i,bit_gain(8,i)) for i in range(4))

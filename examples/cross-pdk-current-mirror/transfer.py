@@ -15,6 +15,7 @@ import fetch_models
 import matching
 import mos_table
 import native
+import preflight_budget as budget
 import run as mirror
 import sizing_search as search
 import transfer_bench as bench
@@ -42,6 +43,29 @@ def evidence_files(out):
             if p.is_file() and p.relative_to(out).parts[0] not in ("models", "evidence.json")}
 
 
+def load_requirements(path):
+    req, _defaults = mirror.load_requirements(path, optional_fields=("min_joint_pass_pct",))
+    if req.get("assumed_fields") or req["selection"] != "min_gate_area":
+        raise ValueError("Supply confirmed electrical requirements and selection=min_gate_area for this comparison")
+    if "min_joint_pass_pct" in req:
+        percent = req["min_joint_pass_pct"]
+        if not mirror.check_prelayout.finite_number(percent) or not 0 < percent <= 100:
+            raise ValueError("min_joint_pass_pct must be a finite number greater than 0 and at most 100")
+    return req
+
+
+def selected_launcher(out, process, selected, *, write=False):
+    opener = out / process / "open.sh"
+    if selected:
+        content = search.selected_opener(selected)
+        if write:
+            opener.write_bytes(content.encode("utf-8"))
+        elif opener.read_text(encoding="utf-8") != content:
+            raise ValueError("Schematic launcher differs from selected design: " + process)
+    elif opener.exists():
+        raise ValueError("A process without a qualified design has a selected launcher: " + process)
+
+
 def run_or_check_design(out, process, model, states, name, sizing, req, tools, optimize=False):
     folder = out / process / name
     if tools:
@@ -52,7 +76,7 @@ def run_or_check_design(out, process, model, states, name, sizing, req, tools, o
     return bench.measure_design(folder, process, model, states, sizing, req, tools, allow_unsettled=optimize)
 
 
-def evaluate(out, req, tools=None, optimize=False):
+def evaluate(out, req, tools=None, optimize=False, *, estimate_startup=False):
     report = dict(processes={}, copied_control=None)
     sources = {}
     for process, model, states, lock in PROCESSES:
@@ -79,6 +103,8 @@ def evaluate(out, req, tools=None, optimize=False):
             else:
                 rows = bench.replay_table(root / "lut" / corner, process, model, state, lengths, identity)
             points[corner] = len(rows)
+            if estimate_startup and corner == "ss":
+                slow_rows = rows
             if corner != "tt":
                 continue
             if optimize:
@@ -88,25 +114,28 @@ def evaluate(out, req, tools=None, optimize=False):
                     sizing = mos_table.choose(rows, length, req["reference_uA"], TARGET, WIDTH_RANGE)
                     sizing.update(source_process=process, source_corner="tt")
                     designs[name] = sizing
+        if estimate_startup:
+            predictions = budget.estimate(slow_rows, designs, req)
+            preflight_path = root / "PRE_SIM_BUDGET.md"
+            table = "\n".join(budget.before_lines(process, predictions, req))
+            if tools:
+                preflight_path.write_text(table, encoding="utf-8")
+                print("{} pre-simulation budget: {}".format(process, preflight_path), flush=True)
+            elif preflight_path.read_text(encoding="utf-8") != table:
+                raise ValueError("Pre-simulation budget differs from the measured MOS table: " + process)
         results = {name:run_or_check_design(out, process, model, states, name, sizing, req, tools, optimize)
                    for name,sizing in sorted(designs.items())}
         selected = min((n for n in results if results[n]["passed"]),
-                       key=lambda n:(designs[n]["mirror_pair_gate_area_um2"], results[n]["worst_error_pct"],
-                                     results[n]["worst_settling_ns"], n), default=None)
+                       key=lambda n: search.area_rank(n, results[n]), default=None)
         report["processes"][process] = dict(revision=lock["revision"], states=states, points=points,
                                             model=model.nmos, designs=results, selected=selected)
+        if estimate_startup:
+            report["processes"][process]["preflight_budget"] = predictions
         if optimize:
             report["processes"][process]["trials"] = trials
             report["processes"][process]["diagnostic"] = None if selected else search.diagnostic_candidate(results, req)
-            opener = root / "open.sh"
-            if selected:
-                content = search.selected_opener(selected)
-                if tools:
-                    opener.write_text(content, encoding="utf-8")
-                elif opener.read_text(encoding="utf-8") != content:
-                    raise ValueError("Schematic launcher differs from selected design: " + process)
-            elif opener.exists():
-                raise ValueError("A process without a qualified design has a selected launcher: " + process)
+            if "min_joint_pass_pct" not in req:
+                selected_launcher(out, process, selected, write=bool(tools))
         if selected:
             sources[process] = designs[selected]
         if process == "gf180" and "sky130" in sources:
@@ -161,18 +190,27 @@ def markdown(report):
 def verify_matching(out, report, tool=None):
     recipe = out / "matching-recipe.json"
     if tool:
-        mos_table.save_json(recipe, matching.RECIPE)
+        mos_table.save_json(recipe, matching.JOINT_RECIPE)
         mos_table.command([tool, "-n", "--version"], out, "matching-ngspice-version.txt")
-    if read_json(recipe) != matching.RECIPE:
-        raise ValueError("Mismatch recipe differs from the supported DC sweep and developed sample population")
-    report["matching"] = matching.evaluate(out, report, tool)
+    recorded = read_json(recipe)
+    if recorded not in (matching.RECIPE, matching.JOINT_RECIPE):
+        raise ValueError("Mismatch recipe differs from the supported tests and frozen sample population")
+    if "min_joint_pass_pct" in report["requirements"] and recorded != matching.JOINT_RECIPE:
+        raise ValueError("min_joint_pass_pct requires the paired DC and startup mismatch recipe")
+    report["matching"] = matching.evaluate(out, report, tool, joint=recorded == matching.JOINT_RECIPE)
     report["matching"]["ngspice_version_sha256"] = mirror.digest(out / "matching-ngspice-version.txt")
 
 
+def finish_selection(out, report, *, write=False):
+    if "min_joint_pass_pct" in report["requirements"]:
+        search.apply_joint_gate(report)
+        for process, data in report["processes"].items():
+            selected_launcher(out, process, data["selected"], write=write)
+
+
 def run(args):
-    req, _defaults = mirror.load_requirements(args.requirements)
-    if req.get("assumed_fields") or req["selection"] != "min_gate_area":
-        raise ValueError("Supply confirmed electrical requirements and selection=min_gate_area for this comparison")
+    req = load_requirements(args.requirements)
+    optimize = args.optimize or "min_joint_pass_pct" in req
     tools = {k:mirror.resolve_tool(k) for k in ("ngspice", "xschem")}
     out = args.out
     out.mkdir(parents=True, exist_ok=False)
@@ -181,11 +219,13 @@ def run(args):
     mos_table.command([tools["xschem"], "--version"], out, "xschem-version.txt")
     fetch_models.prepare(out / "models/sky130", args.sky130_models)
     transfer_models.prepare(out / "models/gf180", args.gf180_models)
-    if args.optimize:
+    if optimize:
         mos_table.save_json(out / "search.json", search.recipe())
-    report = evaluate(out, req, tools, optimize=args.optimize)
-    if args.optimize:
+        mos_table.save_json(out / "budget-recipe.json", budget.RECIPE)
+    report = evaluate(out, req, tools, optimize=optimize, estimate_startup=optimize)
+    if optimize:
         verify_matching(out, report, tools["ngspice"])
+    finish_selection(out, report, write=True)
     mos_table.save_json(out / "summary.json", report)
     (out / "RESULTS.md").write_text(markdown(report), encoding="utf-8")
     mos_table.save_json(out / "evidence.json", evidence_files(out))
@@ -195,15 +235,21 @@ def run(args):
 def verify(out):
     if read_json(out / "evidence.json") != evidence_files(out):
         raise ValueError("Evidence files differ from their recorded SHA-256 inventory")
-    req, _defaults = mirror.load_requirements(out / "requirements.json")
-    if req.get("assumed_fields") or req["selection"] != "min_gate_area":
-        raise ValueError("Comparison requires confirmed electrical limits and min_gate_area")
+    req = load_requirements(out / "requirements.json")
     optimize = (out / "search.json").exists()
+    has_matching = (out / "matching-recipe.json").is_file()
+    if "min_joint_pass_pct" in req and not (optimize and has_matching):
+        raise ValueError("min_joint_pass_pct requires the sizing search and paired mismatch evidence")
     if optimize and read_json(out / "search.json") != search.recipe():
         raise ValueError("Search recipe differs from the supported grid and sizing rules")
-    report = evaluate(out, req, optimize=optimize)
-    if (out / "matching-recipe.json").exists():
+    budget_recipe = out / "budget-recipe.json"
+    has_budget = budget_recipe.is_file()
+    if has_budget and (not optimize or read_json(budget_recipe) != budget.RECIPE):
+        raise ValueError("Startup budget recipe differs from the supported pre-simulation estimate")
+    report = evaluate(out, req, optimize=optimize, estimate_startup=has_budget)
+    if has_matching:
         verify_matching(out, report)
+    finish_selection(out, report)
     if read_json(out / "summary.json") != json.loads(json.dumps(report)) or (
             out / "RESULTS.md").read_text(encoding="utf-8") != markdown(report):
         raise ValueError("Published result differs from the independent raw-data replay")
@@ -229,7 +275,7 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
     run_cli = commands.add_parser("run", help="Build native views, characterize both PDKs and simulate")
     run_cli.add_argument("--requirements", type=Path, default=requirements)
     run_cli.add_argument("--optimize", action="store_true", default=optimize,
-                         help="Sweep legal candidates, shortlist by deterministic limits and screen SKY130 local DC mismatch")
+                         help="Sweep legal candidates, then screen paired SKY130 DC and startup mismatch")
     run_cli.add_argument("--sky130-models", type=Path, help="Offline upstream SKY130 inputs matching models.lock.json")
     run_cli.add_argument("--gf180-models", type=Path, help="Offline upstream GF180 tree matching gf180-models.lock.json")
     run_cli.add_argument("--out", type=Path, required=True, help="New output directory")
@@ -246,9 +292,12 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
         args.out = args.out.expanduser().resolve()
         if args.action == "open":
             view, qualified = locate_view(args.out, args.process, args.view)
-            print("{}: {}".format("DETERMINISTIC PASS" if qualified else "DETERMINISTIC OVER LIMIT", view), flush=True)
             report = read_json(args.out / "summary.json")
             data = report["processes"][args.process]
+            gate = data.get("matching_gate")
+            label = (search.gate_label(gate, english=True) if gate else
+                     "DETERMINISTIC PASS" if qualified else "DETERMINISTIC OVER LIMIT")
+            print("{}: {}".format(label, view), flush=True)
             print(matching.status(report, args.process, data["selected"] or data.get("diagnostic"), english=True), flush=True)
             if not args.locate:
                 xschem = mirror.resolve_tool(os.environ.get("XSCHEM", "xschem"))
@@ -257,7 +306,14 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
             return 0
         summary = run(args) if args.action == "run" else verify(args.out)
         for proc, data in summary["processes"].items():
-            print(proc, "deterministic selection:", data["selected"], "| measured MOS points:", sum(data["points"].values()))
+            gate = data.get("matching_gate")
+            print(proc, "selection:" if gate else "deterministic selection:", data["selected"],
+                  "| measured MOS points:", sum(data["points"].values()))
+            if gate:
+                note = search.gate_label(gate, english=True)
+                if "minimum_passing" in gate:
+                    note += " | requires at least {minimum_passing}/{samples} paired draws".format(**gate)
+                print("  " + note)
             name = data["selected"] or data.get("diagnostic")
             if name:
                 case = data["designs"][name]
@@ -266,12 +322,20 @@ def main(argv=None, *, requirements=DEFAULT_REQ, optimize=False):
                 elapsed = ("{:.2f}".format(metrics["settling_ns"]) if metrics["settling_ns"] is not None
                            else ">{:.2f}".format(metrics["settling_lower_bound_ns"]))
                 print("  {} {} | pair gate area {:.2f} um^2 | error {:.3f}% ({}) | settling {} ns ({})".format(
-                    "DETERMINISTIC PASS" if data["selected"] else "DETERMINISTIC OVER LIMIT", name, case["sizing"]["mirror_pair_gate_area_um2"],
+                    "DETERMINISTIC PASS" if case["passed"] else "DETERMINISTIC OVER LIMIT", name, case["sizing"]["mirror_pair_gate_area_um2"],
                     case["worst_error_pct"], dc, elapsed, tran))
             elif "search" in summary:
                 print("  No candidate inside the allowed width range.")
-            print("  " + matching.status(summary, proc, name, english=True))
-        print("Exit code 0/1 reflects deterministic limits in both PDKs. The local mismatch screen covers DC current error only.")
+            screened = summary.get("matching", {}).get("joint_all_corners", {}) if proc == "sky130" else {}
+            if screened:
+                for candidate in screened:
+                    print("  " + candidate, "|", matching.status(summary, proc, candidate, english=True))
+            else:
+                print("  " + matching.status(summary, proc, name, english=True))
+        coverage = ("The SKY130 mismatch screen pairs DC current error and startup on each draw."
+                    if "joint_all_corners" in summary.get("matching", {}) else "")
+        limit = "all requested limits" if "min_joint_pass_pct" in summary["requirements"] else "deterministic limits"
+        print("Exit code 0/1 reflects {} in both PDKs.".format(limit), coverage)
         return 0 if summary["qualified_in_both"] else 1
     except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, subprocess.SubprocessError) as exc:
         parser.exit(2, str(exc) + "\n")

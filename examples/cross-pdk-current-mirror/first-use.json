@@ -1,8 +1,9 @@
 {
-  "purpose": "给 ADC 复制外部 8 µA 参考电流，参考端接 275 fF。两种开源工艺分别按确定性直流误差 8% 和开启建立 40 ns 筛选最小栅面积，并报告已有的局部失配证据。",
+  "purpose": "给 ADC 复制外部 8 µA 参考电流，参考端接 275 fF。两种开源工艺先按确定性直流误差 8% 和开启建立 40 ns 筛选尺寸，再用同一批 SKY130 局部失配样本联合检查全范围误差和开启建立。",
   "reference_uA": 8,
   "reference_load_fF": 275,
   "max_error_pct": 8,
   "max_settling_ns": 40,
+  "min_joint_pass_pct": 100,
   "selection": "min_gate_area"
 }

@@ -11,12 +11,14 @@ on:
       - 'examples/sky130-adc-driver/**'
       - 'examples/sky130-current-mirror/**'
       - 'skills/paper-to-virtuoso/scripts/check_prelayout.py'
+      - 'skills/paper-to-virtuoso/scripts/first_order_budget.py'
       - '.github/workflows/adc-driver-project.yml'
   pull_request:
     paths:
       - 'examples/sky130-adc-driver/**'
       - 'examples/sky130-current-mirror/**'
       - 'skills/paper-to-virtuoso/scripts/check_prelayout.py'
+      - 'skills/paper-to-virtuoso/scripts/first_order_budget.py'
       - '.github/workflows/adc-driver-project.yml'
 permissions:
   contents: read

@@ -5,7 +5,7 @@ import math
 import re
 from pathlib import Path
 
-from run import MIRROR, STATES, budget, checks, digest, loop_metrics, requirements, tests_for, transient_metrics
+from run import MIRROR, STATES, budget, checks, digest, feedback_preflight, loop_metrics, requirements, tests_for, transient_metrics
 from bench import deck
 from driver import audit, check_sizing, checked_views, parent_pins, size
 from mos_model import SKY130
@@ -73,6 +73,8 @@ def verify(out, *, detailed=False):
     optimize = version == 4
     tt_rows, points, library = checked_tables(out, recipe, version)
     require(read(out/"budget.json") == theory, "Sampling budget differs from the confirmed requirements")
+    if (out / "feedback-budget.json").is_file():
+        require(read(out / "feedback-budget.json") == feedback_preflight(r, theory), "Feedback budget differs from the requirements")
     def measure(name,expected_size):
         stage=out/name
         f=stage/"prelayout.json"

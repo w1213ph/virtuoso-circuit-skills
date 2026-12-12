@@ -2,11 +2,40 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import signal
 import subprocess
 from pathlib import Path
+
+
+def transient_noise(seed, low_hz, high_hz):
+    """Render explicit Spectre transient noise options, with no amplitude scaling."""
+    if (any(type(n) is not int for n in (seed, low_hz, high_hz)) or
+            not (0 < seed < 2**31 and 0 < low_hz < high_hz)):
+        raise ValueError("Expected a positive integer seed and increasing whole-Hz frequencies")
+    def frequency(n):
+        for scale, suffix in ((10**9, "G"), (10**6, "M"), (10**3, "k")):
+            if n % scale == 0:
+                return str(n//scale)+suffix
+        return str(n)
+    return "noisefmax={} noisefmin={} noiseseed={}".format(frequency(high_hz), frequency(low_hz), seed)
+
+
+def noise_readback(log, seed, low_hz, high_hz):
+    """A short transient can raise the lower frequency. Report what the solver used."""
+    transient_noise(seed, low_hz, high_hz)
+    def field(key):
+        values = re.findall(r"(?m)^[ \t]*"+key+r"[ \t]*=[ \t]*([\d.eE+-]+)[ \t]*([kMG]?)(?:Hz)?[ \t]*$", log)
+        if len(values) != 1:
+            raise ValueError("Missing or ambiguous Spectre "+key)
+        number, unit = values[0]
+        return float(number)*{"": 1, "k": 1e3, "M": 1e6, "G": 1e9}[unit]
+    low, high, reported_seed = (field(k) for k in ("noisefmin", "noisefmax", "noiseseed"))
+    if not (0 < low <= high and math.isfinite(high) and math.isclose(seed, reported_seed, rel_tol=5e-5)):
+        raise ValueError("Unexpected transient noise readback")
+    return dict(seed=seed, requested_Hz=[low_hz, high_hz], reported_Hz=[low, high])
 
 
 def sha256(path):
@@ -45,9 +74,9 @@ def execute(argv, directory, console, timeout):
                 raise RuntimeError("{} exited {}. See {}".format(Path(argv[0]).name, code, directory / console))
 
 
-def run_spectre(tool, folder, model, traces):
-    execute([tool, "-64", "+mt=1", "input.scs", "-format", "psfascii", "-raw", "psf",
-             "+log", "spectre.out"], folder, "console.out", 180)
+def run_analysis(tool, folder, model, *, aps=False, timeout=180):
+    execute([tool, "-64", *(["+aps"] if aps else []), "+mt=1", "input.scs", "-format", "psfascii",
+             "-raw", "psf", "+log", "spectre.out"], folder, "console.out", timeout)
     log = (folder / "spectre.out").read_text(encoding="utf-8", errors="replace")
     summary = re.search(r"spectre completes with (\d+) errors?, (\d+) warnings?", log, re.I)
     if not summary or int(summary[1]):
@@ -60,10 +89,96 @@ def run_spectre(tool, folder, model, traces):
             dependencies[str(path)] = sha256(path)
     if str(model) not in dependencies:
         raise ValueError("Configured model is missing from the Spectre readback")
+    return dependencies, int(summary[2])
+
+
+def run_spectre(tool, folder, model, traces, *, aps=False, timeout=180):
+    dependencies, warnings = run_analysis(tool, folder, model, aps=aps, timeout=timeout)
     outputs = [folder / "psf" / name for name in traces if (folder / "psf" / name).is_file()]
     if len(outputs) != 1 or not outputs[0].stat().st_size:
         raise ValueError("Expected one nonempty PSF ASCII analysis in " + str(folder))
-    return outputs[0], dependencies, int(summary[2])
+    return outputs[0], dependencies, warnings
+
+
+def mismatch_analysis(original, count, seed, first=None):
+    """Preserve the native stimulus and solver options inside a mismatch family."""
+    if type(count) is not int or count < 1 or type(seed) is not int or not 0 < seed < 2**31:
+        raise ValueError("Expected a positive sample count and seed")
+    if first is not None and (type(first) is not int or first < 1 or count != 1):
+        raise ValueError("A matched retest runs exactly one identified sample")
+    header, marker, tran = original.rpartition("\ntran tran ")
+    if not marker or not tran.strip() or "\n" in tran.strip() or "\ntran tran " in header:
+        raise ValueError("Expected a single trailing transient analysis")
+    return (header + "\nmc montecarlo variations=mismatch donominal=no savefamilyplots=yes "
+            + "savemismatchparams=yes numruns={} ".format(count)
+            + ("" if first is None else "firstrun={} ".format(first))
+            + "seed={} {{\n".format(seed)
+            + "tran tran " + tran.strip() + "\n}\n")
+
+
+def _draws(path, count, first=1):
+    blocks = re.split(r"(?m)^#(\d+)\s*$", path.read_text(encoding="utf-8"))
+    if blocks[0].strip() or len(blocks) != 1 + 2 * count:
+        raise ValueError("Incomplete Spectre mismatch parameter data")
+    draws = {}
+    for index, values in zip(blocks[1::2], blocks[2::2]):
+        vector = tuple(float(value) for value in values.split())
+        if int(index) in draws or not vector or not all(math.isfinite(v) for v in vector):
+            raise ValueError("Duplicate or invalid Spectre mismatch parameter vector")
+        draws[int(index)] = vector
+    if set(draws) != set(range(first, first + count)) or len({len(x) for x in draws.values()}) != 1:
+        raise ValueError("Inconsistent mismatch vector dimensions or IDs")
+    return draws
+
+
+def sampled_vectors(path, count):
+    return len(set(_draws(path, count).values()))
+
+
+def reference_draw(folder, index):
+    """Recover one draw from the recorded, unmodified full family on this system."""
+    receipt = read_json(folder/"receipt.json")
+    if (type(index) is not int or not 1 <= index <= receipt.get("runs", 0)
+            or "first_run" in receipt or str(index) not in receipt.get("raw", {})):
+        raise ValueError("Select an existing sample from the original mismatch run")
+    for name, expected in (("psf/mc.mismatch.mcparam", "parameters_sha256"),
+                           ("psf/mc.mismatch.mcdata", "draws_sha256"),
+                           ("input.scs", "deck"), ("sha.json", "dependencies")):
+        if sha256(folder/name) != receipt[expected]:
+            raise ValueError("Mismatch reference changed: "+name)
+    values = _draws(folder/"psf/mc.mismatch.mcdata", receipt["runs"])
+    return dict(index=index, seed=receipt["seed"], vector=values[index],
+                parameters=receipt["parameters_sha256"], dependencies=read_json(folder/"sha.json"),
+                receipt=sha256(folder/"receipt.json"))
+
+
+def mismatch_traces(folder, count, reference=None):
+    """Keep every requested sample and its identity, including repeated draws."""
+    traces = {}
+    for item in (folder / "psf").glob("*"):
+        match = re.fullmatch(r"mc-(\d+)_tran\.tran(?:\.tran)?", item.name)
+        if match:
+            index = int(match[1])
+            if index in traces or not item.is_file() or not item.stat().st_size:
+                raise ValueError("Duplicate or empty Monte Carlo sample " + str(index))
+            traces[index] = item
+    first = reference["index"] if reference else 1
+    if set(traces) != set(range(first, first + count)):
+        raise ValueError("Missing requested mismatch traces: " + str(sorted(traces)))
+    draws = folder / "psf/mc.mismatch.mcdata"
+    parameters = folder / "psf/mc.mismatch.mcparam"
+    if not parameters.read_text(encoding="utf-8").strip():
+        raise ValueError("Empty mismatch parameter names")
+    vectors = _draws(draws, count, first)
+    evidence = {"draws_sha256": sha256(draws), "parameters_sha256": sha256(parameters),
+                "distinct_draws": len(set(vectors.values()))}
+    if reference:
+        if (count != 1 or reference["parameters"] != evidence["parameters_sha256"]
+                or reference["dependencies"] != read_json(folder/"sha.json")
+                or reference["vector"] != vectors[first]):
+            raise ValueError("Model files, parameter names or actual mismatch values changed")
+        evidence.update(first_run=first, reference_sha256=reference["receipt"])
+    return traces, evidence
 
 
 TRANSIENT = """simulator lang=spectre

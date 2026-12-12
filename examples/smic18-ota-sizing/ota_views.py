@@ -4,6 +4,7 @@ from pathlib import Path
 
 from schematic import MOS_MASTERS, draw_wire, note, pin, place, pt, q, view_procedure
 from symbol_graphics import symbol_graphics
+from ota_sheets import detector, input_pair, output_pair
 
 
 LIB = "FDOTA18_BENCH"
@@ -37,16 +38,38 @@ INTERFACE = {
 INTERFACE[PROBED] = INTERFACE[CORE]
 
 
+# Face the control stage back toward the input. Keep the original dictionary
+# order for portOrder and retain the exact old anchors for archived parents.
+FORWARD_CMFB = INTERFACE[CMFB]
+INTERFACE[CMFB] = dict(FORWARD_CMFB, OUTP=("input", (4, 1), RIGHT), OUTN=("input", (4, 2), RIGHT),
+                       PG=("output", (0, 1.5), LEFT), VCM=("input", (3.125, 0), BOTTOM),
+                       BN=("input", (2.125, 0), BOTTOM), VSS=("inputOutput", (1, 0), BOTTOM))
+
+
+def previous_sheets(sizes):
+    return sizes.get("legacy_sheet_layout") or sizes.get("legacy_parent_layout")
+
+
+def previous_controls(sizes):
+    return previous_sheets(sizes) or sizes.get("legacy_control_layout")
+
+
 def interfaces(sizes):
-    if "source_trim" not in sizes and not sizes.get("legacy_output_vss"):
+    forward = previous_sheets(sizes) or ("source_trim" in sizes and previous_controls(sizes))
+    if not forward and "source_trim" not in sizes and not sizes.get("legacy_output_vss"):
         return INTERFACE
     result = INTERFACE.copy()
+    if forward:
+        result[CMFB] = FORWARD_CMFB
     if sizes.get("legacy_output_vss"):
         result[OUTPUT] = dict(INTERFACE[OUTPUT], VSS=("inputOutput", (3, 0), BOTTOM))
     if "source_trim" in sizes:
-        from ota_trim_views import CODE_PINS
+        from ota_trim_views import CODE_PINS, trim_ports
         for cell in (INPUT, CORE, PROBED):
-            result[cell] = dict(INTERFACE[cell], **{name: ("input", (x, 0), BOTTOM) for name, x in CODE_PINS})
+            if previous_controls(sizes):
+                result[cell] = dict(INTERFACE[cell], **{name: ("input", (x, 0), BOTTOM) for name, x in CODE_PINS})
+            else:
+                result[cell] = trim_ports(INTERFACE[cell])
     return result
 
 
@@ -72,9 +95,15 @@ class Drawing:
         self.cell, self.pdk, self.sizes = cell, pdk, sizes
         self.interface = interfaces(sizes)
         self.ops, self.instances = [], {}
+        self.wire_label_size = None
 
     def wire(self, *points, net=None, label=None, justify="lowerLeft"):
-        self.ops.append(draw_wire(points, net, label, justify))
+        if net is not None and self.wire_label_size:
+            self.ops.append(draw_wire(points))
+            self.ops.append('schCreateWireLabel(cv nil {} {} {} "R0" "roman" {} nil)'.format(
+                pt(*(label or points[0])), q(net), q(justify), self.wire_label_size))
+        else:
+            self.ops.append(draw_wire(points, net, label, justify))
 
     def input_stage_lead(self, start, end, name, label):
         if "source_trim" in self.sizes:
@@ -91,7 +120,7 @@ class Drawing:
     def device(self, name, lib, cell, xy, orientation, terms, props=None, cdf=False):
         place(self.ops, self.instances, name, lib, cell, xy, orientation, terms, props or {}, use_cdf=cdf)
 
-    def mos(self, name, kind, x, y, gate_side, nets, group, pair=None, geometry=None):
+    def mos(self, name, kind, x, y, gate_side, nets, group, pair=None, geometry=None, caption_size=.1125):
         # x is the channel column. Mirroring exchanges the side of the gate and body stubs.
         length = self.sizes["length_um"]
         if group=="cm_input":
@@ -104,18 +133,29 @@ class Drawing:
                          fingers="1", m="1"), True)
         end = (x - gate_side * 0.75, y)
         self.wire((x, y), end, net=nets[3], label=end, justify="lowerRight" if gate_side > 0 else "lowerLeft")
-        self.text(x + 0.17, y + 0.26, "{}  {:g}/{:g}".format(name,width,length),0.105)
+        if caption_size is None:
+            return
+        caption = "{}  {:g}/{:g}".format(name, width, length)
+        if previous_sheets(self.sizes) or ("source_trim" in self.sizes and self.cell == INPUT and previous_controls(self.sizes)):
+            self.text(x+.17, y+.26, caption, .105)
+        else:
+            # Gate-side white space keeps the short W/L label off the live PDK display.
+            side_sign = -gate_side if name.startswith("MCREF") else gate_side
+            distance = 1.125 if name == "MREF" else .25
+            side = "lowerRight" if side_sign < 0 else "lowerLeft"
+            self.ops.append(f'dbCreateLabel(cv list("text" "drawing") {pt(x+distance*side_sign, y+.375)} '
+                            f'{q(caption)} {q(side)} "R0" "roman" {caption_size})')
 
-    def resistor(self, name, xy, plus, minus, value, label_x=None, width_um=2):
+    def resistor(self, name, xy, plus, minus, value, label_x=None, width_um=2, label_size=.1):
         segments = math.ceil(value / 45000)
         self.device(name, self.pdk, "rhrpo", xy, "R0", {"PLUS": plus, "MINUS": minus},
                     dict(segments=segments, connection="Series", calculatedParam="Length", m="1",
                          segW="{:g}u".format(width_um), r="{:.7g}".format(value)), True)
         if name == "RB":
             self.text(xy[0]+1.1, xy[1]-0.125, "{}  {:.3g} MOhm".format(name, value/1e6), 0.115)
-        else:
+        elif previous_sheets(self.sizes) or name not in ("RZP", "RZN"):
             self.text(xy[0]+0.15 if label_x is None else label_x, xy[1]-0.25,
-                      "{}  {:.3g} kOhm".format(name, value/1000), 0.1)
+                      "{}  {:.3g} kOhm".format(name, value/1000), label_size)
 
     def block(self, name, cell, xy, terms):
         self.device(name, LIB, cell, xy, "R0", terms)
@@ -133,7 +173,8 @@ def symbol(cell,interface=INTERFACE):
         ops.append("cmpSymbolPin({} {} list({} {}))".format(q(name), q(direction),
                    pt(x - 0.0125, y - 0.0125), pt(x + 0.0125, y + 0.0125)))
     frame_left = 1.75 if cell == BIAS else 0
-    ops.append(f'dbCreateRect(cv list("instance" "drawing") list({frame_left:g}:0 4:3))')
+    frame_right = max(x for _, (x, _), _ in pins.values())
+    ops.append(f'dbCreateRect(cv list("instance" "drawing") list({frame_left:g}:0 {frame_right:g}:3))')
     order = "list(" + " ".join(q(n) for n in pins) + ")"
     ops.extend(['dbReplaceProp(cv "portOrder" "ILList" {})'.format(order),
                 'unless(schSymbolToPinList({} {} "symbol") error("Missing symbol"))'.format(q(LIB), q(cell)),
@@ -186,6 +227,24 @@ def legacy_symbol(cell, interface):
 
 
 def bias(d):
+    if not previous_sheets(d.sizes):
+        d.port("VDD", 4, 5.25, "R90")
+        d.port("VSS", 4, .75, "R270")
+        d.port("BN", 6.25, 3, "R0")
+        d.resistor("RB", (4, 4.25), "VDD", "BN", d.sizes["bias_ohm"])
+        width = d.sizes.get("bias_ref_width_um", d.sizes["reference"])
+        d.mos("MREF", "n", 4, 1.875, -1, ("BN", "BN", "VSS", "VSS"), "reference",
+              geometry=(width, d.sizes["length_um"]))
+        d.wire((4, 5.25), (4, 4.25))
+        d.wire((4, 3.875), (4, 3), (4, 2.625), (4, 2.0625))
+        d.wire((4, 3), (6.25, 3), net="BN", label=(5.625, 3))
+        d.wire((3.75, 1.875), (3.125, 1.875), (3.125, 2.625), (4, 2.625))
+        d.wire((4, 1.6875), (4, .75))
+        d.text(1.25, 5.25, "NMOS gate bias", .175)
+        d.text(5.125, 5.25, "W/L in um", .125)
+        d.text(5.125, 1.5, "BN drives the tails")
+        d.text(5.125, 1.1875, "and output sinks.")
+        return
     d.port("VDD", 4, 7, "R90")
     d.port("VSS", 4, 0.75, "R270")
     d.port("BN", 7, 3.5, "R0")
@@ -368,7 +427,8 @@ def archived_amplifier(d):
         d.text(15, 2.45, "PCM: zero-volt CM loop probe", 0.12)
 
 
-def amplifier(d):
+def compact_amplifier(d):
+    """Reproduce the earlier parent with named output stubs."""
     probed = d.cell == PROBED
     placements = (("XI", INPUT, (4.5, 4.5)), ("XO", OUTPUT, (9.625, 4.5)),
                   ("XB", BIAS, (-.8, 5.575)), ("XC", CMFB, (.5, .875)))
@@ -404,6 +464,61 @@ def amplifier(d):
         d.text(4.28, 1.875, "CM loop probe", .109375)
     d.wire(start, (5.375, 2.375), (5.375, 4.5), net="PG", label=(5.375, 3.7125))
     d.text(8.20, 8.275, "Two-stage fully differential OTA", .1625)
+
+
+def amplifier(d):
+    # The outer return is OUTP. Reversing just the visual order of the sense pins
+    # keeps both routes continuous and leaves the electrical terminal order intact.
+    probed = d.cell == PROBED
+    trimmed = "source_trim" in d.sizes
+    # Grow only the main row. The return channel stays on the PG axis.
+    extra, rise = (1.5, 1.125) if trimmed else (0, 0)
+    placements = (("XI", INPUT, (4.5, 5+rise)), ("XO", OUTPUT, (9.625+extra, 5+rise)),
+                  ("XB", BIAS, (-1.25, 5+rise)), ("XC", CMFB, (7.25+extra, .875)))
+    for name, master, (x, y) in placements:
+        nets = {port: port for port in d.interface[master]}
+        if name == "XC" and probed:
+            nets["PG"] = "CMG"
+        d.block(name, master, (x, y), nets)
+        for port, (_, (dx, dy), axis) in d.interface[master].items():
+            if port in ("BN", "VDD", "VSS") and (name, port) not in (("XI", "VDD"), ("XC", "VSS")):
+                d.stub((x+dx, y+dy), axis, port, .4375)
+            elif port in ("T0", "T1", "T2", "T3"):
+                d.port(port, x+dx, y+dy-1, "R270")
+                d.wire((x+dx, y+dy), (x+dx, y+dy-1), net=port, label=(x+dx, y+dy-.6875))
+
+    for letter, y, tap, sense in (("P", 7, 15.625, 1.875), ("N", 6, 14.25, 2.875)):
+        y, tap = y+rise, tap+extra
+        d.port("IN"+letter, 3.25, y, "R0")
+        d.wire((3.25, y), (4.5, y))
+        d.wire((8.5+extra, y), (9.625+extra, y), net="X"+letter, label=(8.9375+extra, y))
+        # End each port just beyond its own tap, before the next vertical return.
+        d.port("OUT"+letter, tap+.6875, y, "R0")
+        d.wire((13.625+extra, y), (tap, y), (tap+.6875, y))
+        d.wire((tap, y), (tap, sense), (11.25+extra, sense), net="OUT"+letter, label=(12.75+extra, sense))
+
+    for name, x, y, inner, orientation in (("VCM", 10.375+extra, .125, .875, "R90"),
+                                            ("VSS", 8.25+extra, .125, .875, "R270"),
+                                            ("VDD", 4.5+d.interface[INPUT]["VDD"][1][0], 8.75+rise, 8+rise, "R90")):
+        d.port(name, x, y, orientation)
+        d.wire((x, y), (x, inner))
+
+    start = (7.25+extra, 2.375)
+    if probed:
+        d.device("PCM", "analogLib", "iprobe", (6.375+extra, 2.6875), "MY", {"PLUS": "CMG", "MINUS": "PG"})
+        d.wire(start, (6.4375+extra, 2.375), net="CMG", label=(6.75+extra, 2.375), justify="upperLeft")
+        start = (6.3125+extra, 2.375)
+        d.text(5.6875+extra, 1.8125, "CM loop probe", .125)
+    d.wire(start, (5.375, 2.375), (5.375, 5+rise), net="PG", label=(5.375, 3.625))
+    d.text(.5, 3.875, "Gate bias", .175)
+    d.text(.5, 3.4375, "BN drives the tails and sinks.", .1375)
+    d.text(.5, 2.625, "Common-mode feedback", .175)
+    d.text(.5, 2.125, "VCM sets the output mean.", .1375)
+    d.text(.5, 1.75, "PG adjusts the input loads.", .1375)
+    d.text(9.4375+extra, 8.75+rise, "Two-stage fully differential OTA", .1875)
+    if trimmed:
+        d.text(.5, 5.25, "Input offset trim", .175)
+        d.text(.5, 4.8125, "T0 to T3   LSB to MSB", .1375)
 
 
 def archived_bench(d):
@@ -472,32 +587,49 @@ def archived_bench(d):
 
 
 def bench(d):
+    trimmed = "source_trim" in d.sizes
+    full = bool(d.sizes.get("fullscale_bench"))
+    amplitude, common = ("300m", "0") if full else ("50m", "20m")
+    extra = 1.5 if trimmed else 0
+    origin = (6.25, 3.625)
     terms = {n: n for n in d.interface[CORE]}
     terms["VSS"] = "gnd!"
-    d.block("XDUT", PROBED, (6.25, 3.625), terms)
+    d.block("XDUT", PROBED, origin, terms)
     for letter, y, x in (("P", 5.625, 12.5), ("N", 4.625, 11.375)):
+        x += extra
         net = "OUT" + letter
-        d.wire((10.25, y), (x, y), (x, 3.75), net=net, label=(10.5, y))
+        d.wire((10.25+extra, y), (x, y), (x, 3.75), net=net, label=(10.5+extra, y))
         d.device("CL"+letter, "analogLib", "cap", (x, 3.75), "R0", {"PLUS": net, "MINUS": "gnd!"}, {"c": "2p"})
-        d.text(x+.175, 3.475, "2 pF", .102)
+        if previous_sheets(d.sizes):
+            d.text(x+.175, 3.475, "2 pF", .102)
         ground(d, x, 3.375, "L"+letter, distance=.5)
-    d.stub((8.25, 6.625), TOP, "VDD", .5)
-    d.stub((7.25, 3.625), BOTTOM, "VCM", .625)
-    ground(d, 9.25, 3.625, "D", distance=.5)
+    def anchor(port):
+        dx, dy = d.interface[PROBED][port][1]
+        return origin[0]+dx, origin[1]+dy
+
+    d.stub(anchor("VDD"), TOP, "VDD", .5)
+    d.stub(anchor("VCM"), BOTTOM, "VCM", .625)
+    ground(d, *anchor("VSS"), "D", distance=.5)
 
     for name, x, net, caption, props in (
         ("VSUP", 1.125, "VDD", "Supply ramp", dict(vdc="VDDVAL", v1="0", v2="VDDVAL", td="0", tr="1u", tf="10n", pw="20u", per="40u")),
-        ("VD", 5.875, "CMD", "Differential command", dict(vdc="0", acm="1", v1="-50m", v2="50m", td="4u", tr="5n", tf="5n", pw="2u", per="20u")),
-        ("VOFF", 10.625, "OFF", "Common-mode step", dict(vdc="0", v1="0", v2="20m", td="8u", tr="5n", tf="5n", pw="5u", per="20u")),
+        ("VD", 5.875, "CMD", "Differential command", dict(vdc="0", acm="1", v1="-"+amplitude, v2=amplitude, td="4u", tr="5n", tf="5n", pw="2u", per="20u")),
+        ("VOFF", 10.625+extra, "OFF", "Offset disabled" if full else "Common-mode step", dict(vdc="0", v1="0", v2=common, td="8u", tr="5n", tf="5n", pw="5u", per="20u")),
     ):
         d.device(name, "analogLib", "vpulse", (x, 7.625), "R0", {"PLUS": net, "MINUS": "gnd!"}, props)
         d.stub((x, 7.625), TOP, net, .4375)
         ground(d, x, 7.25, name, distance=.5)
-        d.text(x+.625, 7.375, caption, .106)
-    d.text(.5, 8.5, "Loaded differential OTA", .194)
+        if previous_sheets(d.sizes):
+            d.text(x+.625, 7.375, caption, .106)
+        else:
+            d.text(x+.75, 7.625, caption, .125)
+            values = {"VSUP": "1 us rise", "VD": "+/-300 mV" if full else "+/-50 mV",
+                      "VOFF": "0 V" if full else "0 to 20 mV"}
+            d.text(x+.75, 7.3125, values[name], .1125)
+    d.text(.5, 8.5, "Full-scale differential settling" if full else "Loaded differential OTA", .194)
 
     controls = (
-        ("EVIC", 1.125, 4.625, "VIC", "gnd!", "VDD", "gnd!", "0.6"),
+        ("EVIC", 1.125, 4.625, "VIC", "gnd!", "VDD", "gnd!", "ICMGAIN" if full else "0.6"),
         ("EVCM", 5.875, 1.6875, "VCM", "OFF", "VDD", "gnd!", "0.5"),
         ("EFB", 1.375, 1.6875, "SUM", "CMD", "OUTP", "OUTN", "-BETA"),
         ("EIP", 4.25, 5.625, "INP", "VIC", "ERR", "gnd!", "0.5"),
@@ -506,7 +638,8 @@ def bench(d):
     for name, x, y, plus, minus, sensep, sensen, gain in controls:
         d.device(name, "analogLib", "vcvs", (x, y), "R0",
                  {"PLUS": plus, "MINUS": minus, "NC+": sensep, "NC-": sensen}, {"egain": gain})
-        d.text(x+.1625, y-.2625, name+"  "+gain, .099)
+        if previous_sheets(d.sizes):
+            d.text(x+.1625, y-.2625, name+"  "+gain, .099)
         if name in ("EIP", "EIN"):
             d.wire((x, y), (6.25, y), net=plus, label=(5.125, y))
             d.stub((x-.125, y-.125), LEFT, sensep, .375)
@@ -521,11 +654,32 @@ def bench(d):
             d.wire((x-.125, y-.25), (x-.5, y-.25), (x-.5, y-.5625),
                    net=sensen, label=(x-.5, y-.5625), justify="lowerRight")
         d.stub((x, y-.375), BOTTOM, minus, .375)
+    if trimmed:
+        from ota_trim_views import bench_trim
+        bench_trim(d, *origin)
     d.device("PDM", "analogLib", "iprobe", (3.375, 2), "R0", {"PLUS": "SUM", "MINUS": "ERR"})
     d.stub((3.4375, 1.6875), RIGHT, "ERR", .5)
     d.text(.5, 2.55, "Differential return", .132)
-    d.text(5.125, 2.55, "Common-mode reference", .132)
-    d.text(.5, .5, "BETA = 0: differential gain. BETA = 1: feedback and step response.", .105)
+    d.text(5.125, 2.55, "VCM reference" if trimmed else "Common-mode reference", .132)
+    if previous_sheets(d.sizes):
+        d.text(.5, .5, "BETA = 0: differential gain. BETA = 1: feedback and step response.", .105)
+    else:
+        if full:
+            d.text(.875, 5.8125, "VIC = ICMGAIN x VDD", .125)
+        else:
+            d.text(1.625, 5.3125, "VIC = 0.6 VDD", .1125)
+        d.text(.5, .5, "ERR = CMD - BETA (OUTP - OUTN)", .1125)
+        d.text(5.125, .5, "VCM = 0.5 VDD + OFF", .1125)
+        if trimmed:
+            d.text(7.125, 8.5, "Read OUTP - OUTN     2 pF to ground per output", .1375)
+            d.text(.5, .125, "BETA = 1   Closed-loop step" if full else
+                   "BETA = 0   Open-loop gain     BETA = 1   Closed-loop step", .1125)
+            return
+        d.text(9, 2.25, "Read OUTP - OUTN", .15)
+        d.text(9, 1.8125, "2 pF to ground per output", .125)
+        if not full:
+            d.text(9, 1.25, "BETA = 0   Open-loop gain", .125)
+        d.text(9, .875, "BETA = 1   Closed-loop step", .125)
 
 
 def ground(d, x, y, name, *, distance=.625):
@@ -539,10 +693,19 @@ def sources(pdk, sizes, *, archived_symbols=False):
     draw_symbol = legacy_symbol if archived_symbols else symbol
     if archived_symbols:
         sizes = dict(sizes, legacy_output_vss=True, legacy_parent_layout=True)
-    old_parent = sizes.get("legacy_parent_layout") or "source_trim" in sizes
-    draw_parent = archived_amplifier if old_parent else amplifier
-    draw_bench = archived_bench if old_parent or sizes.get("fullscale_bench") else bench
-    for i, (cell, draw) in enumerate(((BIAS,bias), (INPUT,input_stage), (OUTPUT,output_stage), (CMFB,common_mode),
+    trimmed = "source_trim" in sizes
+    controls = previous_controls(sizes)
+    old_parent = sizes.get("legacy_parent_layout") or (trimmed and controls)
+    previous = previous_sheets(sizes)
+    draw_parent = archived_amplifier if old_parent else (compact_amplifier if previous else amplifier)
+    draw_input = input_stage if previous or trimmed else input_pair
+    if trimmed and not controls:
+        from ota_trim_views import input_with_trim
+        draw_input = input_with_trim
+    draw_output = output_stage if previous else output_pair
+    draw_detector = common_mode if previous else detector
+    draw_bench = archived_bench if old_parent or (sizes.get("fullscale_bench") and controls) else bench
+    for i, (cell, draw) in enumerate(((BIAS,bias), (INPUT,draw_input), (OUTPUT,draw_output), (CMFB,draw_detector),
                                       (CORE,draw_parent), (PROBED,draw_parent), (TB,draw_bench))):
         d = Drawing(cell, pdk, sizes)
         draw(d)

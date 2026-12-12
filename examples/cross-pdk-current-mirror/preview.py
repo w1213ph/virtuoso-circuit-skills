@@ -13,6 +13,8 @@ def views(process, data):
     name = data["selected"] or data.get("diagnostic")
     if name:
         label = "qualified" if data["selected"] else "over-limit"
+        if data.get("matching_gate", {}).get("status") == "mismatch_not_evaluated":
+            label = "diagnostic"
         for kind in ("core", "symbol", "bench"):
             cell = transfer.VIEW_FILES[kind]
             view = Path(process, name, "views", cell)
@@ -34,20 +36,22 @@ def inventory(out, images, report):
     return dict(evidence_sha256=transfer.mirror.digest(out / "evidence.json"), images=records)
 
 
+def render_view(source, png):
+    command = "xschem zoom_full; xschem print png $::env(MIRROR_PREVIEW) 1200 800; exit"
+    env = dict(os.environ, MIRROR_SCHEMATIC_DIR=str(source.parent), MIRROR_PREVIEW=str(png))
+    subprocess.run([os.environ.get("XSCHEM", "xschem"), "--tcl", native.TCL_PATH + "; set draw_grid 0",
+                    "--command", command, str(source)], cwd=str(source.parent), env=env, timeout=60, check=True)
+
+
 def render(out, images):
     if out == images or out in images.parents:
         raise ValueError("Choose a separate directory for the previews so the waveform archive stays replayable")
     report = transfer.verify(out)
     images.mkdir(parents=True, exist_ok=False)
-    command = "xschem zoom_full; xschem print png $::env(MIRROR_PREVIEW) 1200 800; exit"
     for process, data in report["processes"].items():
         for _, view, name in views(process, data):
-            source = out / view
-            png = images / name
-            env = dict(os.environ, MIRROR_SCHEMATIC_DIR=str(source.parent), MIRROR_PREVIEW=str(png))
-            subprocess.run([os.environ.get("XSCHEM", "xschem"), "--tcl", native.TCL_PATH + "; set draw_grid 0",
-                            "--command", command, str(source)], cwd=str(source.parent), env=env, timeout=60, check=True)
-            print(png.name)
+            render_view(out / view, images / name)
+            print(name)
     transfer.mos_table.save_json(images / "previews.json", inventory(out, images, report))
 
 

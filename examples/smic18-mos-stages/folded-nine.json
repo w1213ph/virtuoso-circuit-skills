@@ -1,0 +1,151 @@
+{
+  "ports": {
+    "INP": "input",
+    "INN": "input",
+    "VTAIL": "input",
+    "VFEED": "input",
+    "VFOLD": "input",
+    "OUT": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "M1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "F1",
+        "G": "INP",
+        "S": "TAIL",
+        "B": "VDD"
+      },
+      "total_width_um": 12,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "F1",
+        "G": "VFEED",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MF1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "VFOLD",
+        "S": "F1",
+        "B": "VSS"
+      },
+      "total_width_um": 6,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MM1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 16,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "M2",
+      "type": "PMOS",
+      "terminals": {
+        "D": "F2",
+        "G": "INN",
+        "S": "TAIL",
+        "B": "VDD"
+      },
+      "total_width_um": 12,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "F2",
+        "G": "VFEED",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MF2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OUT",
+        "G": "VFOLD",
+        "S": "F2",
+        "B": "VSS"
+      },
+      "total_width_um": 6,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MM2",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OUT",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 16,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MT",
+      "type": "PMOS",
+      "terminals": {
+        "D": "TAIL",
+        "G": "VTAIL",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 16,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "common_mode_V": 0.9,
+    "differential_mV": 0.002,
+    "load_pF": 1,
+    "bias_V": {
+      "VTAIL": 1.2,
+      "VFEED": 0.56,
+      "VFOLD": 1.03
+    }
+  }
+}

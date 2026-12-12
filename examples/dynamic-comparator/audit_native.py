@@ -3,7 +3,7 @@
 import math
 import re
 
-from schematic import CORE, TB, PORTS, TOPOLOGY, MOS_MASTERS
+from schematic import CORE, TB, PORTS, TOPOLOGY, MOS_MASTERS, ANCHORS
 
 
 OUTWARD = {"INP": (-1, 0), "INN": (-1, 0), "OUTP": (1, 0), "OUTN": (1, 0),
@@ -41,6 +41,19 @@ def outward_leads(shapes, instance, directions=OUTWARD):
     if leads.keys() != directions.keys():
         raise ValueError("Incomplete parent port readback")
     return leads
+
+
+def check_interface(symbol, dut):
+    """The published bench uses an unrotated DUT. Check both ends of this contract."""
+    if dut["orient"] != "R0":
+        raise ValueError("Unexpected comparator transform")
+    pins = {p["name"]: (p["direction"], p["xy"]) for p in symbol["ports"]}
+    if len(pins) != len(symbol["ports"]) or pins != {p: (PORTS[p], list(xy)) for p, xy in ANCHORS.items()}:
+        raise ValueError("Saved comparator symbol directions or anchors differ")
+    x, y = dut["xy"]
+    actual = {term["name"]: term["xy"] for term in dut["terms"]}
+    if len(actual) != len(dut["terms"]) or actual != {p: [x+dx, y+dy] for p, (dx, dy) in ANCHORS.items()}:
+        raise ValueError("Saved parent anchors differ from the comparator symbol")
 
 
 def spice_number(token):
@@ -105,9 +118,7 @@ def audit(expected, views, netlist, pdk):
             report["mos_terminals"] += len(terms)
             report["gate_area_um2"] += length * fw * nf * mult * 1e12
         if cell == TB:
+            check_interface(views[(CORE, "symbol")], instances["XDUT"])
             report["parent_leads"] = outward_leads(view["shapes"], instances["XDUT"])
-    symbol = {p["name"]: p["direction"] for p in views[(CORE, "symbol")]["ports"]}
-    if symbol != PORTS:
-        raise ValueError("Saved symbol directions differ")
     report["gate_area_um2"] = round(report["gate_area_um2"], 9)
     return report, model_lines

@@ -11,6 +11,7 @@ on:
       - 'examples/cross-pdk-current-mirror/**'
       - 'examples/sky130-current-mirror/**'
       - 'skills/paper-to-virtuoso/scripts/check_prelayout.py'
+      - 'skills/paper-to-virtuoso/scripts/first_order_budget.py'
       - 'skills/paper-to-virtuoso/scripts/device_headroom.py'
       - '.github/workflows/cross-pdk-sizing.yml'
   pull_request:
@@ -18,6 +19,7 @@ on:
       - 'examples/cross-pdk-current-mirror/**'
       - 'examples/sky130-current-mirror/**'
       - 'skills/paper-to-virtuoso/scripts/check_prelayout.py'
+      - 'skills/paper-to-virtuoso/scripts/first_order_budget.py'
       - 'skills/paper-to-virtuoso/scripts/device_headroom.py'
       - '.github/workflows/cross-pdk-sizing.yml'
 permissions:
@@ -86,8 +88,8 @@ jobs:
           if not custom:
               assert measured == 0 and all(p["selected"] for p in report["processes"].values())
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(("两种工艺各有通过确定性筛选的尺寸。" if not measured else
-                       "本次规格有工艺未找到通过确定性筛选的尺寸。") + "\n\n")
+              f.write(("两种工艺各有满足本次要求的尺寸。" if not measured else
+                       "本次要求下至少一种工艺没有合格候选。") + "\n\n")
               f.write("下载 `adc-bias-project` 后解压，打开 `index.html` 看图，在工程根目录运行 `python bias.py` 从原始数据复算。\n\n")
               f.write(re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", (out / "RESULTS.md").read_text()))
           PY
@@ -160,8 +162,15 @@ jobs:
           report = json.loads((out / "summary.json").read_text())
           assert report["requirements"] == req
           assert report["matching"]["gf180"] == "not_evaluated"
-          selected = report["processes"]["sky130"]["selected"]
-          matching = report["matching"]["sky130"][selected]
+          sky = report["processes"]["sky130"]
+          gate = sky["matching_gate"]
+          assert sky["selected"] is None and gate["status"] == "mismatch_over_limit"
+          assert gate["minimum_passing"] == gate["samples"] == 200
+          counts = report["matching"]["joint_all_corners"]
+          assert 0 < counts[sky["diagnostic"]]["joint_passing"] == max(c["joint_passing"] for c in counts.values()) < 200
+          assert not (out / "sky130/open.sh").exists()
+          assert (out.parent / "images/sky130-mismatch-failure.png").is_file()
+          matching = report["matching"]["sky130"][sky["diagnostic"]]
           assert set(matching) == {"tt", "ss", "ff"}
           assert all(case["samples"] == 200 for case in matching.values())
           assert any(case["dc_passing"] < case["samples"] for case in matching.values())

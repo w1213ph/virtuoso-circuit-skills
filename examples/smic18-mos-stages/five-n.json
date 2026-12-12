@@ -1,0 +1,89 @@
+{
+  "ports": {
+    "A": "input",
+    "B": "input",
+    "Y": "output",
+    "VBIAS": "input",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "M1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "A",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "B",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M3",
+      "type": "PMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M4",
+      "type": "PMOS",
+      "terminals": {
+        "D": "Y",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M5",
+      "type": "NMOS",
+      "terminals": {
+        "D": "TAIL",
+        "G": "VBIAS",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "common_mode_V": 0.9,
+    "differential_mV": 1,
+    "load_pF": 1,
+    "bias_V": 0.6
+  }
+}

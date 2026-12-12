@@ -15,13 +15,13 @@ python bias.py verify --out work/my-bias-200ff
 
 ## 偏置支路
 
-> 请用 `w1213ph/virtuoso-circuit-skills` 从新目录给 ADC 设计一条偏置支路。把外部 8 µA 参考电流复制到向地拉电流的支路。参考节点接 **275 fF**。输出在 **0.40–1.20 V** 时，电流误差最多 **8%**。输出固定在 **0.80 V** 时，从参考电流达到 99% 起算，输出电流要在 **40 ns** 内进入并保持在稳态值的 **±1%**。请分别试 SKY130 和 GF180 的三组示例工况，选各自搜索范围内两管栅面积最小的达标版本。一个工艺全部超限时，保留诊断版并指出决定结论的那条波形。交付可编辑的核心和测试台，告诉我如何打开、哪个节点接 275 fF，以及怎样从原始数据复算结果。
+> 请用 `w1213ph/virtuoso-circuit-skills` 从新目录给 ADC 设计一条偏置支路。把外部 8 µA 参考电流复制到向地拉电流的支路。参考节点接 **275 fF**。输出在 **0.40–1.20 V** 时，电流误差最多 **8%**。输出固定在 **0.80 V** 时，从参考电流达到 99% 起算，输出电流要在 **40 ns** 内进入并保持在稳态值的 **±1%**。请在 SKY130 和 GF180 各做三组确定性工况。本练习还要求固定批次中 **200/200** 个局部失配样本在三个工况同时满足两项指标，再比较合格尺寸的两管栅面积。若样本超限或缺少模型覆盖，给我可编辑的诊断电路、对应波形和下一步改法。请说明哪个节点接 275 fF、怎样打开及复算。
 
 拿到交付后，自己打开两种工艺的测试台，找到 `IREF`、`IOUT` 和 `VSS`。按报告复算至少一项判定，并记下打开的是 Xschem 原生图还是浏览器里的预览。
 
 ### 从空目录重新设计
 
-让 agent 在新工作目录检出仓库，记下提交号，再从仓库根目录逐条执行。首次 `run` 会下载锁定版本的模型。`first-use.json` 对应上面的 275 fF、40 ns 规格。每次重新设计使用一个尚不存在的 `--out` 目录，后续 `verify` 和 `open` 使用同一个目录。
+让 agent 在新工作目录检出仓库，记下提交号，再从仓库根目录逐条执行。首次 `run` 会下载锁定版本的模型。`first-use.json` 包含 `min_joint_pass_pct`，本题设为 `100`，对应固定样本的验收要求。用其他通过比例时，在需求文件填入用户确认的数值。每次重新设计使用一个尚不存在的 `--out` 目录，后续 `verify` 和 `open` 使用同一个目录。
 
 ```sh
 python3 examples/cross-pdk-current-mirror/transfer.py run --optimize --requirements examples/cross-pdk-current-mirror/first-use.json --out work/adc-bias-first-use
@@ -30,7 +30,19 @@ python3 examples/cross-pdk-current-mirror/transfer.py open sky130 bench --out wo
 python3 examples/cross-pdk-current-mirror/transfer.py open gf180 bench --out work/adc-bias-first-use
 ```
 
-`run` 和 `verify` 返回 `0` 时，两种工艺都找到通过确定性工况的尺寸。返回 `1` 时，测量已完成，至少一种工艺在搜索范围内全部超限，可以继续打开诊断图。返回 `2` 时，看命令输出中的输入、工具或证据问题。用 `work/adc-bias-first-use/RESULTS.md` 找到测量指标、限制工况以及要复算的原始数据。当前工具另对 SKY130 达到确定性规格的候选做局部失配直流检查，并记录 GF180 的统计证据状态。检查报告会分别说明确定性筛选和失配结果。[本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
+`run` 和 `verify` 返回 `0` 表示两种工艺各有候选满足所请求的指标。返回 `1` 表示至少一种工艺没有合格候选，仍可用 `open` 打开诊断图。返回 `2` 时回查输入、工具或证据。打开 `work/adc-bias-first-use/RESULTS.md` 查每个尺寸的联合计数，用 `matching-samples.csv` 找同一编号的 DC 与开启原始数据。想先在文件管理器找到可编辑图，可在 `open` 命令末尾加 `--locate`。[275 fF 联合验证与改法](../examples/cross-pdk-current-mirror/README.md#275-ff-首次试用题的判定范围) · [本地工具与离线模型准备](../examples/cross-pdk-current-mirror/README.md#复跑前面的-250-ff-对照)
+
+先打开两种工艺各自的 `PRE_SIM_BUDGET.md`，看参考端电容占去了多少开启时间。再读 `RESULTS.md` 对照实际建立，找到 GF180 最快尺寸超限的原始波形。需要继续改启动支路时，可沿案例看 SKY130 的改型和扩展 PVT 实测。[仿真前预算](../examples/cross-pdk-current-mirror/README.md#仿真前先写下启动预算) · [扩展 PVT](../examples/cross-pdk-current-mirror/README.md#扩展-pvt-与高电源开启过冲)
+
+### 怎样读三阶段结果
+
+| 从哪里开始 | 报告能说明什么 |
+|---|---|
+| 已发布的 v1 ZIP | 对照确定性波形，复算通过范围与 GF180 的慢角超限。 |
+| 当前源码的 275 fF 尺寸搜索 | SKY130 的三个确定性入围尺寸最高联合通过数为 109/200。要求 100% 时可打开该候选的诊断图。GF180 的七个合法尺寸均未通过确定性筛选。 |
+| 后续带启动反馈与限流的 SKY130 改型 | 复查完整充电路径，并在六个指定工况用原 200 颗验证。此处的 200/200 对应另建并复测的电路。 |
+
+需要继续追查结果时，在案例中打开对应阶段。 [逐样本计数与尺寸取舍](../examples/cross-pdk-current-mirror/README.md#同一样本的两项测量) · [后续启动改型与工况](../examples/cross-pdk-current-mirror/STARTUP_PVT.md#降低辅助电源的开启电流)
 
 ## 采样驱动器
 

@@ -89,6 +89,40 @@ def settling_window(times, values, target, tolerance, start, stop, max_sample_in
     return result
 
 
+def sampled_margin(times, values, target, tolerance, start, release, stop, max_interval):
+    """Stable time before a receiving edge. Indices span a bounded waveform slice.
+
+    A negative value means the final entry was late. None means that the signal
+    never settled through the stop sample. A signal stable from the first sample
+    has a lower bound on its lead time, not an extrapolated transition.
+    """
+    if len(times) != len(values) or not 0 <= start < release < stop < len(times):
+        raise ValueError("The receiving edge must be bracketed by observed samples")
+    lo, hi = times[start], times[stop]
+    report = settling_window(times[start:stop+1], values[start:stop+1], target, tolerance,
+                             lo, hi, max_interval, deadline_s=times[release]-lo)
+    entry = report["permanent_entry_s"]
+    return None if entry is None else times[release]-lo-entry
+
+
+def rail_overlap(times, a, b, start, stop, active):
+    """Return the strongest simultaneous level of two active-high requests and its time.
+
+    A sampled peak is a lower bound. Inspect it even if the requests separate by capture.
+    """
+    if len(a) != len(times) or len(b) != len(times) or not 0 <= start < stop < len(times):
+        raise ValueError("Both pulse rails must span the observed window")
+    peak, at = -math.inf, start
+    for i in range(start, stop+1):
+        if (not all(map(math.isfinite, (times[i], a[i], b[i], active))) or
+                (i > start and times[i] <= times[i-1])):
+            raise ValueError("Expected finite synchronous samples on increasing time points")
+        level = min(a[i], b[i])
+        if level > peak:
+            peak, at = level, i
+    return dict(peak_V=peak, at_s=times[at], both_active=peak >= active)
+
+
 def common_components(commands,errors):
     """Split common-mode error at symmetric commands into zero, odd and even terms."""
     if (len(commands)!=3 or len(errors)!=3 or not all(math.isfinite(v) for v in (*commands,*errors))

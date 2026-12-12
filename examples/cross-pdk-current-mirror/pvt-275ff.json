@@ -1,0 +1,9 @@
+{
+  "process_corners": ["tt", "ss", "ff", "sf", "fs"],
+  "temperature_C": [-40, 27, 85],
+  "supply_V": [1.62, 1.80, 1.89],
+  "coverage": "nominal_devices",
+  "temperature_source": "Existing 275 fF fixture temperatures varied independently of process.",
+  "supply_source": "Existing 1.62 V and 1.80 V points with an assumed high-supply check at 1.89 V.",
+  "supply_role": "Supplies the physical PMOS assist and its enable driver. The ideal 8 uA source does not model reference-generator supply dependence."
+}

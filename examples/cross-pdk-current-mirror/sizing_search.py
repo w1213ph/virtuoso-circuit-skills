@@ -1,10 +1,13 @@
 """Build a finite, reproducible gm/ID search from measured TT curves."""
 import math
 import shlex
+from decimal import Decimal
 
 import matching
 import mos_table
 import native
+import preflight_budget
+from first_order_budget import charge_and_settle
 
 
 LENGTHS = (("short", 0.50), ("long", 1.00))
@@ -41,14 +44,68 @@ def candidates(rows, process, current):
     return designs, trials
 
 
-def selected_opener(name):
+def selected_opener(name=None):
+    relative_views = name + "/views" if name else "views"
     return ('#!/bin/sh\nset -eu\n'
             'base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
-            'export MIRROR_SCHEMATIC_DIR="$base/' + name + '/views"\n'
+            'export MIRROR_SCHEMATIC_DIR="$base/' + relative_views + '"\n'
             'case "${1:-bench}" in\n  bench) cell=TB_BIAS_MIRROR.sch ;;\n'
             '  core) cell=BIAS_MIRROR.sch ;;\n  symbol) cell=BIAS_MIRROR.sym ;;\n'
             '  *) echo "Use bench, core, or symbol" >&2; exit 2 ;;\nesac\n'
             'exec "${XSCHEM:-xschem}" --tcl ' + shlex.quote(native.TCL_PATH) + ' "$MIRROR_SCHEMATIC_DIR/$cell"\n')
+
+
+def area_rank(name, case):
+    return (case["sizing"]["mirror_pair_gate_area_um2"], case["worst_error_pct"], case["worst_settling_ns"], name)
+
+
+def minimum_joint_passes(samples, percent):
+    return math.ceil(samples * Decimal(str(percent)) / 100)
+
+
+def apply_joint_gate(report):
+    percent = report["requirements"]["min_joint_pass_pct"]
+    observed = report["matching"]["joint_all_corners"]
+    for process, data in report["processes"].items():
+        deterministic = data["selected"]
+        gate = dict(deterministic_selected=deterministic, status="deterministic_over_limit")
+        data["matching_gate"] = gate
+        if deterministic is None:
+            continue
+        if process != "sky130":
+            gate["status"] = "mismatch_not_evaluated"
+            data.update(selected=None, diagnostic=deterministic)
+            continue
+        designs = data["designs"]
+        candidates = [name for name, case in designs.items() if case["passed"]]
+        if observed.keys() != set(candidates):
+            raise ValueError("Missing paired mismatch evidence for deterministic SKY130 candidates")
+
+        def passing_rank(name):
+            return area_rank(name, designs[name])
+
+        samples = matching.JOINT_RECIPE["samples_per_corner"]
+        required = minimum_joint_passes(samples, percent)
+        passing = [name for name in candidates if observed[name]["joint_passing"] >= required]
+        gate.update(samples=samples, minimum_passing=required)
+        if passing:
+            gate["status"] = "passed"
+            data.update(selected=min(passing, key=passing_rank), diagnostic=None)
+        else:
+            gate["status"] = "mismatch_over_limit"
+            diagnostic = min(candidates, key=lambda name: (-observed[name]["joint_passing"], passing_rank(name)))
+            data.update(selected=None, diagnostic=diagnostic)
+    report["qualified_in_both"] = all(data["selected"] is not None for data in report["processes"].values())
+
+
+def gate_label(gate, *, english=False):
+    label = {
+        "passed": ("通过联合失配门槛", "JOINT MISMATCH PASS"),
+        "mismatch_over_limit": ("未达到联合失配门槛", "JOINT MISMATCH BELOW THRESHOLD"),
+        "mismatch_not_evaluated": ("缺少联合失配验证", "JOINT MISMATCH NOT EVALUATED"),
+        "deterministic_over_limit": ("未通过确定性筛选", "DETERMINISTIC OVER LIMIT"),
+    }
+    return label[gate["status"]][english]
 
 
 def worst_traces(case):
@@ -77,8 +134,8 @@ def turn_on_budget(case, req):
     ref = case["corners"]["ss"]["operating_point"]["reference"]
     capacitance = req["reference_load_fF"] + 2 * row["cgg_fF"] * size["width_um"] / row["width_um"]
     gm_uS = ref["gm_id_per_V"] * ref["current_uA"]
-    # fF/uA and fF/uS convert directly to ns for charge and time constant.
-    return (capacitance * ref["vgs_V"] / req["reference_uA"], math.log(100) * capacitance / gm_uS)
+    budget = charge_and_settle(capacitance, ref["vgs_V"], req["reference_uA"], gm_uS)
+    return budget["charge_ns"], budget["linear_settling_ns"]
 
 
 def budget_lines(report):
@@ -108,15 +165,28 @@ def result_lines(report):
              "每个入围尺寸均用独立的原理图、父级网表和三个工况检验。两管栅面积为 2WL。", ""]
     req = report["requirements"]
     scoped = "matching" in report
-    if scoped:
+    gated = "min_joint_pass_pct" in req
+    if gated:
+        lines += ["尺寸先通过三个确定性工况，再按同一批样本在三个工况同时满足直流与开启的比例筛选。"
+                  "联合通过门槛为 **{}%**，达到门槛的候选再按两管栅面积排序。"
+                  "比例只适用于本次向量与工况。".format(req["min_joint_pass_pct"]), ""]
+    planned = all("preflight_budget" in data for data in report["processes"].values())
+    if planned:
+        lines = [""] + preflight_budget.comparison_lines(report) + lines[1:]
+    elif scoped:
         lines = [""] + budget_lines(report) + lines[1:]
     for proc, data in report["processes"].items():
         lines += ["### " + proc, ""]
         selected = data["selected"]
+        gate = data.get("matching_gate")
+        if gate and "minimum_passing" in gate:
+            lines += ["本工艺至少需 {minimum_passing}/{samples} 个样本联合通过。".format(**gate), ""]
         if selected:
             size = data["designs"][selected]["sizing"]
             base = proc + "/" + selected
             outcome = "通过三个确定性工况且两管栅面积最小" if scoped else "在本次实测范围内达标且两管栅面积最小"
+            if gate:
+                outcome = "通过确定性工况及联合失配门槛，且两管栅面积最小"
             lines += ["**{}** {}，单管 W/L 为 {:.2f}/{:.2f} µm，两管合计 {:.2f} µm²。".format(
                           selected, outcome, size["width_um"], size["length_um"], size["mirror_pair_gate_area_um2"]),
                       "从结果目录运行 `sh " + proc + "/open.sh bench` 打开父级，将 `bench` 换成 `core` 或 `symbol` 查看核心或符号。"
@@ -124,10 +194,20 @@ def result_lines(report):
         elif data["designs"]:
             diagnostic = data["diagnostic"]
             base = proc + "/" + diagnostic
-            lines += ["**本次搜索的合法尺寸全部超限。** 可先打开 {} 排查。优先看直流误差达标且建立最快的一版，"
-                      "直流均超限时先看误差最小的一版。".format(diagnostic),
-                      "从结果目录运行 `sh " + base + "/open.sh bench`。"
-                      " [超限的核心]({0}/views/BIAS_MIRROR.sch) · [超限的父级测试台]({0}/views/TB_BIAS_MIRROR.sch)".format(base), ""]
+            if gate:
+                reason = {
+                    "mismatch_over_limit": "以下尺寸的实测联合通过数最高。",
+                    "mismatch_not_evaluated": "本工艺的确定性通过尺寸可用来继续补测。",
+                    "deterministic_over_limit": "直流达标时先检查最快建立的尺寸，直流均超限时先检查误差最小的尺寸。",
+                }[gate["status"]]
+                lines += ["**{}。** {} 可打开 **{}** 排查。".format(gate_label(gate), reason, diagnostic),
+                          "从结果目录运行 `sh " + base + "/open.sh bench`。"
+                          " [核心]({0}/views/BIAS_MIRROR.sch) · [父级测试台]({0}/views/TB_BIAS_MIRROR.sch)".format(base), ""]
+            else:
+                lines += ["**本次搜索的合法尺寸全部超限。** 可先打开 {} 排查。优先看直流误差达标且建立最快的一版，"
+                          "直流均超限时先看误差最小的一版。".format(diagnostic),
+                          "从结果目录运行 `sh " + base + "/open.sh bench`。"
+                          " [超限的核心]({0}/views/BIAS_MIRROR.sch) · [超限的父级测试台]({0}/views/TB_BIAS_MIRROR.sch)".format(base), ""]
         else:
             lines += ["**全部查表尺寸都超出单指宽度范围，没有本工艺候选可仿真。**", ""]
         if data["designs"]:
@@ -147,14 +227,26 @@ def result_lines(report):
         if scoped:
             checked = report["matching"].get(proc)
             if isinstance(checked, dict) and checked:
-                lines += ["局部失配以同一组抽样在三工况各扫描 0.40–1.20 V，按整段最坏直流误差计数。"
-                          "建立时间沿用确定性结果。", ""]
-                lines.extend("- **{}**：{}。".format(name, matching.status(report, proc, name)) for name in checked)
-                lines.append("")
+                if "joint_all_corners" in report["matching"]:
+                    lines.extend(matching.joint_result_lines(report))
+                    if planned and not gated:
+                        draws = report["matching"]["joint_all_corners"]
+                        eligible = [name for name, count in draws.items() if count["joint_passing"] == count["samples"]]
+                        if eligible:
+                            qualified = min(eligible, key=lambda name: (data["designs"][name]["sizing"]["mirror_pair_gate_area_um2"], name))
+                            lines += [f"整批样本联合通过的最小栅面积尺寸是 **{qualified}**。", ""]
+                        else:
+                            lines += ["**本次尺寸搜索未找到让整批样本同时满足静态精度和开启时限的尺寸。**", ""]
+                else:
+                    lines += ["局部失配以同一组抽样在三工况各扫描 0.40–1.20 V，按整段最坏直流误差计数。"
+                              "建立时间沿用确定性结果。", ""]
+                    lines.extend("- **{}**：{}。".format(name, matching.status(report, proc, name)) for name in checked)
+                    lines.append("")
             else:
                 lines += ["**未验证局部失配。**", ""]
     if report["copied_control"]:
-        lines += ["### 将 SKY130 所选尺寸直接用于 GF180 的对照", "",
+        copied = "确定性筛选所选尺寸" if gated else "所选尺寸"
+        lines += ["### 将 SKY130 {}直接用于 GF180 的对照".format(copied), "",
                   "| 尺寸来源 | W/L (µm) | 两管栅面积 (µm²) | 最大误差、输出电压、工况 | 最慢建立、工况 | 判定 |",
                   "|---|---:|---:|---|---|---|", case_line("gf180", "copy-sky130", report["copied_control"], req), ""]
     lines += ["ΣWL 只计两只 MOS 的栅面积。本次前仿覆盖表内离散尺寸和指定的三个工况。",

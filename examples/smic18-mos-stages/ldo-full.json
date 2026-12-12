@@ -1,0 +1,182 @@
+{
+  "ports": {
+    "VREF": "input",
+    "FB": "input",
+    "GATE": "output",
+    "BP": "input",
+    "VIN": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MB",
+      "type": "PMOS",
+      "terminals": {
+        "D": "BP",
+        "G": "BP",
+        "S": "VIN",
+        "B": "VIN"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MTAIL",
+      "type": "PMOS",
+      "terminals": {
+        "D": "TAIL",
+        "G": "BP",
+        "S": "VIN",
+        "B": "VIN"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MN2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "GATE",
+        "G": "SENSE",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MN1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "SENSE",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MREF",
+      "type": "PMOS",
+      "terminals": {
+        "D": "GATE",
+        "G": "VREF",
+        "S": "TAIL",
+        "B": "VIN"
+      },
+      "total_width_um": 18,
+      "length_um": 1,
+      "fingers": 6,
+      "multiplier": 1
+    },
+    {
+      "instance": "MFB",
+      "type": "PMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "FB",
+        "S": "TAIL",
+        "B": "VIN"
+      },
+      "total_width_um": 18,
+      "length_um": 1,
+      "fingers": 6,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "reference_V": 0.8,
+    "load_uA": 1000,
+    "load_nF": 22,
+    "esr_ohm": 0.1
+  },
+  "regulator": {
+    "ports": {
+      "VIN": "inputOutput",
+      "VSS": "inputOutput",
+      "VREF": "input",
+      "VOUT": "output"
+    },
+    "devices": [
+      {
+        "instance": "MPASS",
+        "type": "PMOS",
+        "terminals": {
+          "D": "VOUT",
+          "G": "GATE",
+          "S": "VIN",
+          "B": "VIN"
+        },
+        "total_width_um": 120,
+        "length_um": 0.35,
+        "fingers": 6,
+        "multiplier": 4
+      },
+      {
+        "instance": "RB",
+        "type": "rhrpo",
+        "terminals": {
+          "PLUS": "BP",
+          "MINUS": "VSS"
+        },
+        "ohm": 200000,
+        "width_um": 1,
+        "segments": 5
+      },
+      {
+        "instance": "RT",
+        "type": "rhrpo",
+        "terminals": {
+          "PLUS": "VOUT",
+          "MINUS": "FB"
+        },
+        "ohm": 10000,
+        "width_um": 1,
+        "segments": 1
+      },
+      {
+        "instance": "RL",
+        "type": "rhrpo",
+        "terminals": {
+          "PLUS": "FB",
+          "MINUS": "VSS"
+        },
+        "ohm": 20000,
+        "width_um": 1,
+        "segments": 1
+      },
+      {
+        "instance": "RZ",
+        "type": "rhrpo",
+        "terminals": {
+          "PLUS": "GATE",
+          "MINUS": "ZERO"
+        },
+        "ohm": 400000,
+        "width_um": 1,
+        "segments": 10
+      },
+      {
+        "instance": "CC",
+        "type": "mim2",
+        "terminals": {
+          "PLUS": "ZERO",
+          "MINUS": "VOUT"
+        },
+        "width_um": 28,
+        "length_um": 28,
+        "multiplier": 4
+      }
+    ]
+  }
+}

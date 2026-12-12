@@ -1,0 +1,141 @@
+{
+  "ports": {
+    "INP": "input",
+    "INN": "input",
+    "OUT": "output",
+    "VBN": "input",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "M1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "INN",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "VX",
+        "G": "INP",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M3",
+      "type": "PMOS",
+      "terminals": {
+        "D": "SENSE",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M4",
+      "type": "PMOS",
+      "terminals": {
+        "D": "VX",
+        "G": "SENSE",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "M5",
+      "type": "NMOS",
+      "terminals": {
+        "D": "TAIL",
+        "G": "VBN",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "M6",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OUT",
+        "G": "VX",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 16,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "M7",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OUT",
+        "G": "VBN",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "CC",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "VX",
+        "MINUS": "OUT"
+      },
+      "width_um": 16,
+      "length_um": 16
+    },
+    {
+      "instance": "M8",
+      "type": "NMOS",
+      "terminals": {
+        "D": "VBN",
+        "G": "VBN",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 1,
+      "fingers": 4,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "common_mode_V": 0.9,
+    "differential_mV": 0.1,
+    "load_pF": 1,
+    "reference_uA": 5
+  }
+}

@@ -36,7 +36,24 @@ def symbol_graphics(cell, interface):
             line(interface[name][1], end)
 
     kind = cell.removeprefix("FDOTA18_")
-    if kind in {"OTA", "OTA_STB", "INPUT"}:
+    wide = "T0" in interface and max(row[1][0] for row in interface.values()) > 4
+    if wide:
+        core = kind != "INPUT"
+        outputs = ("OUTP", "OUTN") if core else ("XP", "XN")
+        left, right = .75, 4.8125
+        edge = taper(left, right, 1, .5625)
+        stems({"INP": (left, 2), "INN": (left, 1), outputs[0]: (right, 2), outputs[1]: (right, 1)})
+        for name, (_, (x, y), axis) in interface.items():
+            if axis[1]:
+                line((x, y), (x, edge(x, axis[1])))
+        mark(1.0625, 2, True)
+        mark(1.0625, 1)
+        if core:
+            mark(4.5, 2, True)
+            mark(4.5, 1)
+        label(2.75, 1.5625, "OTA" if core else "gm", .2125)
+        label(2.75, 1.125, "4-bit trim", .125)
+    elif kind in {"OTA", "OTA_STB", "INPUT"}:
         # A clipped amplifier keeps both output branches level and independent.
         core = kind != "INPUT"
         left, right = (.80, 3.20 if core else 3.075)
@@ -67,6 +84,17 @@ def symbol_graphics(cell, interface):
         stems({"XP": (left, 2), "XN": (left, 1), "OUTP": (output_x, 2), "OUTN": (output_x, 1),
                "VDD": (2, edge(2, 1)), "BN": (1, edge(1, -1)), "VSS": (vss_x, edge(vss_x, -1))})
         label(1.88, 1.50, "Av")
+    elif kind == "CMFB" and interface["PG"][2] == (-1, 0):
+        # Match the return direction at the parent. Both sense inputs have the
+        # same sign. The reference enters below the lower sense input.
+        edge = taper(3.2, .7, .975, 0)
+        stems({"OUTN": (3.2, 2), "OUTP": (3.2, 1), "PG": (.7, 1.5),
+               "VDD": (2, edge(2, 1)), "VCM": (3.125, edge(3.125, -1)),
+               "BN": (2.125, edge(2.125, -1)), "VSS": (1, edge(1, -1))})
+        mark(2.95, 2)
+        mark(2.95, 1)
+        mark(2.95, .7375, True)
+        label(2.125, 1.50, "CMFB")
     elif kind == "CMFB":
         # Both output-sense inputs lower PG, while the VCM input raises it.
         edge = taper(.80, 3.30, .975, 0)
@@ -78,14 +106,18 @@ def symbol_graphics(cell, interface):
         mark(1.06, .75, True)
         label(1.85, 1.50, "CMFB")
     elif kind == "BIAS":
-        # Mark the DC bias voltage. The transistor-level circuit lives in the schematic view.
-        ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
-            pt(1.875, .875), pt(3.125, 2.125)))
-        stems({"VDD": (2, 1.875), "VSS": (3, 1.125), "BN": (3.125, 1.5)})
-        label(2.5, 1.78, "Vbias", .1625)
-        line((2.175, 1.525), (2.825, 1.525))
-        for start in (2.175, 2.4125, 2.65):
-            line((start, 1.375), (start+.175, 1.375))
+        # Supply-fed resistor and diode-connected NMOS, drawn as functional
+        # artwork. Only VDD, BN and VSS are real external pins.
+        stems({"VDD": (2, 2.5625), "BN": (3, 1.5), "VSS": (3, .4375)})
+        line((2, 2.5625), (2.15625, 2.5), (1.84375, 2.375), (2.15625, 2.25),
+             (1.84375, 2.125), (2.15625, 2), (2, 1.9375), (2, 1.5), (3, 1.5))
+        line((3, 1.5), (3, 1.25), (2.5625, 1.25), (2.5625, .4375), (3, .4375))
+        line((2.4375, 1.1875), (2.4375, .5))
+        line((2.4375, .84375), (2, .84375), (2, 1.5))
+        line((2.75, .5375), (2.9375, .4375), (2.75, .3375))
+        for x in (2, 3):
+            ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
+                pt(x-.04375, 1.45625), pt(x+.04375, 1.54375)))
     else:
         raise ValueError(f"Unknown FDOTA symbol {cell}")
 
@@ -94,11 +126,14 @@ def symbol_graphics(cell, interface):
             offset = .15 if axis[0] < 0 else -.15
             justify = "lowerLeft" if axis[0] < 0 else "lowerRight"
             label(x+offset, y+.08, name, .1125, "pin name", justify)
+        elif wide:
+            level = 2.78 if axis[1] > 0 else .125
+            label(x+.10, level, name, .1125, "pin name", "lowerLeft")
         elif name.startswith("T"):
             line((x, y), (x, .17))
             label(x+.04, .04, name, .0875, "pin name", "lowerLeft")
         else:
             level = 2.78 if axis[1] > 0 else (.22 if "T0" in interface else .10)
             label(x+.088, level, name, .1125, "pin name", "lowerLeft")
-    label(3.62, 3.125, "[@instanceName]", .1125, "instance label", "lowerRight", "NLPLabel")
+    label(5 if wide else 3.62, 3.125, "[@instanceName]", .1125, "instance label", "lowerRight", "NLPLabel")
     return ops

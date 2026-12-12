@@ -11,12 +11,15 @@
 | 跨工艺 ADC 偏置 | SKY130 / GF180，Xschem 与 ngspice | [跨工艺偏置](../../../examples/cross-pdk-current-mirror/README.md) |
 | ADC 偏置电流镜 | SKY130，Xschem 与 ngspice | [SKY130 电流镜](../../../examples/sky130-current-mirror/README.md) |
 | ADC 偏置电流镜 | SMIC18，Virtuoso 与 Maestro | [SMIC18 偏置电流镜](../../../examples/smic18-bias-mirror/README.md) |
+| 电流镜、差分级、镜像负载与折叠共源共栅 OTA、两级放大器、两档 PGA、静态控制门 | SMIC18，按连接绘图，可选分压反馈夹具 | [可换输入的 MOS 级](../../../examples/smic18-mos-stages/README.md) |
 | 两级全差分 OTA | SMIC18，Virtuoso 与 Maestro | [全差分 OTA](../../../examples/smic18-ota-sizing/README.md) |
 | 六管 OTA 图面示例 | 55 nm，原生 Virtuoso 图面 | [六管 OTA](../../../examples/engineering-ota/README.md) |
 | ADC 采样驱动器 | SKY130，Xschem 与 ngspice | [采样驱动器](../../../examples/sky130-adc-driver/README.md) · [规格与通过／超限复算](../../../examples/sky130-adc-driver/pipeline-replay/README.md) · [宽输入改型](../../../examples/sky130-adc-driver/wide-input/README.md) |
-| 单调切换 SAR ADC | 差分开关电容与行为判决，ngspice | [从顶板采样到逐码验收](../../../examples/monotonic-sar-adc/README.md) |
+| C.-C. Liu 论文整机 | 10 位异步 SAR，迁移定制小电容、从真实接点排位、分辨锁存与底板建立、用全源功耗比较尺寸 | [从论文到 MIM 整机](../../../examples/monotonic-sar-adc/PROJECT.md) |
+| 单调切换 SAR ADC | 差分开关电容、SKY130 采样、比较和参考恢复 | [从顶板采样到逐码验收](../../../examples/monotonic-sar-adc/README.md) · [晶体管级开关与比较器](../../../examples/monotonic-sar-adc/FRONTEND.md) · [CDAC 联调与尺寸对照](../../../examples/monotonic-sar-adc/INTEGRATION.md) |
 | 自举采样开关 | SKY130，Xschem 与 ngspice | [自举开关](../../../examples/sky130-bootstrap-switch/README.md) |
 | 可编程增益级 | SKY130，Xschem 与 ngspice | [四档可编程增益](../../../examples/sky130-programmable-gain/README.md) |
+| 低压差稳压器 | SMIC18，Virtuoso 与 Spectre | [直驱 PMOS、反馈、负载阶跃和上电](../../../examples/smic18-mos-stages/README.md#直驱-ldo) |
 | 低压差稳压器 | SKY130，Xschem 与 ngspice | [两种 LDO 拓扑](../../../examples/sky130-ldo/README.md) |
 | 动态比较器 | SMIC18，Virtuoso 与 Maestro | [动态比较器](../../../examples/dynamic-comparator/README.md) |
 | CTDSM18 系统级图面 | Virtuoso 历史图面与分层参考 | [CTDSM18](../../../examples/ctdsm18/README.md) |
@@ -36,8 +39,9 @@
 
 | 当前任务 | 首个检查与案例入口 |
 |---|---|
-| 偏置的静态误差、失配与开启时间 | 确认外部参考、输出顺从范围与参考端负载。对照局部失配直流检查和确定性开启波形。[275 fF 首用案例](../../../examples/cross-pdk-current-mirror/README.md#275-ff-首次试用题的判定范围) · [建立时间复算](../../../docs/TOOLS.md#从原始建立波形生成验收报告) |
-| 环路相位裕量过低或有多个交越 | 保持实际负载和工作点，按探针符号读复数返回比。[LDO 与采样驱动器的复算](../../../docs/TOOLS.md#从复数返回比复算相位裕量) |
+| 偏置的静态误差、失配与开启时间 | 确认外部参考、输出顺从范围与参考端负载。同一批样本分别量静态和开启，再按编号取通过交集。[两项联合判断](../../../examples/cross-pdk-current-mirror/README.md#同一样本的两项测量) · [静态误差归因](../../../examples/cross-pdk-current-mirror/README.md#拆开静态失配和输出电压敏感度) · [独立输出管定尺寸](../../../examples/cross-pdk-current-mirror/README.md#只加长输出管降低电压敏感度) |
+| 偏置在扩展 PVT 下出现过冲 | 先算参考端充电时间，再从扩展工况里找限制开启或峰值的条件，按同一批样本复核。[仿真前预算](../../../examples/cross-pdk-current-mirror/README.md#仿真前先写下启动预算) · [扩展工况](../../../examples/cross-pdk-current-mirror/README.md#扩展-pvt-与高电源开启过冲) · [参考端反馈与输出过冲](../../../examples/cross-pdk-current-mirror/STARTUP_PVT.md) |
+| 启动辅助电源电流过大 | 分开看辅助电源、参考注入和输出的峰值及发生时刻。[源端限流、六工况对照与复算](../../../examples/cross-pdk-current-mirror/STARTUP_PVT.md#降低辅助电源的开启电流) |
 | 两级全差分 OTA 的稳定与建立 | 确认每侧负载、两种共模、差分步幅、功耗和建立约束。分别测差模与共模稳定性，覆盖上电和双向阶跃。[从实际 PDK 设计整机](../../../examples/smic18-ota-sizing/OTA.md) |
 | 差分跟踪合格、平均电平漂移 | 先在零差分时核对支路电流，隔离共模检测，再查输入共模和输出摆幅的联合边界。[共模检测诊断](../../../examples/smic18-ota-sizing/OTA.md#定位共模误差并修正检测管尺寸) |
 | 满幅建立、失配和修调 | 用实际负载测两个方向，并持续量到保持窗口结束。冻结校准规则和实际随机向量，比较同样本新增与退化，记录器件面积。[满幅建立](../../../examples/smic18-ota-sizing/OTA.md#满摆幅建立与局部失配) · [配对与面积](../../../examples/smic18-ota-sizing/OTA.md#匹配面积与共模偏置的取舍) · [原生修调](../../../examples/smic18-ota-sizing/TRIM.md) |

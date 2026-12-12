@@ -51,6 +51,19 @@ class NativeGeometryTest(unittest.TestCase):
         self.assertEqual({"different_net_crossing", "different_net_contact", "different_net_overlap", "diagonal_wire"},
                          {issue["kind"] for issue in result["issues"]})
 
+    def test_crossing_location_reports_dot_boxes_without_waiving_the_issue(self):
+        for bbox, indices, distance in ((None, [], None), ([[1.875, -.125], [2.125, .125]], [2], 0),
+                                        ([[2.875, -.125], [3.125, .125]], [], 160)):
+            dot = dict(type="ellipse", lpp=["wire", "drawing"], bbox=bbox)
+            data = snapshot([wire("P", (0, 0), (4, 0)), wire("N", (2, -1), (2, 1)), dot])
+            report = audit(data, readability=True)
+            self.assertEqual(report["issues"], audit(data)["issues"])
+            self.assertEqual(report["issues"][0]["kind"], "different_net_crossing")
+            where, = report["readability"]["crossings"]
+            self.assertEqual(where["at"], [2, 0])
+            self.assertEqual(where["dot_boxes_here"], indices)
+            self.assertEqual(where["nearest_dot_center_dbu"], distance)
+
     def test_bad_inputs_and_unconnected_terminal(self):
         with self.assertRaisesRegex(ValueError, "DBU grid"):
             audit(snapshot([wire("input", (0, 1.001), (2, 1))]))
@@ -58,3 +71,32 @@ class NativeGeometryTest(unittest.TestCase):
             audit(dict(snapshot([]), view="symbol"))
         result = audit(snapshot([wire(None, (0, 1), (2, 1))]), {"DUT": {"IN": "left"}})
         self.assertEqual(["missing_wire_net", "missing_parent_lead"], [issue["kind"] for issue in result["issues"]])
+
+    def test_reading_hints_are_optional_and_leave_electrical_checks_intact(self):
+        label = dict(type="label", lpp=["wire", "label"], net="a", text="a", bbox=[[1, 1], [3, 1.5]])
+        note = dict(type="label", lpp=["text", "drawing"], net=None, text="gain", bbox=[[2.5, 1.25], [4, 2]])
+        data = dict(snapshot([label, note, wire("a", (1, 1.25), (2, 1.25)),
+                              wire("edge", (1, 1), (3, 1)), wire("b", (2, .5), (2, 2))]),
+                    bbox=[[0, 0], [10, 5]])
+        original = audit(data)
+        extra = audit(data, viewport=(600, 200))
+        hints = extra.pop("readability")
+        self.assertEqual(extra, original)
+        self.assertEqual(2, hints["checked_labels"])
+        self.assertEqual(["wire_through_text_box", "text_boxes_overlap"],
+                         [row["kind"] for row in hints["inspect"]])
+        self.assertEqual("b", hints["inspect"][0]["net"])
+        self.assertEqual(20, hints["fit_estimates"][0]["short_side_px"])
+        with self.assertRaisesRegex(ValueError, "Viewport"):
+            audit(data, viewport=(0, 100))
+
+    def test_path_centerline_can_flag_text_but_does_not_clear_unsupported_wire(self):
+        path = dict(wire("bus", (0, 1), (3, 1)), type="path")
+        label = dict(type="label", lpp=["text", "drawing"], text="sense", bbox=[[1, .5], [2, 1.5]])
+        data = snapshot([path, label, dict(label, bbox=None)])
+        result = audit(data, readability=True)
+        self.assertEqual("unsupported_wire_shape", result["issues"][0]["kind"])
+        hints = result["readability"]
+        self.assertEqual(1, hints["missing_boxes"])
+        self.assertEqual(1, hints["path_center_segments"])
+        self.assertEqual(["sense"], [row["text"] for row in hints["inspect"]])
