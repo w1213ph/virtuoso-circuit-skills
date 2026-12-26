@@ -115,6 +115,14 @@ class Reader(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "CDF"):
                 loaded(self.d)
 
+    def test_sine_sources_with_the_same_dc_can_reverse_the_lo(self):
+        def view(level):
+            source = dict(name="V1", lib="analogLib", cell="vsin", terms=[],
+                          props=[(k, "string", v) for k, v in
+                                 (("vdc", "1.17"), ("vo", "1.17"), ("va", level), ("freq", "1e7"))])
+            return dict(parts=dict(core={}, parent=inventory(dict(instances=[source]))))
+        self.assertEqual(changed(view(".28"), view("-.28")), [["parent", "V1", "参数 va", ".28", "-.28"]])
+
     def test_distinguish_new_wiring_from_new_positions(self):
         fixture(self.d)
         old = loaded(self.d)

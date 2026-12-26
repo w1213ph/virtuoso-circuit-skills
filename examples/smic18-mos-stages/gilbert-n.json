@@ -1,0 +1,152 @@
+{
+  "ports": {
+    "RFP": "input",
+    "RFN": "input",
+    "LOP": "input",
+    "LON": "input",
+    "IFP": "output",
+    "IFN": "output",
+    "VBIAS": "input",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MRP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "GMA",
+        "G": "RFP",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 0.35,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSAP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "IFN",
+        "G": "LOP",
+        "S": "GMA",
+        "B": "VSS"
+      },
+      "total_width_um": 12,
+      "length_um": 0.18,
+      "fingers": 6,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSAN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "IFP",
+        "G": "LON",
+        "S": "GMA",
+        "B": "VSS"
+      },
+      "total_width_um": 12,
+      "length_um": 0.18,
+      "fingers": 6,
+      "multiplier": 1
+    },
+    {
+      "instance": "MLN",
+      "type": "PMOS",
+      "terminals": {
+        "D": "IFN",
+        "G": "IFN",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 10,
+      "length_um": 0.35,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MRN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "GMB",
+        "G": "RFN",
+        "S": "TAIL",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 0.35,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSBP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "IFP",
+        "G": "LOP",
+        "S": "GMB",
+        "B": "VSS"
+      },
+      "total_width_um": 12,
+      "length_um": 0.18,
+      "fingers": 6,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSBN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "IFN",
+        "G": "LON",
+        "S": "GMB",
+        "B": "VSS"
+      },
+      "total_width_um": 12,
+      "length_um": 0.18,
+      "fingers": 6,
+      "multiplier": 1
+    },
+    {
+      "instance": "MLP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "IFP",
+        "G": "IFP",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 10,
+      "length_um": 0.35,
+      "fingers": 4,
+      "multiplier": 1
+    },
+    {
+      "instance": "MTAIL",
+      "type": "NMOS",
+      "terminals": {
+        "D": "TAIL",
+        "G": "VBIAS",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 12,
+      "length_um": 0.5,
+      "fingers": 4,
+      "multiplier": 1
+    }
+  ],
+  "bench": {
+    "supply_V": 1.8,
+    "common_mode_V": 0.86,
+    "rf_peak_mV": 25,
+    "rf_MHz": 11,
+    "lo_common_mode_V": 1.17,
+    "lo_peak_mV": 560,
+    "lo_MHz": 10,
+    "load_pF": 1,
+    "bias_V": 0.62
+  }
+}

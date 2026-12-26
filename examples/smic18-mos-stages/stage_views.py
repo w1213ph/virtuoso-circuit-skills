@@ -41,13 +41,14 @@ def prepare(data, inputs, *, legacy=False):
     groups, nets = layout["groups"], layout["nets"]
     kind = layout["topology"]
     logic = "ideal_table" in layout
+    mixer = kind == "gilbert"
     if kind == "clocked_latch":
         raise ValueError("Use the dedicated comparator generator for a clocked latch")
     specs = {d["instance"]: d for d in data["devices"]}
     mirror = kind == "current_mirror"
-    if mirror and len(groups["copies"]) != 1:
-        raise ValueError("This mirror sheet requires a single copy branch")
-    if logic:
+    if kind == "self_bias":
+        vdd, vss = nets["vdd"], nets["vss"]
+    elif logic:
         vdd, vss = nets["vdd"], nets["vss"]
         n = kind != "nor2"
     else:
@@ -78,12 +79,26 @@ def prepare(data, inputs, *, legacy=False):
             if type(row[key]) is not int or row[key] <= 0:
                 raise ValueError("Expected a positive integer at " + name+"/"+key)
 
+    if kind == "self_bias":
+        from self_bias_views import validate
+        validate(data, layout)
+        return layout
     if logic:
         signals, outputs, controls = list(inputs), nets["outputs"], []
     elif mirror:
         signals, outputs, controls = [nets["gate"]], nets["drains"], []
+        if len(set(outputs)) != len(outputs):
+            raise ValueError("Expose a distinct drain for each mirror output")
+        # Order identical unit cells by count, independent of net and instance spelling.
+        names = groups["reference"]+groups["copies"]
+        units = [(specs[k]["length_um"], specs[k]["fingers"],
+                  specs[k]["total_width_um"]/specs[k]["multiplier"]) for k in names]
+        if len(outputs) > 1 and len(set(units)) == 1:
+            groups["copies"].sort(key=lambda k: specs[k]["multiplier"])
+            outputs[:] = [specs[k]["terminals"]["D"] for k in groups["copies"]]
+            layout["unit_counts"] = [specs[k]["multiplier"] for k in groups["reference"]+groups["copies"]]
     else:
-        signals = list(inputs)
+        signals = nets["inputs"]
         outputs = nets.get("outputs", nets["internal"])
         controls = [nets["control"]]
         if kind == "folded_cascode":
@@ -93,10 +108,11 @@ def prepare(data, inputs, *, legacy=False):
         if "output_bias" in nets:
             controls.append(nets["output_bias"])
     rails = [x for x in (vdd, vss) if x is not None]
-    ports = {k: "input" for k in signals+controls}
+    drives = signals+nets.get("lo", [])
+    ports = {k: "input" for k in drives+controls}
     ports.update({k: "output" for k in outputs})
     ports.update({k: "inputOutput" for k in rails})
-    if (len(ports) != len(signals+outputs+controls+rails) or data.get("ports") != ports
+    if (len(ports) != len(drives+outputs+controls+rails) or data.get("ports") != ports
             or len({name.lower() for name in ports}) != len(ports)):
         raise ValueError("Check distinct port names and directions against " + str(ports))
     nets_used = {k for d in specs.values() for k in d["terminals"].values()}
@@ -128,6 +144,9 @@ def prepare(data, inputs, *, legacy=False):
                 raise ValueError("For the feedback bench, list "+nets["noninverting"]+" first in --inputs")
             if lower_nets.intersection(("ref", "sel")):
                 raise ValueError("The feedback bench reserves REF and SEL")
+        elif mixer:
+            expected.update(("common_mode_V", "rf_peak_mV", "rf_MHz", "lo_common_mode_V",
+                             "lo_peak_mV", "lo_MHz"))
         elif not mirror:
             expected.update(("common_mode_V", "differential_mV"))
         expected.add("reference_uA" if "reference" in groups else "bias_V")
@@ -158,11 +177,17 @@ def prepare(data, inputs, *, legacy=False):
                     or any(type(x) is not int or x not in (0, 1) for x in v.values())):
                 raise ValueError("Specify each logic input as a 0 or 1")
             continue
-        number(v, k, positive=k in ("supply_V", "reference_uA", "load_pF", "tap_kohm"))
+        number(v, k, positive=k in ("supply_V", "reference_uA", "load_pF", "tap_kohm")
+               or k.endswith(("_MHz", "_peak_mV")))
     voltages = [v for k, v in fixture.items() if k.endswith("_V") and not isinstance(v, dict)]
     if kind == "folded_cascode":
         voltages.extend(fixture["bias_V"].values())
-    if not mirror and not logic and not feedback:
+    if mixer:
+        if fixture["rf_MHz"] == fixture["lo_MHz"]:
+            raise ValueError("Use separate RF and LO tones to observe a nonzero IF")
+        for key, cm in (("rf", "common_mode_V"), ("lo", "lo_common_mode_V")):
+            voltages.extend(fixture[cm]+s*fixture[key+"_peak_mV"]*.0005 for s in (-1, 1))
+    elif not mirror and not logic and not feedback:
         for sign in (1, -1):
             voltages.append(fixture["common_mode_V"] + sign*fixture["differential_mV"]*.0005)
     if not all(0 <= v <= fixture["supply_V"] for v in voltages):
@@ -191,6 +216,7 @@ class Stage:
         self.roles, self.nets = layout["groups"], layout["nets"]
         self.side = 1 if layout.get("n_input", layout["topology"] != "nor2") else -1
         self.ops, self.items = [], {}
+        self.crossings = []
         self.compact = not legacy and "input_pair" in self.roles
         self.tag_sizes = tag_sizes
 
@@ -214,7 +240,7 @@ class Stage:
             return max(pitch(.125*(len(name)+2+len(self.size(name)))+.5) for name in names)
         return max(pitch(.15*max(len(name), len(self.size(name)))+.625) for name in names)
 
-    def mos(self, name, x, level, gate, caption=None):
+    def mos(self, name, x, level, gate, caption=None, *, below=False, above=False, show_fingers=False):
         d = self.rows[name]
         nf, m = d["fingers"], d["multiplier"]
         master = "n18" if d["type"] == "NMOS" else "p18"
@@ -228,9 +254,9 @@ class Stage:
         ax, y = self.at(x+side*.25, level)
         # A diode strap runs above an NMOS reference and below a PMOS
         # reference. Put its dimensions on the free side of the strap.
-        dy = -1.0625 if caption == -1 and self.side > 0 else 0
+        dy = -1.0625 if caption == -1 and self.side > 0 and not above else 0
         if self.compact:
-            caption = label(ax, y+(.375 if not dy else -.625), name+"  "+self.size(name),
+            caption = label(ax, y+(-.625 if below or dy else .375), name+"  "+self.size(name),
                             "lowerRight" if side < 0 else "lowerLeft", .125)
             if self.tag_sizes:
                 caption = (f'let((fig) fig={caption}\n'
@@ -238,8 +264,12 @@ class Stage:
                            '  dbReplaceProp(fig "vcsSizeText" "string" fig~>theLabel))')
             self.ops.append(caption)
             return
-        for offset, value in ((.59375, name), (.34375, self.size(name))):
-            self.ops.append(label(ax, y+offset+dy, value, "lowerRight" if side < 0 else "lowerLeft"))
+        size = self.size(name)
+        if show_fingers:
+            size = f"{d['total_width_um']/(nf*m):g}/{d['length_um']:g}  nf{nf} m{m}"
+        for offset, value in ((.59375, name), (.34375, size)):
+            self.ops.append(label(ax, y+offset+dy, value, "lowerRight" if side < 0 else "lowerLeft",
+                                  .11875 if show_fingers and offset == .34375 else .1375))
 
     def differential(self, layout):
         roles, nets = self.roles, self.nets
@@ -505,6 +535,8 @@ class Stage:
                      note(.625, .3125, "Total W/L in um", .125)]
 
     def mirror(self, layout):
+        if len(layout["outputs"]) > 1:
+            return self.mirror_bank(layout)
         ref, copy = self.roles["reference"][0], self.roles["copies"][0]
         gate, output, source = self.nets["gate"], layout["outputs"][0], self.nets["source"]
         half = max(1.75, self.margin([copy, ref]))
@@ -526,6 +558,40 @@ class Stage:
         self.ops += [note(.5, 6.375, "NMOS mirror" if self.side > 0 else "PMOS mirror", .1875),
                      note(mid+.5, 6.375, "Total W/L in um", .1375)]
 
+    def mirror_bank(self, layout):
+        """Keep the common gate beyond the drain stubs, with one tee per output."""
+        names = self.roles["reference"] + self.roles["copies"]
+        nets = [self.nets["gate"]] + layout["outputs"]
+        margin = max(1.75, self.margin(names))
+        lead = max(1.75, pitch(.125*max(map(len, nets))+.875))
+        x = lead+.5
+        columns = [x+i*(max(lead, margin)+margin+1) for i in range(len(names))]
+        taps = []
+        for i, (name, net, col) in enumerate(zip(names, nets, columns)):
+            sign = -1 if i else 1
+            self.mos(name, col, 0, sign)
+            self.wire((col, -.1875), (col, -1))
+            self.wire((col, .1875), (col, 1))
+            edge = col-sign*lead
+            self.port(net, edge, 1, "R0")
+            self.wire((edge, 1), (col, 1), net=net, at=(edge+.375*sign, 1), right=i > 0)
+            tap = col+sign*margin
+            self.wire((col+sign*.25, 0), (tap, 0), (tap, 1.875))
+            taps.append((tap, 1.875))
+        self.wire((x, 1), (x, 1.875), *taps)
+        # Feed between columns. A centred pin directly below the middle MOS
+        # would make an ambiguous four-way solder joint on odd-sized banks.
+        index = len(columns)//2
+        mid = (columns[index-1]+columns[index])/2
+        self.wire(*[(px, -1) for px in sorted(columns+[mid])])
+        source = self.nets["source"]
+        self.port(source, mid, -1.875, "R270" if self.side > 0 else "R90")
+        self.wire((mid, -1), (mid, -1.875), net=source, at=(mid, -1.625))
+        count = layout.get("unit_counts")
+        title = "Current mirror" if not count else "Matched units    "+" / ".join(map(str, count))
+        self.ops += [note(.5, 6.625, title, .1875),
+                     note(columns[-1]-1, 6.625, "Total W/L in um", .1375)]
+
 
 def symbol(ports, layout, bench=None):
     """Choose the symbol and its interface as one object, reused by the parent."""
@@ -534,7 +600,7 @@ def symbol(ports, layout, bench=None):
     logic = "ideal_table" in layout
     left = max(.875, pitch(max(map(len, signals))*.125+.375))
     # Put a sourced reference on the supply side. A sink stays by VSS.
-    top_ref = controls[0] if bench and "reference_uA" in bench and layout["n_input"] else None
+    top_ref = controls[0] if controls and bench and "reference_uA" in bench and layout["n_input"] else None
     folded = layout["topology"] == "folded_cascode"
     bottom = [] if mirror else [n for n in controls+[layout["vss"]] if n and n != top_ref]
     upper = [k for k in (top_ref, layout["vdd"]) if k]
@@ -582,12 +648,16 @@ def symbol(ports, layout, bench=None):
         if plus:
             line((x, y-.0875), (x, y+.0875))
 
+    def circle(x, y, radius):
+        ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
+            pt(x-radius, y-radius), pt(x+radius, y+radius)))
+
+    if layout["topology"] == "gilbert":
+        from mixer_views import multiplier
+        width, height = multiplier(layout, pitch, line, circle, text, connect, mark)
+        return finish_symbol(ops, pins, ports, width, height=height)
     center = (left+right)/2
     if logic:
-        def circle(x, y, radius):
-            ops.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
-                pt(x-radius, y-radius), pt(x+radius, y+radius)))
-
         entries, (x, y) = draw_outline(layout["topology"], left, line, circle)
         for key, point in zip(signals, entries):
             connect(key, 0, point[1], "left", point)
@@ -598,6 +668,40 @@ def symbol(ports, layout, bench=None):
                                         (layout["vss"], 0, 3-y, "down")):
             connect(key, x, height, side, (x, round(edge*160)/160))
             text(x+.125, 2.75 if height else .125, key, justify="lowerLeft")
+    elif mirror and len(outputs) > 1:
+        height = 1.75*len(outputs)+.75
+        mid = height/2
+        sign = 1 if layout["n_input"] else -1
+        src = layout["nets"]["source"]
+        connect(src, center, 0 if sign > 0 else height, "down" if sign > 0 else "up",
+                (center, mid-.625*sign))
+        text(center-.125, .3125 if sign > 0 else height-.3125, src, justify="lowerRight")
+        # Show the diode-connected reference and an independent current arrow at each drain.
+        level = mid+.625*sign
+        connect(signals[0], 0, level, "left", (left, level))
+        text(left/2, level+.1875, signals[0])
+        line((left, level), (left, mid+.375*sign), (left+.4375, mid+.375*sign),
+             (left+.4375, mid-.375*sign), (left, mid-.375*sign), (left, mid-.625*sign),
+             (center, mid-.625*sign))
+        line((left+.5625, mid+.375), (left+.5625, mid-.375))
+        line((left, level), (left+.875, level), (left+.875, mid), (left+.5625, mid))
+        counts = layout.get("unit_counts")
+        # The common source feeds the current symbols. The arrows point out
+        # of a PMOS source bank and into an NMOS sink bank.
+        spine = center+.375
+        line((center, mid-.625*sign), (spine, mid-.625*sign))
+        line((spine, 1.25), (spine, height-1.25))
+        for i, key in enumerate(outputs):
+            y = height-1.25-1.75*i
+            connect(key, width, y, "right", (right+.375, y))
+            text((width+right+.375)/2, y+.1875, key)
+            circle(right, y, .375)
+            line((spine, y), (right-.375, y))
+            line((right+.25*sign, y), (right-.25*sign, y))
+            line((right-.0625*sign, y-.125), (right-.25*sign, y), (right-.0625*sign, y+.125))
+            if counts:
+                text(right, y-.625, f"{counts[i+1]}/{counts[0]}", .125, "logical label")
+        return finish_symbol(ops, pins, ports, width, height=height)
     elif mirror:
         # A gate-drain strap on the reference branch is visible even when
         # the pin names are hidden. Use the same drawing for source and sink.
@@ -706,12 +810,19 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
     top_ref = next((n for n in layout["controls"] if pins[n]["side"] == "up"), None)
     supply_y = 8.75 if folded else (8.125 if top_ref else 7.875)
     x0, y0 = max(4.25, pitch(.125*max(map(len, signals))+3.25)), 3.5
+    mixer = layout["topology"] == "gilbert"
+    if mixer:
+        supply_y = y0+pins[supply]["xy"][1]+2.375
+        x0 = max(x0, 5.125)
+    bank = mirror and len(outputs) > 1
+    if bank:
+        supply_y = y0+1.75*len(outputs)+2.125
 
     if logic:
         # Leave room between the truth-table header and the supply return.
         table_end = 1.125+sum(column_width(key) for key in signals+outputs)
         x0 = max(x0, table_end+.5-pins[layout["vss"]]["xy"][0])
-    if not mirror and not logic and not feedback:
+    if not mirror and not logic and not feedback and not mixer:
         order = list(signals)
         if layout["nets"].get("noninverting") == signals[1]:
             order.reverse()
@@ -775,11 +886,11 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
                 ops.append(draw_wire([pos, (pos[0], pos[1]+.5)], supply, (pos[0], pos[1]+.25)))
             else:
                 # Keep the test supply return off the mirror's reference rail.
-                device("VSUP", "vdc", (2.5, 7.375), supply, gnd, vdc="{:.12g}".format(b["supply_V"]))
-                ops.append(draw_wire([(2.5, 7.375), (2.5, 7.875), (1.25, 7.875), pos],
-                                     supply, (1.5, 7.875)))
-                ground("V", (2.5, 7))
-                ops.append(note(3.125, 7.125, "Supply  {:g} V".format(b["supply_V"]), .15))
+                device("VSUP", "vdc", (2.5, supply_y-.5), supply, gnd, vdc="{:.12g}".format(b["supply_V"]))
+                ops.append(draw_wire([(2.5, supply_y-.5), (2.5, supply_y), (1.25, supply_y), pos],
+                                     supply, (1.5, supply_y)))
+                ground("V", (2.5, supply_y-.875))
+                ops.append(note(3.125, supply_y-.75, "Supply  {:g} V".format(b["supply_V"]), .15))
             start = (pos[0], pos[1]-.375)
             path = [start, (x, start[1]), (x, y)] if vertical else [start, (x, y)]
             ops.append(draw_wire(path, key, (start[0]+.5625, start[1])))
@@ -799,15 +910,21 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
     if layout["vss"]:
         ground("D", anchor(layout["vss"]), .625)
     if layout["vdd"]:
-        device("VSUP", "vdc", (1.25, 7.375), supply, gnd, vdc="{:.12g}".format(b["supply_V"]))
-        path = [(1.25, 7.375), (1.25, supply_y), (anchor(supply)[0], supply_y), anchor(supply)]
+        supply_pos = supply_y-.5 if mixer or bank else 7.375
+        device("VSUP", "vdc", (1.25, supply_pos), supply, gnd, vdc="{:.12g}".format(b["supply_V"]))
+        path = [(1.25, supply_pos), (1.25, supply_y), (anchor(supply)[0], supply_y), anchor(supply)]
         ops.append(draw_wire(path, supply, (2.625, supply_y)))
-        ground("V", (1.25, 7))
-        ops.append(note(2.125, 7.125, "Supply  {:g} V".format(b["supply_V"]), .15))
+        ground("V", (1.25, supply_pos-.375))
+        ops.append(note(2.125, supply_pos-.25, "Supply  {:g} V".format(b["supply_V"]), .15))
     if mirror:
         reference(signals[0])
     else:
-        for i, key in enumerate(signals[:1] if feedback else signals):
+        if mixer:
+            from mixer_views import drive_pair
+            for role, nets in (("rf", signals), ("lo", layout["nets"]["lo"])):
+                drive_pair(ops, b, role, nets, anchor, device, ground)
+        dc_inputs = signals[:1] if feedback else signals
+        for i, key in enumerate([] if mixer else dc_inputs):
             gain = 1-2*i
             volts = (b["input_V"] if feedback else b["drive"][key]*b["supply_V"] if logic else
                      b["common_mode_V"]+gain*b["differential_mV"]*.0005)
@@ -827,7 +944,7 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
             name = "VBIAS"+str(i+1)
             v = (b["bias_V"][key] if layout["topology"] == "folded_cascode"
                  else b["bias_V" if i == 0 else "load_bias_V"])
-            if folded and pins[key]["side"] == "up":
+            if (folded or mixer) and pins[key]["side"] == "up":
                 # Rotate the source only. Its ground still points down and
                 # the control wire leaves the actual pin in a straight line.
                 pos = (x, y+1.125)
@@ -860,7 +977,7 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
 
     for i, key in enumerate(outputs):
         x, y = anchor(key)
-        pos = (x+max(2.25, pitch(len(key)*.125+1)), y)
+        pos = (x+max(2.25, pitch((max(map(len, outputs)) if bank else len(key))*.125+1)), y)
         if "load_pF" in b:
             device("CL"+str(i+1), "cap", pos, key, gnd, c="{:.12g}p".format(b["load_pF"]))
             if logic and b["load_pF"] < 1:
@@ -879,6 +996,9 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
         close_loop(ops, items, feedback, anchor, unique, device, ground, layout, b, x0)
     elif logic:
         ops.extend(table(layout, b["drive"], 1.125, 3.25, label))
+    elif mixer:
+        from mixer_views import conditions
+        conditions(ops, b, outputs, out, anchor(signals[0])[1], anchor(layout["nets"]["lo"][0])[0])
     elif not mirror:
         ops.append(note(1, 3.1875, "VCM = {:g} mV".format(b["common_mode_V"]*1000), .1375))
         ops.append(note(1, 2.8125, difference, .1375))
@@ -907,15 +1027,22 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
     if legacy and layout["topology"] in ("two_stage", "folded_cascode"):
         raise ValueError("No such drawing in the previous format")
     stage = Stage(data, layout, pdk, legacy=legacy, tag_sizes=tag_sizes)
-    if "ideal_table" in layout:
+    if layout["topology"] == "self_bias":
+        from self_bias_views import bias_views
+        artwork, pins, bench, items = bias_views(stage, layout)
+    elif "ideal_table" in layout:
         draw_gate(stage, layout, note)
     elif layout["topology"] == "current_mirror":
         stage.mirror(layout)
     elif layout["topology"] == "folded_cascode":
         stage.folded(layout)
+    elif layout["topology"] == "gilbert":
+        from mixer_views import switching_quad
+        switching_quad(stage, pitch, label)
     else:
         stage.differential(layout)
-    artwork, pins = symbol(data["ports"], layout, data["bench"] if stage.compact else None)
+    if layout["topology"] != "self_bias":
+        artwork, pins = symbol(data["ports"], layout, data["bench"] if stage.compact else None)
     tap, auxiliary, calls = {}, [], ""
     if "select" in data["bench"]:
         from pga_views import divider
@@ -925,7 +1052,7 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         from ldo_views import regulator
         reg, auxiliary, bench, items = regulator(data, layout, pins, pdk)
         calls = "regCore() regSymbol() "
-    else:
+    elif layout["topology"] != "self_bias":
         bench, items = testbench(data, layout, pins, compact=stage.compact, feedback=tap)
     views = ((CORE, "schematic"), (CORE, "symbol"), (TB, "schematic"))
     if tap:
@@ -941,6 +1068,8 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         extra.append((HERE/"refresh_sizes.il").read_text(encoding="utf-8"))
     if effective:
         keys = '\'("fw" "w" "l" "fingers" "m")'
+        if layout["topology"] == "self_bias":
+            keys = 'if(member(ii~>cellName \'("n18" "p18")) '+keys+' \'("r" "segW" "segL" "m" "segments"))'
         if "compensation" in layout["groups"] or "regulator" in layout:
             keys = 'if(equal(ii~>cellName "mim2") \'("w" "l" "m" "c") '+keys+')'
         reader = (HERE/"effective.il").read_text(encoding="utf-8")
@@ -971,6 +1100,8 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         unless(errset(stageBuild() t) exit(3))
         exit(0)"""])
     expected = dict(plan=layout, pins=pins, ports=data["ports"], devices=stage.items, bench=items)
+    if stage.crossings:
+        expected["crossings"] = stage.crossings
     if tap:
         expected["feedback"] = tap
     if "regulator" in layout:

@@ -12,7 +12,7 @@ description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF �
 | 当前任务 | 第一份资料 | 做到哪一步再继续读 |
 |---|---|---|
 | 从需求或论文设计 | [需求和工程搭建的阶段](references/paper-reproduction.md) | 查实际 PDK、端序、CDF 和 gm/ID 时读[电气与器件表征](references/electrical.md)，补辅助模块时读[工程电路](references/engineering-circuits.md)。 |
-| 选尺寸、迁移工艺 | [器件表征](references/electrical.md#初用工艺时先做器件表征) | 分别按[偏置设计](references/bias-design.md)与[片内尺寸预算](references/physical-sizing.md)查当前器件。 |
+| 选器件、定尺寸、迁移工艺 | [器件表征](references/electrical.md#初用工艺时先做器件表征) | 按[负载与余量](references/physical-sizing.md#按负载选择器件)选择匹配单元。偏置看[断电重启](../../examples/smic18-mos-stages/BIAS.md)，开关负载看[双向电流](../../examples/smic18-mos-stages/REFERENCE.md)。 |
 | 定位失败或优化 | [优化方法](references/optimization.md) | 固定基线与测试条件，再用[案例索引](references/case-index.md)查相同拓扑。确需排错时，按现象查[经验条目](references/lessons.md)。 |
 | 新建或整理 schematic/symbol | [virtuoso-schematic Skill](../virtuoso-schematic/SKILL.md) | 选择功能模板，在保存后的实际父级检查布线和图面。 |
 | 跑前仿与核对证据 | [仿真与测量定义](references/simulation.md) | 从 [命令索引](../../docs/TOOLS.md) 定位需要的复算、扫角或只读回读。 |

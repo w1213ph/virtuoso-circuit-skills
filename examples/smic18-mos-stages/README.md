@@ -1,5 +1,7 @@
 # 从四端 MOS 连接表画到测试台
 
+从需求出发，可先看[片内自启动电流源](BIAS.md)怎样选电阻、定尺寸、验证掉电重启，或看[九管缓冲器](REFERENCE.md)为何能驱动静态负载却带不动实际开关阵列。
+
 已经知道器件、尺寸和接法时，用同一张表生成晶体管级原理图、功能 symbol 和实际挂载它的测试台。下面的图直接从保存后的 Virtuoso 视图导出。所有原图均可点开。
 
 从仓库根目录试画一张图。只装 Python 就能查看 `drawing.json` 和 `build.il`。要生成可编辑的 OA 视图，按[原生建库步骤](#先出绘图脚本)提供本地工艺入口并换用新目录。
@@ -69,6 +71,29 @@ python "$case_dir/draw_stage.py" --verify work/ldo-native --ldo-decks work/ldo-t
 
 换用自己的表时，外层 `devices` 保留六管 PMOS 输入、镜像偏置的误差放大器，`regulator.devices` 填直驱 PMOS、偏置电阻、上下分压电阻与实际补偿。通过端子识别各支路，自动把参考排在反馈上方。可省去 RZ 直连一只 MIM，或同时省去 RZ、CC。生成器不替其他功率级或带缓冲结构补接电路。
 
+## 双平衡混频器
+
+![九管 Gilbert 核心，左右各一条射频跨导支路，各接两只本振开关，交叉汇入两个负载](gilbert-n-core.png)
+
+从 [RF 输入对](gilbert-n.json)的两个漏端往上看。每端各带两只共源开关。LOP 电压较高时，外侧 NMOS 把 RFP 支路接到 IFN，RFN 支路接到 IFP。LON 较高时两支交换。中间两条 IF 线在无点处交叉，靠外侧的实心点才是分支。[乘号 symbol](gilbert-n-symbol.png) 与[实际测试台](gilbert-n-bench.png)同时标出 RF、LO 和 IF 的差分方向。
+
+```sh
+d=examples/smic18-mos-stages
+python "$d/draw_stage.py" "$d/gilbert-n.json" --inputs RFP RFN LOP LON --out work/mix --cds-lib /path/to/site/cds.lib
+python "$d/draw_stage.py" --verify work/mix --decks work/mix-tran
+```
+
+省略 `--cds-lib` 可先出草稿。要实测，建好原生库后，在 `work/mix-tran/models.scs` 写入本机 SMIC18 的 TT 模型引用。确认分析范围，运行下列命令。最后一个参数指向实际生成的 PSF ASCII 文件。
+
+```sh
+(cd work/mix-tran && spectre -64 +mt=1 conversion.scs -format psfascii -raw psf +log spectre.out)
+python "$d/draw_stage.py" --verify work/mix --psf work/mix-tran/psf/tran.tran.tran > work/mix-tran/result.json
+```
+
+`--inputs` 按 RF+、RF−、LO+、LO− 排列。`rf_peak_mV` 和 `lo_peak_mV` 是差分峰值，两侧正弦源各取一半，符号相反。程序从实际连接推导输出顺序。换成 PMOS 输入和开关时，高电位一侧关断，导通路径随之改变。此例只处理一只尾管、两只输入管、四只换向管和两只互补二极管负载。
+
+测试台用 11 MHz 和 10 MHz。分析保留父级 SI，先等两个公共周期，再取四个完整周期，核对四路输入波形并提取差频与和频。打开 `result.json`，先看 `output_order` 和有符号的 `if_cos_mV`，再看差频与 RF 的差分电压峰值比 `conversion_dB`。更换频点后先排除与输入、谐波或其他混频产物重合的情况。检查[反接本振的实测](../../docs/VALIDATION.md#双平衡混频器的极性)时固定物理输出顺序。
+
 ## 哪个输入是正端
 
 先看五管 OTA。左侧 M1 的漏端接到 M3 的栅漏短接点 `SENSE`，电流镜由左向右复制电流，右支路才引出 `Y`。A 升高、B 降低时，左支路电流增大，右侧上拉增强、下拉减弱。因此在正常放大区，A 对 Y 同相。
@@ -85,6 +110,11 @@ python "$case_dir/draw_stage.py" --verify work/ldo-native --ldo-decks work/ldo-t
 | [六管 PMOS 输入](six-p.json) | 找出参考管 M6，沿尾镜和左侧的感测支路判断 B 的极性 | [电路](six-p-core.png) · [symbol](six-p-symbol.png) · [测试台](six-p-bench.png) |
 | [双输出差分级](dual-n.json) | 两个漏端各带 1 pF。`VBIAS` 控制尾管，`VLOAD` 控制上方负载 | [电路](dual-n-core.png) · [symbol](dual-n-symbol.png) · [测试台](dual-n-bench.png) |
 | [PMOS 电流镜](mirror-p.json) | 找到参考支路栅漏短接处。参考源从 `IREF` 抽取电流，输出电压由测试台固定 | [电路](mirror-p-core.png) · [symbol](mirror-p-symbol.png) · [测试台](mirror-p-bench.png) |
+| [三输出电流镜](mirror-bank.json) | 以栅漏短接辨认参考，等尺寸单元按数量排列，分别引出每一路电流 | [电路](mirror-bank-core.png) · [symbol](mirror-bank-symbol.png) · [测试台](mirror-bank-bench.png) |
+
+多路偏置可直接运行 `python examples/smic18-mos-stages/draw_stage.py examples/smic18-mos-stages/mirror-bank.json --out work/bank`。每个输出使用独立漏网。每单元 L = 1 µm，两指各宽 2 µm。JSON 的 `total_width_um` 含倍率，四倍支路填 16。原生有效 CDF 和 SI 回读 W = 4 µm、nf = 2、m = 4。符号箭头表示源出或吸入，数字表示相对参考的单元数。单元几何不一致时省略倍率标注。
+
+TT、27 °C、1.8 V，参考支路由测试台抽取 5 µA。把三个漏端都钳在 0.9 V，实测流入各钳位源的电流为 5.080、10.160、20.320 µA。改为 0.3 V 后，每单元为 5.238 µA。比例接近 1∶2∶4 仍会有绝对误差。换到真实负载后，应比较参考管和输出管的漏压、饱和余量和随机失配。这里只验证标称模型，未验证阵列匹配。
 
 ## 怎样读双输出的正负号
 

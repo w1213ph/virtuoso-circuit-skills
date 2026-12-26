@@ -11,7 +11,9 @@
 | 跨工艺 ADC 偏置 | SKY130 / GF180，Xschem 与 ngspice | [跨工艺偏置](../../../examples/cross-pdk-current-mirror/README.md) |
 | ADC 偏置电流镜 | SKY130，Xschem 与 ngspice | [SKY130 电流镜](../../../examples/sky130-current-mirror/README.md) |
 | ADC 偏置电流镜 | SMIC18，Virtuoso 与 Maestro | [SMIC18 偏置电流镜](../../../examples/smic18-bias-mirror/README.md) |
+| 自启动、温度跟踪与多路偏置 | SMIC18，Virtuoso 与 Spectre | [从 10 µA 需求到故障对照](../../../examples/smic18-mos-stages/BIAS.md) |
 | 电流镜、差分级、镜像负载与折叠共源共栅 OTA、两级放大器、两档 PGA、静态控制门 | SMIC18，按连接绘图，可选分压反馈夹具 | [可换输入的 MOS 级](../../../examples/smic18-mos-stages/README.md) |
+| Gilbert 混频器、差分本振、IF 极性 | SMIC18，四端连接推导换向支路，真实正弦台和变频复测 | [双平衡混频器](../../../examples/smic18-mos-stages/README.md#双平衡混频器) |
 | 两级全差分 OTA | SMIC18，Virtuoso 与 Maestro | [全差分 OTA](../../../examples/smic18-ota-sizing/README.md) |
 | 六管 OTA 图面示例 | 55 nm，原生 Virtuoso 图面 | [六管 OTA](../../../examples/engineering-ota/README.md) |
 | ADC 采样驱动器 | SKY130，Xschem 与 ngspice | [采样驱动器](../../../examples/sky130-adc-driver/README.md) · [规格与通过／超限复算](../../../examples/sky130-adc-driver/pipeline-replay/README.md) · [宽输入改型](../../../examples/sky130-adc-driver/wide-input/README.md) |

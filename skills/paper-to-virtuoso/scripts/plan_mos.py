@@ -13,6 +13,8 @@ MASTERS = {"n18": "NMOS", "n18_ckt": "NMOS", "p18": "PMOS", "p18_ckt": "PMOS"}
 
 def components(data, masters=None):
     """Read a topology.json or a saved schematic snapshot. Never guess unrecognised masters."""
+    if isinstance(data, dict) and "resistors" in data:
+        raise ValueError("Use plan() to keep the series bias network")
     if not isinstance(data, dict) or not isinstance(data.get("devices", data.get("instances")), list):
         raise ValueError("Expected a device list or a saved schematic")
     rows = []
@@ -127,8 +129,82 @@ def logic_plan(rows, inputs):
     return dict(topology=kind, groups=groups, nets=nets, columns=columns, ideal_table=table)
 
 
+def self_bias(rows, strips):
+    """Follow a complementary mirror loop, then its independent output and start branches."""
+    def one(nodes, role):
+        items = list(nodes)
+        if len(items) != 1:
+            raise ValueError("Need one unambiguous " + role + " in a self-biased mirror")
+        return items[0]
+
+    remaining = set(rows)
+    def take(kind, role, **nets):
+        item = one((m for m in remaining if m.kind == kind and
+                    all(getattr(m, k) == v for k, v in nets.items())), role)
+        remaining.remove(item)
+        return item
+
+    high, low = (one({r.b for r in rows if r.kind == k}, k + " bulk")
+                 for k in ("PMOS", "NMOS"))
+    p, n = (one((r for r in rows if r.kind == k and r.g == r.d and r.s == rail),
+                k + " diode") for k, rail in (("PMOS", high), ("NMOS", low)))
+    remaining.difference_update((p, n))
+    copy = take("PMOS", "mirror load", g=p.g, d=n.d, s=high)
+    wide = take("NMOS", "degenerated branch", g=n.g, d=p.d)
+    node, path = wide.s, []
+    internal = {p.g, n.g, high, low}
+    if len(internal) != 4 or node in internal:
+        raise ValueError("Check self-bias rails and branch nodes")
+    chain = dict(strips)
+    while node != low:
+        if node in internal:
+            raise ValueError("Resistor chain revisits a mirror node")
+        internal.add(node)
+        name = one((k for k, terms in chain.items() if terms["PLUS"] == node), "oriented series strip")
+        path.append(name)
+        node = chain.pop(name)["MINUS"]
+    if chain or any(m.d in internal - {p.g, n.g} or m.g in internal - {p.g, n.g} or
+                    m.s not in (high, low) for m in remaining):
+        raise ValueError("Unsupported tap or load in the reference path")
+    groups = dict(p_reference=[p.name], n_reference=[n.name], load=[copy.name],
+                  degenerated=[wide.name], degeneration=path)
+    nets = dict(vdd=high, vss=low, p_gate=p.g, n_gate=n.g)
+    if any(m.d == p.g for m in remaining):
+        kick = take("NMOS", "startup pull-down", d=p.g, s=low)
+        if kick.g in internal:
+            raise ValueError("Startup control must be separate")
+        internal.add(kick.g)
+        sensors = [take(kind, "startup sense leg", d=kick.g, g=n.g, s=rail)
+                   for kind, rail in (("PMOS", high), ("NMOS", low))]
+        groups["startup"] = [sensors[0].name, sensors[1].name, kick.name]
+        nets["start"] = kick.g
+    copies = sorted(remaining, key=lambda r: (r.kind == "NMOS", r.d, r.name))
+    for r in copies:
+        if r.d in internal or (r.g, r.s) != ((p.g, high) if r.kind == "PMOS" else (n.g, low)):
+            raise ValueError("Unrecognised bias branch " + r.name)
+    outputs = [r.d for r in copies]
+    if not outputs or len(set(outputs)) != len(outputs):
+        raise ValueError("Use distinct external mirror outputs")
+    groups["source"] = [r.name for r in copies if r.kind == "PMOS"]
+    groups["sink"] = [r.name for r in copies if r.kind == "NMOS"]
+    return dict(topology="self_bias", signals=[], groups=groups, nets=nets, outputs=outputs)
+
+
 def plan(data, inputs=None, *, masters=None, legacy=False):
     """Keep drive order independent of the side feeding the next stage."""
+    if isinstance(data, dict) and "resistors" in data:
+        if inputs is not None or not isinstance(data["resistors"], list):
+            raise ValueError("Self bias takes a resistor list and no external gate drive")
+        rows = devices({k: v for k, v in data.items() if k != "resistors"}, masters)
+        edges = {}
+        names = {m.name for m in rows}
+        for r in data["resistors"]:
+            name, terms = r["instance"], r["terminals"]
+            if (not isinstance(name, str) or not name or name in names or name in edges or
+                    set(terms) != {"PLUS", "MINUS"} or not all(isinstance(v, str) and v for v in terms.values())):
+                raise ValueError("Invalid or duplicate reference resistor")
+            edges[name] = terms
+        return self_bias(rows, edges)
     rows, plate = components(data, masters)
     if plate and inputs is None:
         raise ValueError("Supply --inputs with the two gate nets in bench order")
@@ -161,7 +237,12 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
 
             stack = ("input_pair", "loads", "latch_n", "latch_p")
             precharge = ("internal_reset", "output_reset")
-            if kind == "folded_cascode":
+            if kind == "gilbert":
+                # Two source-sharing switch pairs. The inner drains feed opposite outputs.
+                columns = [[names["loads"][0], names["outer"][0]], side(0, ("inner", "input_pair")),
+                           names["tail"], side(1, ("inner", "input_pair")),
+                           [names["outer"][1], names["loads"][1]]]
+            elif kind == "folded_cascode":
                 i = nodes["branch"].index(nodes["mirror_gate"])
                 outer = ("feed", "fold", "return_cascode", "mirror")
                 columns = [side(i, outer), [names["input_pair"][i]], names["tail"],
@@ -189,9 +270,10 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
         return finish("current_mirror", {"reference": [ref], "copies": outputs},
                       dict(gate=ref.g, source=ref.s, drains=[m.d for m in outputs]))
 
-    if (not isinstance(inputs, (list, tuple)) or len(inputs) != 2
-            or any(not isinstance(n, str) or not n.strip() for n in inputs) or inputs[0] == inputs[1]):
-        raise ValueError("Specify two distinct input nets")
+    if (not isinstance(inputs, (list, tuple)) or len(inputs) not in (2, 4)
+            or any(not isinstance(n, str) or not n.strip() for n in inputs) or len(set(inputs)) != len(inputs)):
+        raise ValueError("Specify two distinct inputs, or RF+, RF-, LO+, LO- for a mixer")
+    inputs, lo = inputs[:2], inputs[2:]
     pair = [one((m for m in rows if m.g == gate), "input device for " + gate) for gate in inputs]
     left, right = pair
     if (left.kind, left.s, left.b) != (right.kind, right.s, right.b) or left.d == right.d:
@@ -202,6 +284,30 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
         raise ValueError("Aliased differential stage nets")
     groups = dict(input_pair=pair, tail=[tail])
     nets = dict(inputs=list(inputs), internal=internal, common=left.s, control=tail.g, supply=tail.s)
+    if lo:
+        # Call the first LO gate's devices outer. Its complement must
+        # exchange both drains, independent of switch polarity.
+        def switches(gate):
+            return [one((r for r in rows if r.s == node and r.g == gate and
+                         (r.kind, r.b) == (left.kind, left.b)), "switch from "+node+" at "+gate)
+                    for node in internal]
+
+        outer, inner = map(switches, lo)
+        drains = [r.d for r in outer]
+        if drains[0] == drains[1] or [r.d for r in inner] != drains[::-1]:
+            raise ValueError("LO must exchange the two RF branches at distinct output drains")
+        loads = [one((r for r in rows if r.kind != left.kind and r.d == r.g == out),
+                     "diode-connected load at "+out) for out in drains]
+        rail = loads[0].s
+        if (any(r.s != rail or r.b != rail for r in loads) or tail.s != tail.b or
+                len(set([*inputs, *lo, *internal, *drains, rail, left.s, tail.g, tail.s])) != 12):
+            raise ValueError("Check distinct mixer nodes and body rails")
+        groups.update(outer=outer, inner=inner, loads=loads)
+        # A positive RF increment lowers its conducting drain. For LO+ > LO-,
+        # the outer NMOS switches or the inner PMOS switches conduct.
+        outputs = drains[::-1] if left.kind == "NMOS" else drains
+        nets.update(lo=list(lo), load_supply=rail, drains=drains, outputs=outputs)
+        return finish("gilbert", groups, nets)
     if len(rows) == 3:
         return finish("differential_pair", groups, nets)
     opposite = [m for m in rows if m.kind != left.kind]
@@ -323,7 +429,7 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("circuit", type=Path, help="MOS topology JSON or saved schematic snapshot")
-    p.add_argument("--inputs", nargs="+", metavar="NET", help="Gate nets in bench order. Omit for a mirror")
+    p.add_argument("--inputs", nargs="+", metavar="NET", help="Gate nets in bench order. Use RF+ RF- LO+ LO- for a mixer. Omit for a mirror")
     p.add_argument("--masters", type=Path, help='JSON map from cell names to "NMOS" or "PMOS"')
     args = p.parse_args()
     try:

@@ -12,14 +12,15 @@ sys.path.insert(0, str(STAGES))
 from stage_views import SHARED, SKILL, emit, finish_symbol
 from schematic import q, pt, draw_wire, note, pin, place, view_procedure
 from gate_views import draw_outline
-from straight_routes import facing_bank, facing_origin, series_order, series_rows
+from straight_routes import cross_coupled_returns, facing_bank, facing_origin, mirrored_pair, series_order, series_rows
 
 
 DELTA = dict(left=(-1, 0), right=(1, 0), up=(0, 1), down=(0, -1))
 ORIENT = dict(left="R0", right="R0", up="R270", down="R90")
 
 
-LOGIC_SHAPE = {"INV2": "INV", "INV4": "INV", "NAND3X": "NAND"}
+LOGIC_SHAPE = {"INV2": "INV", "INV4": "INV", "START": "INV", "PLATE": "INV", "NAND3X": "NAND", "LAST": "NAND",
+               "XHOLD": "STORE", "FINE": "TAP"}
 
 
 def symbol(key, cell):
@@ -72,7 +73,14 @@ def symbol(key, cell):
         line((left, .625), (right, .625), (right, height-.625), (left, height-.625), (left, .625))
         terminal("VDD", "up", width-1.25)
         terminal("VSS", "down", width-1.25)
-        terminal("SB", "up", 1.625)
+        coupled = store and "PEER" in cell.ports
+        if coupled:
+            # The precharge and opposite-side restore PMOS both turn on low.
+            for name, x in (("SB", 1.625), ("PEER", 2.5)):
+                terminal(name, "up", x, (x, height-.375))
+                circle(x, height-.5, .125)
+        else:
+            terminal("SB", "up", 1.625)
         if store:
             terminal("EN", "left", 2.625)
             terminal("SET", "left", 1.375)
@@ -88,7 +96,8 @@ def symbol(key, cell):
             terminal("STEP", "right", 3.75)
             line((1.375, 3.75), (4.125, 3.75))
             line((3.8125, 4), (4.125, 3.75), (3.8125, 3.5))
-            label(2.75, 2.875, "LSB" if key == "LSB" else "BIT", size=.2125)
+            title = "FINE" if cell.name.endswith("_FINE") else ("LSB" if key == "LSB" else "BIT")
+            label(2.75, 2.875, title, size=.2125)
             for y, side in ((2.625, "P"), (1.5, "N")):
                 terminal("D"+side, "left", y)
                 if key == "TAP":
@@ -157,10 +166,12 @@ def symbol(key, cell):
             if "SAMP" in cell.ports:
                 terminal("SAMP", "up", 1.5 if straps else 2)
                 terminal("VDD", "up", 4.5 if straps else 8)
+                if "VCAL" in cell.ports:
+                    terminal("VCAL", "up", 5.625)
                 for n in straps:
                     bit = int(n[1:-1])
                     terminal(n, "up", 1.5+.875*BITS.index(bit))
-                label(5, 2.75, "MIM    /    4 + 3 + 2")
+                label(5, 2.75, "4 + 3 + 2 MIM    /    0.5 LSB trim" if "CTRIM" in cell.parts else "MIM    /    4 + 3 + 2")
                 line((left+.25, 1.875), (1.375, 1.875), (1.375, 2.1875), (4.4375, 2.1875))
                 line((4.6875, 2.1875), (7.0625, 2.1875))
                 line((7.3125, 2.1875), (8.5, 2.1875))
@@ -194,6 +205,8 @@ def symbol(key, cell):
             side("left", [("VIP", 5.5), ("VIN", 4.5), ("SAMP", 3), ("VB", 1.75)])
             side("right", [(n, 6.5-.5*i) for i, n in enumerate([*DATA, "DONE"])])
             terminal("REF", "up", 2)
+            if "VCAL" in cell.ports:
+                terminal("VCAL", "up", 3.625)
             label(3.375, 6.4375, "10-bit SAR", size=.275)
             line((1.875, 4), (1.875, 6), (3.5, 5), (1.875, 4))
             for y in (5.5, 4.5):
@@ -287,13 +300,17 @@ class Sheet:
             orient = "R180"
         self.ops.append(pin(name, xy, orient, self.cell.ports))
 
-    def follow(self, end, inst, pin_name, gap):
+    def follow(self, end, inst, pin_name, gap, *, mirror=False):
         anchor, side, net = self.ends[end]
         kind, nodes, _ = self.cell.parts[inst]
         if dict(zip(self.cells[kind].ports, nodes))[pin_name] != net:
             raise ValueError("Not on the same signal path")
-        point = facing_origin(anchor, side, self.symbols[kind][pin_name], gap)
-        return self.put(inst, *point)
+        pin = self.symbols[kind][pin_name]
+        if mirror:
+            x, y = pin["xy"]
+            pin = dict(xy=(-x, y), side={"left": "right", "right": "left"}[pin["side"]])
+        point = facing_origin(anchor, side, pin, gap)
+        return self.put(inst, *point, "MY" if mirror else "R0")
 
     def path(self, *points, label=None, at=None, align="lowerLeft"):
         pts, nets = [], set()
@@ -446,10 +463,16 @@ def logic(key, s):
         s.text(15, 12.625, "Enable one discharge path", .21875)
 
 
-def comparator(s):
+def comparator(s, legacy=False):
     s.text(-1, 14.25, "PMOS input comparator", .225)
     s.text(12.25, 14.25, "CLKC high   /   reset")
     s.put("MB", 9, 13).put("M7", 9, 11)
+    if not legacy:
+        s.stub("MB.S", .875, True)
+        s.text(1, 10.75, "TP > TN", .1875)
+        s.text(1, 10.25, "OP high   ON low")
+        s.text(15, 10.75, "TN > TP", .1875)
+        s.text(15, 10.25, "ON high   OP low")
     s.path("MB.D", "M7.S", label=True, at=(9, 12))
     s.path("M7.D", (9, 9.75), label=True, at=(9, 10.125))
     s.put("M1", 6, 8.75).put("M2", 12, 8.75, "MY")
@@ -459,17 +482,22 @@ def comparator(s):
         x, r, col = 9-3*a, 9-6*a, 9-9*a
         inp, cross, reset = ("M"+str(n+i) for n in (1, 3, 5))
         s.put(cross, x, 4, "MY" if not i else "R0")
+        if not legacy and not i:
+            s.stub(cross+".S", .875, True)
         s.put(reset, r, 4, "R0" if not i else "MY")
         s.path(inp+".D", cross+".D", label=True, at=(x, 7.5))
         gate, out = pair(s, tag, col, 6.5, not i)
         s.path(reset+".D", (r, 6.5), gate)
         tap(s, inp+".D", (r, 6.5), (x, 6.5), label=False)
-        tap(s, "MP"+tag+".D", out, (col-a*1.75, 6.5), "left" if not i else "right")
+        # At fit-to-window the inverter's short gap can make the input strap
+        # look continuous with the output. Take the output from a separate tee.
+        level = out[1] if legacy else out[1]-.4375
+        tap(s, "MP"+tag+".D", (col, level), (col-a*1.75, level), "left" if not i else "right")
         dx = x+1.25*a
         y = 5.75-.875*i
         s.path(cross+".G", (dx, 4), (dx, y), (18-x, y))
     s.put("XVAL", 7, -.625)
-    s.text(12.875, .75, "VALID starts the next bit")
+    s.text(12.875, .75, "VALID starts the next bit" if legacy else "Either output low sets VALID")
 
 
 def boot(s):
@@ -501,7 +529,37 @@ def boot(s):
     s.text(17.875, 1.25, "Sample path", .15625)
 
 
+def switch_pair(s):
+    # Derive the mirror axis from the clock output and actual child anchors.
+    clock, = (k for k, (kind, _, _) in s.cell.parts.items() if kind == "INV")
+    s.put(clock, 0, 4)
+    out = clock+".Y"
+    (x, y), _, phase = s.ends[out]
+    center = (x+4, y)
+    paths = {}
+    for name, (kind, nets, _) in s.cell.parts.items():
+        if name == clock:
+            continue
+        pins = s.symbols[kind]
+        by_pin = dict(zip(s.cells[kind].ports, nets))
+        paths[name] = [(pins[k]["xy"], pins[k]["side"], by_pin[k]) for k in ("VIN", "VT", "SB")]
+    if any(p[-1][-1] != phase for p in paths.values()):
+        raise ValueError("The clock inverter must drive both switches")
+    for inst, placement in mirrored_pair(paths, "VIP", center, 3).items():
+        s.put(inst, *placement)
+        for pin, dx in ((".VIN", -1), (".VT", 1)):
+            (u, v), side, signal = s.ends[inst+pin]
+            target = (u+2*dx, v)
+            s.path(inst+pin, target, label=True, at=(u+dx-.25, v))
+            s.port(signal, target, side)
+        s.path(inst+".SB", center)
+    s.path(out, center, label=True, at=(x+1, y))
+    s.text(0, 11.875, "Differential sampler    /    bootstrapped switches", .21875)
+
+
 def sampler(s):
+    if "CFP" not in s.cell.parts:
+        return switch_pair(s)
     s.put("XCK", -2.75, 5.5)
     for tag, y in (("P", 11), ("N", 3)):
         s.put("XSW"+tag, 6, y-1.75)
@@ -560,9 +618,20 @@ def preset_switch(s, tag, x):
     s.stub(hold+".G", 1.25)
 
 
+def trim_caption(s, tag, plate, x):
+    """Read the actual control strap and precharge legs, including their finger counts."""
+    select = s.cell.parts["XTR"+tag][1][1]
+    s.text(x-1.5, .6875, f"{select} / {plate}", .2)
+    for kind, y in (("P", .0625), ("N", -.4375)):
+        width, _, nf = s.cell.parts["MI"+kind+tag][2]
+        s.text(x-1.5, y, f"{kind}  {nf} x {width/nf:g} um", .16875)
+
+
 def split_array(s):
     """One continuous signal path through two series capacitors. Precharge from above."""
     x, y, pitch = 2.5, 8.375, 3.875
+    recovery = s.cell.parts["MP8"][2][0] == s.cell.parts["MP9"][2][0]
+    trim = "CTRIM" in s.cell.parts
     start = (.25, y)
     s.port("TP", start, "left")
     s.put("XRB", 5, 11)
@@ -574,7 +643,8 @@ def split_array(s):
             bridge, switch = "CB"+str(i), "MR"+str(i)
             s.put(bridge, x-.5, y, "R90")
             s.path(bridge+".PLUS", start, label=True, at=(x-2, y))
-            s.text(x-1.5, y+1.375, "Bridge  %d / %d" % (2**len(group), 2**len(group)-1))
+            units = 8 if trim and bridge == "CB2" else 2**len(group)
+            s.text(x-1.5, y+1.375, "Bridge  %d / %d" % (units, units-1))
             start = bridge+".MINUS"
             x += 3
             # Give the precharge tap its own T. Two opposite stubs can merge
@@ -589,24 +659,52 @@ def split_array(s):
         s.text(x+(2.5 if i else 6), 10.625, "Bits %d ... %d" % (group[0], group[-1]), .225)
         for b in group:
             tag = str(b)
-            preset = "XTR"+tag in s.cell.parts
+            preset = "XTR"+tag in s.cell.parts and not (trim and b == 3)
             if preset:
                 preset_switch(s, tag, x)
+                if trim:
+                    trim_caption(s, tag, "B"+tag, x)
             else:
                 a, out = pair(s, tag, x, 3.25)
-                tap(s, "MP"+tag+".G", a, (x-2.25, 3.25), "left")
+                tap(s, "MP"+tag+".G", a, (x-(1.875 if recovery else 2.25), 3.25), "left")
                 s.put("C"+tag, x, 7.25)
-                s.path("C"+tag+".MINUS", (x, 5.875), (x+1.375, 5.875), (x+1.375, 3.25), out,
+                # A collinear output and the next gate can look shorted at fit-to-window.
+                if recovery:
+                    out = (x, 3.6875)
+                    s.text(x-1.125, .6875, "G"+tag+"    /    B"+tag, .21875)
+                    for part, level in (("P", .0625), ("N", -.4375)):
+                        width, _, nf = s.cell.parts["M"+part+tag][2]
+                        s.text(x-1.125, level, f"{part}   {nf} x {width/nf:g} um", .1875)
+                s.path("C"+tag+".MINUS", (x, 5.875), (x+1.375, 5.875), (x+1.375, out[1]), out,
                        label=True, at=(x+1.375, 4.75))
             s.path("C"+tag+".PLUS", (x, y))
             s.text(x+.375, 8.875, "%d U" % s.cell.parts["C"+tag][2][-1], .18125)
             x += 6.75 if preset else pitch
+    if trim:
+        s.put("CTRIM", x, 7.25)
+        s.path("CTRIM.PLUS", (x, y))
+        s.text(x-.625, 9, "1 U   trim")
+        s.put("MIP3", x, 4.25, "MY").put("MIN3", x, 2.25, "MY")
+        s.path("MIP3.D", "MIN3.D")
+        s.path("CTRIM.MINUS", (x-1.375, 6.875), (x-1.375, 3.25), (x, 3.25),
+               label=True, at=(x-1.375, 5))
+        s.put("XTR3", x-3.625, -4.375)
+        s.path("XTR3.Y", (x+1.25, s.ends["XTR3.Y"][0][1]), (x+1.25, 4.25), "MIP3.G",
+               label=True, at=(x+1.25, .25))
+        s.path("MIN3.G", (x+1.25, 2.25))
+        trim_caption(s, "3", "BT", x)
+        x += pitch
     s.put("CFIX", x, 7.25)
     s.path("CFIX.PLUS", (x, y), start, label=True, at=(x-1.75, y))
     s.text(x-.625, 9, "1 U   fixed")
     if "K1B" in s.cell.ports:
         s.text(2, -1.875, "Offset preset during track", .25)
-        s.text(2, -2.875, "K3B / K2B / K1B low selects 4 / 2 / 1 LSB", .2)
+        if trim:
+            s.text(2, -2.875, "K3B / K2B / K1B low    /    B2, B1, BT    /    2, 1, 0.5 LSB", .2)
+        elif "VCAL" in s.cell.ports:
+            s.text(2, -2.875, "K3B / K2B / K1B low    /    2, 1, 0.5 LSB nominal at VCAL = REF/2", .2)
+        else:
+            s.text(2, -2.875, "K3B / K2B / K1B low selects 4 / 2 / 1 LSB", .2)
         s.text(2, -3.875, "RB high restores the selected plates before the first comparison", .2)
 
 
@@ -718,44 +816,60 @@ def sar_logic(s):
 
 
 def event_store(s):
+    coupled = "PEER" in s.cell.ports
     s.text(1, 9.5, "SB low presets YB", .225)
-    s.text(8.25, 9.5, "Weak keeper", .225)
+    s.text(8.25, 9.5, "PEER low restores YB" if coupled else "Weak keeper", .225)
     s.put("MPRE", 3, 7).put("MSET", 3, 4).put("MASK", 3, 2)
     s.put("MKP", 10, 7, "MY").put("MKN", 10, 4, "MY")
-    s.put("XK", 6, .5)
+    # Leave the inverter's instance name clear of the NMOS width and fingers.
+    inv_x = 5.375 if coupled else 6
+    s.put("XK", inv_x, .5)
     s.stub("MPRE.S", .875, True)
     s.stub("MASK.S", .875, True)
     s.path("MSET.S", "MASK.D", label=True)
     s.path("MPRE.D", (3, 5.5), (10, 5.5), "MKP.D")
     s.path("MSET.D", (3, 5.5))
     s.path("MKN.D", (10, 5.5))
-    s.path("XK.A", (5.125, 2), (5.125, 5.5))
+    s.path("XK.A", (inv_x-.875, 2), (inv_x-.875, 5.5))
     tap(s, "MPRE.D", (7.25, 5.5), (7.25, 8.5), "up")
-    s.path("MKP.G", (11.625, 7), (11.625, 2), "XK.Y", label=True, at=(11.625, 5.5))
-    s.path("MKN.G", (11.625, 4))
+    if coupled:
+        s.stub("MKP.G", 1.375, True)
+        s.path("MKN.G", (11.625, 4), (11.625, 2), "XK.Y", label=True, at=(11.625, 3))
+    else:
+        s.path("MKP.G", (11.625, 7), (11.625, 2), "XK.Y", label=True, at=(11.625, 5.5))
+        s.path("MKN.G", (11.625, 4))
     s.text(1, -.5, "Only EN and SET together can discharge YB")
 
 
 def decision_tap(s):
+    holders = [n for n, (k, _, _) in s.cell.parts.items() if k in s.cells and "PEER" in s.cells[k].ports]
+    coupled = bool(holders)
     s.text(1, 15.875, "Arm one position", .25)
-    s.text(19.5, 15.875, "Store polarity", .25)
+    s.text(19.5, 15.875, "Cross-coupled hold" if coupled else "Store polarity", .25)
     s.put("XF", 1, 6.5).put("XA", 7, 6).put("XT", 13.25, 6)
     s.path("XF.Y", "XA.A", label=True)
     s.path("XA.Y", "XT.A", label=True)
     s.put("XP", 19.5, 14, "MX").put("XN", 19.5, 1)
     s.path("XP.EN", (17.75, 11.375), (17.75, 3.625), "XN.EN", label=True, at=(17.75, 8.5))
     s.path("XT.Y", (17.75, 7.5))
+    if coupled:
+        routes = cross_coupled_returns([(s.ends[n+".YB"], s.ends[n+".PEER"]) for n in holders], .875)
+        for n in holders:
+            end = n+".PEER"
+            route = routes[s.ends[end][2]]
+            s.path(end, *route[-2::-1], label=True, at=(route[2][0]+.5, route[2][1]))
     s.put("XMON", 29, 6)
     for side, pin_name, y, dy in (("P", "A", 12, 8), ("N", "B", 3, 7)):
         root = "X"+side+".YB"
         gate = "XG"+side
-        s.path(root, (26.5, y), (26.5, dy), "XMON."+pin_name, label=True, at=(24.875, y))
+        s.path(root, (26.5, y), (26.5, dy), "XMON."+pin_name, label=not coupled, at=(24.875, y))
         if gate in s.cell.parts:
             s.put(gate, 29, y-1.5)
             s.path(gate+".A", (26.5, y))
     if "XGP" in s.cell.parts:
         s.put("XOUT", 29, 15.5)
-        s.path("XOUT.A", (25.75, 17), (25.75, 12))
+        tee = 27.5 if coupled else 25.75
+        s.path("XOUT.A", (tee, 17), (tee, 12))
     else:
         s.put("XOUT", 29, 10.5)
         s.path("XOUT.A", (26.5, 12))
@@ -767,7 +881,7 @@ def decision_tap(s):
     s.text(7, 1.5, "STEP high    disarm on reset")
 
 
-def event_chain(s):
+def event_chain(s, legacy=False):
     # The PREV and STEP nets identify the bit order even after instance renaming.
     stages = {}
     for name, (kind, nodes, _) in s.cell.parts.items():
@@ -785,11 +899,22 @@ def event_chain(s):
     end, number = None, len(stages)-1
     for row, names in enumerate(rows):
         level = 2.25+11.5*(len(rows)-row-1)
+        mirror = bool(row % 2) and not legacy
         for i, inst in enumerate(names):
             start = inst+".PREV"
             if i:
-                s.follow(end, inst, "PREV", gap)
-                s.path(end, start, label=True)
+                s.follow(end, inst, "PREV", gap, mirror=mirror)
+                s.path(end, start, label=True, align="lowerRight" if mirror else "lowerLeft")
+            elif end and not legacy:
+                # Fold at the last output pin. Keep the row turn outside the
+                # P/N stubs and take the return path in signal order.
+                x, y = s.ends[end][0]
+                pin = s.symbols[s.cell.parts[inst][0]]["PREV"]
+                s.put(inst, x+(1 if mirror else -1)*pin["xy"][0], level, "MY" if mirror else "R0")
+                lane = x+(1.875 if mirror else -1.875)
+                height = s.ends[start][0][1]
+                s.path(end, (lane, y), (lane, height), start, label=True,
+                       at=(lane, (y+height)/2), align="lowerLeft" if mirror else "lowerRight")
             else:
                 s.put(inst, 2, level)
                 if end:
@@ -799,7 +924,7 @@ def event_chain(s):
                     s.path(end, (x+1.875, y), (x+1.875, channel), (lead-1.875, channel),
                            (lead-1.875, height), start, label=True, at=(x, channel))
             x, y = s.ends[start][0]
-            s.text(x+1.875, y+3.625, "Bit "+str(number), .25)
+            s.text(x+1.875-(spans[inst] if mirror else 0), y+3.625, "Bit "+str(number), .25)
             end, number = inst+".STEP", number-1
     y = level+11.5*len(rows)-2
     s.text(2, y+9.625, "Comparator pulses", .25)
@@ -826,7 +951,7 @@ def event_chain(s):
     s.put("XSTOP", 30, y+4.625).put("XACK", 30, y).put("XRESET", 39, y+2.375)
     start = s.ends["XSTOP.A"][2]
     if start != "SAMP":
-        links = {n: (w[0], w[1]) for n, (k, w, _) in s.cell.parts.items() if k == "INV"}
+        links = {n: (w[0], w[1]) for n, (k, w, _) in s.cell.parts.items() if k in ("INV", "START")}
         chain = series_order(links, "SAMP", start)
         gap = 1.625
         right = s.ends["XSTOP.A"][0][0]-1.5
@@ -848,7 +973,7 @@ def event_chain(s):
     s.path("XACK.Y", (36.5, y+1.5), (36.5, y+3.375), "XRESET.B", label=True, at=(34.375, y+1.5))
     if "MEARLY" in s.cell.parts:
         delay_gate(s, "MEARLY", 35.5, y+1.5)
-        s.text(39.875, y+.25, "S8 low adds delay")
+        s.text(39.875, y+.25, s.cell.parts["MEARLY"][1][0]+" low adds delay")
         s.text(39.875, y-.5, "for coarse decisions")
 
 
@@ -864,6 +989,10 @@ def preset_label(cells):
         sign = {"TP": 1, "TN": -1}[nets["TP"]]
         code += sign*sum(1 << (int(pin[1:-1])-1) for pin in nets
                          if pin.startswith("K") and nets[pin] == "VSS")
+    if "VCAL" in cells["ADC"].ports:
+        return f"K = {code:+d}     /    {code/2:+g} LSB nominal"
+    if "CTRIM" in cells["DAC"].parts:
+        return f"Unit preset  K = {code:+d}    /    {code/2:+g} LSB nominal"
     return f"Plate preset  {code:+d} LSB"
 
 
@@ -914,6 +1043,10 @@ def bench(cells, sine_bench=None):
                                                 tr="50p", tf="50p", pw="3.95n", per="20n"))
     for n in [*DATA, "DONE"]:
         tb.add("C"+n, "cap", n+" gnd!", 5)
+    if "VCAL" in cells["ADC"].ports:
+        value = (sine_bench or {}).get("ref", 1.)/2
+        tb.add("VC", "vdc", "VCAL gnd!", dict(vdc=str(value)))
+        tb.add("GVCAL", "gnd", "gnd!")
     for k in ("VDD", "REF", "VB", "VIP", "VIN", "SAMP", "ADC", "OUT"):
         tb.add("G"+k, "gnd", "gnd!")
     return tb
@@ -921,6 +1054,11 @@ def bench(cells, sine_bench=None):
 
 def fixture(s, sine_bench=None):
     s.put("XADC", 7.5, 4.5)
+    if "VC" in s.cell.parts:
+        s.put("VC", 11.875, 15.25).put("GVCAL", 11.875, 14.25)
+        s.path("VC.MINUS", "GVCAL.gnd!")
+        s.path("VC.PLUS", (11.875, 16), (11.125, 16), "XADC.VCAL", label=True, at=(11.125, 13.375))
+        s.text(11.25, 16.625, "VCAL = REF/2", .1625)
     for inst, x, y, text in (("VP", 1.5, 10, "0.808496 V"), ("VN", 4, 9, "0.391504 V"),
                              ("VCLK", 1.5, 7.5, "SAMP"), ("VB0", 4, 6.25, "60 mV"),
                              ("VS", 15, 15.25, "1.2 V"), ("VR", 7.5, 15.25, "1.0 V")):
@@ -976,8 +1114,11 @@ def fixture(s, sine_bench=None):
 
 
 def sources(pdk, baseline=False, staged=False, latch=False, mim=False, tuned=False, dual=False,
-            statistical=False, compact=False, preset=None, sine_bench=None):
-    cells = circuit(baseline, staged, latch, mim, tuned, dual, compact, preset)
+              statistical=False, compact=False, preset=None, sine_bench=None, legacy_drawing=False,
+              cross_keep=False, front_end="coupled", half_preset=False, unit_preset=False,
+              extended_wait=False, preset_settle=False):
+    cells = circuit(baseline, staged, latch, mim, tuned, dual, compact, preset, cross_keep, front_end,
+                    half_preset, unit_preset, extended_wait, preset_settle)
     cells["TB"] = bench(cells, sine_bench)
     pins, expected, runs, reads = {}, {}, [], []
     cdf = (STAGES/"effective.il").read_text(encoding="utf-8")
@@ -994,11 +1135,13 @@ def sources(pdk, baseline=False, staged=False, latch=False, mim=False, tuned=Fal
     for i, (k, c) in enumerate(cells.items()):
         page = Sheet(c, cells, pins, pdk, statistical)
         draw = dict(ADC=converter, TB=fixture, DAC=array, TRACK=sampler, BOOT=boot, CMP=comparator,
-                    STORE=event_store, TAP=decision_tap, LSB=decision_tap,
+                    STORE=event_store, XHOLD=event_store, TAP=decision_tap, FINE=decision_tap, LSB=decision_tap,
                     SAR=event_chain if "XDP" in c.parts else sar_logic).get(k)
         if draw:
             if k == "TB":
                 draw(page, sine_bench)
+            elif draw in (comparator, event_chain):
+                draw(page, legacy_drawing)
             else:
                 draw(page)
         else:

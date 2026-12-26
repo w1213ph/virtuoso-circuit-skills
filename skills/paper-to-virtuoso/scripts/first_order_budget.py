@@ -1,6 +1,79 @@
 """Reusable first-order analog settling and feedback estimates."""
 
 import math
+from decimal import Decimal
+
+
+def divider_options(units, counts, rail_V, target_ohm):
+    """Bracket a Thevenin target using series copies of one qualified unit.
+
+    Each row supplies a distinct ID, effective ohms and optional unit area
+    in um². Compare families separately to avoid discarding a viable option.
+    Counts run from the high side to the low side. Resistances include ends.
+    """
+    if (len(counts) != 2 or any(type(v) is not int or v < 1 for v in counts)
+            or not all(math.isfinite(x) and x > 0 for x in (rail_V, target_ohm))):
+        raise ValueError("Need two positive counts, a supply and a target impedance")
+    high, low = counts
+    n = high+low
+    candidates = {}
+    for key, ohm, area in units:
+        if (not key or key in candidates or not math.isfinite(ohm) or ohm <= 0
+                or (area is not None and not (math.isfinite(area) and area > 0))):
+            raise ValueError("Need distinct units with positive R and known or omitted area")
+        candidates[key] = dict(unit=key, counts=list(counts), unit_ohm=ohm,
+                               rth_ohm=ohm*high*low/n, open_V=rail_V*low/n,
+                               static_uW=1e6*rail_V**2/(n*ohm),
+                               total_um2=None if area is None else n*area)
+    if not candidates:
+        raise ValueError("Supply effective resistor unit measurements")
+    values = {r["rth_ohm"] for r in candidates.values()}
+    keep = {max((r for r in values if r <= target_ohm), default=None),
+            min((r for r in values if r >= target_ohm), default=None)}
+    return sorted((r for r in candidates.values() if r["rth_ohm"] in keep), key=lambda r: r["rth_ohm"])
+
+
+def matched_units(target_um, ratios, legal_units):
+    """Bracket a unit width with characterized (finger width in um, nf) pairs.
+
+    Supply legal alternatives for one device family, length and bias. Keep
+    equal-width alternatives distinct so diffusion, drive and mismatch can be
+    compared. Counts specify identical units per branch, independent of how
+    the PDK implements arrays or multipliers.
+    """
+    if (not math.isfinite(target_um) or target_um <= 0 or not ratios
+            or any(type(n) is not int or n < 1 for n in ratios)):
+        raise ValueError("Use a positive target and integer unit counts")
+    choices = {}
+    for fw, nf in legal_units:
+        if type(nf) is not int or nf < 1 or not math.isfinite(fw) or fw <= 0:
+            raise ValueError("Supply positive finger widths and integral finger counts")
+        # Group equal nominal widths, including 3 * 0.1 and 1 * 0.3.
+        width = Decimal(str(fw))*nf
+        choices.setdefault(width, set()).add((fw, nf))
+    if not choices:
+        raise ValueError("Supply qualified PDK unit geometries")
+    target = Decimal(str(target_um))
+    lower = max((w for w in choices if w <= target), default=None)
+    upper = min((w for w in choices if w >= target), default=None)
+    return [dict(finger_um=fw, nf=nf, unit_um=float(w), counts=list(ratios),
+                 branch_um=[float(n*w) for n in ratios], total_um=float(sum(ratios)*w))
+            for w in sorted({lower, upper}-{None}) for fw, nf in sorted(choices[w])]
+
+
+def feedthrough_budget(load_fF, direct_fF, cross_fF, step_V, error_V):
+    """Symmetric floating pair, pure differential aggressor, fixed coupling sum.
+
+    load_fF excludes the two explicit paths on each side. step_V is the
+    differential change during hold. Omitted paths and switch charge require
+    separate measurements. The bound is on direct minus cross at that sum.
+    """
+    if (not all(map(math.isfinite, (load_fF, direct_fF, cross_fF, step_V, error_V)))
+            or min(direct_fF, cross_fF) < 0 or min(load_fF, error_V) <= 0 or step_V == 0):
+        raise ValueError("Check load, couplings, differential step and voltage allocation")
+    total = load_fF+direct_fF+cross_fF
+    return dict(total_fF=total, differential_V=step_V*(direct_fF-cross_fF)/total,
+                allowed_imbalance_fF=error_V*total/abs(step_V))
 
 
 def capacitive_tree(root, plates, bridges):

@@ -72,10 +72,13 @@ def check_view(data, ports, devices, cdf=None, library=LIB):
             # The OA instance may omit parameters equal to PDK defaults.
             # Verify the actual effective value, plus any explicit override.
             effective = cdf[name]
-            if item["cell"] == "rhrpo":
+            if item["cell"] in ("rhrpo", "rnposab", "rpposab", "rpdifsab", "rndifsab", "rnwaa"):
+                driven = "r" if wanted["parameters"]["calculatedParam"] == "Resistance" else "segL"
                 for key in ("segW", "segL", "segments", "m", "r"):
                     target = cdf_value(effective, key)
-                    if key != "segL":
+                    if not math.isfinite(target) or target <= 0:
+                        raise ValueError("Invalid effective resistor parameter "+key)
+                    if key != driven:
                         dimension(wanted["parameters"], key, target, name)
                     if key in props:
                         dimension(props, key, target, name)
@@ -141,10 +144,11 @@ def check_feedback(defs, feedback, standalone, cdf, cell=TAP):
     return strips
 
 
-def check_si(data, expected, core, parent, tap=None, tap_cdf=None):
+def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None):
     sub, mos = hierarchy(core)
     defs, top = hierarchy(parent)
-    same(sub, {}, "standalone subcircuits")
+    if "resistors" not in data:
+        same(sub, {}, "standalone subcircuits")
     feedback = {}
     if "feedback" in expected:
         feedback["feedback_resistors"] = check_feedback(defs, expected["feedback"], tap, tap_cdf)
@@ -159,6 +163,18 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None):
             cc = tap_cdf[roles["capacitor"]]
             feedback.update(compensation_cdf_pF=round(cdf_value(cc, "c")*1e12, 9),
                             compensation_plate_um2=round(cdf_value(cc, "l")*cdf_value(cc, "w")*cdf_value(cc, "m")*1e12, 9))
+    elif "resistors" in data:
+        same({k: v for k, v in defs.items() if k != CORE}, sub, "bias resistor wrappers")
+        seen, strips = set(), {}
+        for row in data["resistors"]:
+            name = row["instance"]
+            nodes, master, params = mos[name]
+            spec = expected["devices"][name]
+            order, strips[name] = resistor_strip(sub, master, params, spec, core_cdf[name])
+            same(nodes, [row["terminals"][t] for t in order], name+" strip terminals")
+            seen.add(master)
+        same(seen, set(sub), "used bias resistor wrappers")
+        feedback["bias_resistors"] = strips
     else:
         same(set(defs), {CORE}, "parent subcircuits")
     pins, inst = defs[CORE]
@@ -198,11 +214,22 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None):
             same(model, "resistor", name+" resistor")
             dimension(params, "r", cdf_value(device["parameters"], "r"), name)
             continue
+        if child == "vsin":
+            same((model, params.get("type")), ("vsource", "sine"), name+" sine")
+            for prop, key in (("vdc", "dc"), ("vo", "sinedc"), ("va", "ampl"), ("freq", "freq")):
+                dimension(params, key, cdf_value(device["parameters"], prop), name)
+            # A phase shift can reverse the signed IF even with identical amplitudes.
+            for key in ("sinephase", "delay", "damp"):
+                if key in params:
+                    dimension(params, key, 0, name)
+            continue
         if child in ("ipulse", "vpulse"):
             prefix = child[0]
             same((model, params.get("type")), (prefix+"source", "pulse"), name+" pulse")
             for prop, key in ((prefix+"dc", "dc"), (prefix+"1", "val0"), (prefix+"2", "val1"), ("td", "delay"),
                               ("tr", "rise"), ("tf", "fall"), ("pw", "width"), ("per", "period")):
+                if key == "dc" and prop not in device["parameters"] and key not in params:
+                    continue
                 dimension(params, key, cdf_value(device["parameters"], prop), name)
             continue
         master, key = {"vdc": ("vsource", "vdc"), "idc": ("isource", "idc"), "cap": ("capacitor", "c")}[child]
@@ -210,8 +237,9 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None):
         if key != "c":
             same(params.get("type"), "dc", name+" source type")
         dimension(params, "c" if key == "c" else "dc", cdf_value(device["parameters"], key), name)
-    count = len(mos)-int(bool(plate))
-    return dict(mos_count=count, terminals=4*count+2*int(bool(plate)), gate_area_um2=round(area, 12),
+    passive = int(bool(plate))+len(data.get("resistors", []))
+    count = len(mos)-passive
+    return dict(mos_count=count, terminals=4*count+2*passive, gate_area_um2=round(area, 12),
                 port_order=pins, bench_cards=len(bench), **plate, **feedback)
 
 
@@ -245,6 +273,18 @@ def check_polarity(sym, parent, reference):
     same(captions.count(formula), 1, "differential output reference on testbench")
     invert = pins[reference["output_plus"]]["xy"][1] > pins[reference["output_minus"]]["xy"][1]
     same(captions.count(("Inverting" if invert else "Non-inverting")+" reference"), 1, "stage sign")
+
+
+def check_routing(cell, report, planned=()):
+    """Retain the raw findings. Only a planned interior crossing can lack a dot."""
+    found = report["readability"]["crossings"]
+    def keys(items):
+        return sorted((sorted(x["nets"]), tuple(x["at"])) for x in items)
+    if (len(report["issues"]) != len(found)
+            or any(x["kind"] != "different_net_crossing" for x in report["issues"])
+            or any(x["dot_boxes_here"] for x in found)
+            or keys(found) != keys(planned)):
+        raise ValueError(cell+" wiring: "+str(report["issues"][:2])+" expected crossings "+str(planned))
 
 
 def verify_views(folder, data, inputs, expected, cdf=None):
@@ -281,14 +321,20 @@ def verify_views(folder, data, inputs, expected, cdf=None):
             result[TAP] = audit(sch, viewport=(1580, 1030))
     if "voltage_reference" in expected["plan"]:
         check_polarity(sym, parent, expected["plan"]["voltage_reference"])
-    same(plan(core, inputs), plan(data, inputs), "saved MOS branch roles")
-    evidence = check_si(data, expected, exported(folder, CORE), exported(folder, TB), tap, tap_cdf)
+    observed = core
+    if "resistors" in data:
+        from self_bias_views import STRIPS
+        rows = [r for r in core["instances"] if r["cell"] in STRIPS]
+        resistors = [dict(instance=r["name"], terminals={t["name"]: t["net"] for t in r["terms"]}) for r in rows]
+        observed = dict(core, instances=[r for r in core["instances"] if r not in rows], resistors=resistors)
+    same(plan(observed, inputs), plan(data, inputs), "saved MOS branch roles")
+    evidence = check_si(data, expected, exported(folder, CORE), exported(folder, TB), tap, tap_cdf, cdf)
     if "mim_plate_um2" in evidence:
         cap, = expected["plan"]["groups"]["compensation"]
         evidence["mim_pF"] = round(cdf_value(cdf[cap], "c")*1e12, 12)
     result[TB] = audit(parent, directions, symbols=symbols, clearance_dbu=15, viewport=(1580, 1030))
     for cell, info in result.items():
-        if info["issues"]:
-            raise ValueError(cell+" wiring: "+str(info["issues"][:2]))
+        check_routing(cell, info, expected.get("crossings", ()) if cell == CORE else ())
     return dict(electrical=evidence, geometry=result,
-                inspect=sum(len(item["readability"]["inspect"]) for item in result.values()))
+                inspect=sum(len(item["readability"][key]) for item in result.values()
+                            for key in ("inspect", "crossings")))

@@ -233,6 +233,29 @@ class PrelayoutCommands(unittest.TestCase):
                     self.assertEqual(row["status"], status)
                     self.assertAlmostEqual(row["value"], value, places=6)
 
+    def test_ldo_fixed_bias_is_part_of_the_sweep_contract(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        try:
+            from check_prelayout import expand_sweeps, sweep_coverage
+        finally:
+            sys.path.pop(0)
+        source = json.loads((EXAMPLES/"sky130-ldo/stability-plan.example.json").read_bytes())
+        expanded = expand_sweeps(source)
+        coverage = lambda: sweep_coverage(expanded)[0]
+        contract = coverage()["contract_sha256"]
+        self.assertEqual(coverage()["planned"], 324)
+        point = expanded["tests"][0]["conditions"]
+        for value in (.7, "0.6", False):
+            point["reference_V"] = value
+            self.assertEqual(coverage()["planned"], 323)
+        del point["reference_V"]
+        self.assertEqual(coverage()["missing"], 1)
+        point["reference_V"] = .6
+        self.assertEqual(coverage()["missing"], 0)
+        expanded["required_sweeps"][0]["fixed_conditions"]["reference_V"] = .7
+        self.assertNotEqual(coverage()["contract_sha256"], contract)
+        self.assertEqual(coverage()["planned"], 0)
+
     def test_expand_derives_the_planned_points_and_the_missing_case_from_one_sweep(self):
         path, draft = self.plan("expanded", self.comparator)
         draft["tests"] = []
@@ -471,6 +494,9 @@ class PrelayoutCommands(unittest.TestCase):
         self.assertEqual(row["status"], "FAIL")
         self.assertEqual(row["replay"]["observed_V"], .25)
         self.assertEqual(row["replay"]["time_s"], 2e-9)
+        self.assertEqual(row["replay"]["below_s"], 0)
+        for key in ("above_s", "longest_excursion_s"):
+            self.assertAlmostEqual(row["replay"][key]*1e9, 1/3+1/4)
         self.assertEqual(row["replay"]["points_evaluated"], 4)
         for invalid in (data[1:], data[:-1], data[:1]+data[2:], data[:2]+["2e-9,nan,1\n"]+data[3:]):
             trace.write_text(header+"".join(invalid), encoding="utf-8")

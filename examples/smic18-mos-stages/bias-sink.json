@@ -1,0 +1,153 @@
+{
+  "ports": {
+    "VDD": "inputOutput",
+    "VSS": "inputOutput",
+    "IB": "output"
+  },
+  "devices": [
+    {
+      "instance": "MPL",
+      "type": "PMOS",
+      "terminals": {
+        "D": "NB",
+        "G": "PB",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 12,
+      "length_um": 0.72,
+      "fingers": 3,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPR",
+      "type": "PMOS",
+      "terminals": {
+        "D": "PB",
+        "G": "PB",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 12,
+      "length_um": 0.72,
+      "fingers": 3,
+      "multiplier": 1
+    },
+    {
+      "instance": "MREF",
+      "type": "NMOS",
+      "terminals": {
+        "D": "NB",
+        "G": "NB",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 4,
+      "length_um": 0.72,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MRAT",
+      "type": "NMOS",
+      "terminals": {
+        "D": "PB",
+        "G": "NB",
+        "S": "SX",
+        "B": "VSS"
+      },
+      "total_width_um": 16,
+      "length_um": 0.72,
+      "fingers": 2,
+      "multiplier": 4
+    },
+    {
+      "instance": "MBIAS",
+      "type": "NMOS",
+      "terminals": {
+        "D": "IB",
+        "G": "NB",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.72,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "ST",
+        "G": "NB",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 0.5,
+      "length_um": 4,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MSN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "ST",
+        "G": "NB",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 8,
+      "length_um": 0.36,
+      "fingers": 2,
+      "multiplier": 1
+    },
+    {
+      "instance": "MK",
+      "type": "NMOS",
+      "terminals": {
+        "D": "PB",
+        "G": "ST",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 1,
+      "length_um": 0.72,
+      "fingers": 1,
+      "multiplier": 1
+    }
+  ],
+  "resistors": [
+    {
+      "instance": "RWELL",
+      "type": "rnwaa",
+      "width_um": 2.1,
+      "length_um": 18,
+      "terminals": {
+        "PLUS": "SX",
+        "MINUS": "TAP"
+      }
+    },
+    {
+      "instance": "RDIFF",
+      "type": "rpdifsab",
+      "width_um": 1,
+      "length_um": 19,
+      "terminals": {
+        "PLUS": "TAP",
+        "MINUS": "VSS"
+      }
+    }
+  ],
+  "bench": {
+    "supply_v": 1.2,
+    "rise_ns": 50,
+    "loads": {
+      "IB": {
+        "ohm": 120000,
+        "cap_fF": 150
+      }
+    }
+  }
+}

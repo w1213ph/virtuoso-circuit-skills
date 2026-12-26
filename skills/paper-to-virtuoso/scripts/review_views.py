@@ -147,7 +147,7 @@ def png_url(path):
     return "data:image/png;base64,"+base64.b64encode(data).decode("ascii")
 
 
-FIELDS = ("w", "l", "fw", "fingers", "nf", "m", "r", "c", "vdc", "idc")
+FIELDS = ("w", "l", "fw", "fingers", "nf", "m", "r", "c", "vdc", "idc", "vo", "va", "freq")
 
 
 def inventory(view, fields=FIELDS, effective=None):

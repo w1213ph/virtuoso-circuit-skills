@@ -7,6 +7,91 @@ from itertools import chain
 SETTLING_TIME_UNITS = {"s": 1, "ms": 1e3, "us": 1e6, "ns": 1e9, "ps": 1e12}
 
 
+def drive_response(times_s, load_A, resistance_ohm, capacitance_F, *, initial_drop_V=0.):
+    """Replay signed pin current into a Thevenin source with one shunt C.
+
+    Positive current leaves the driver. Integrate piecewise linear current
+    exactly on the original time grid, carrying state across frame boundaries.
+    Positive drop means a low pin voltage. Current can change under a real
+    load, so compare against a coupled simulation at the actual read times.
+    """
+    r, c = resistance_ohm, capacitance_F
+    if (len(times_s) != len(load_A) or len(times_s) < 2 or min(r, c) < 0
+            or not all(math.isfinite(x) for x in chain(times_s, load_A, (r, c, r*c, initial_drop_V)))
+            or (not r*c and initial_drop_V)):
+        raise ValueError("Check times, signed currents and the RC initial condition")
+    drops = [initial_drop_V if r*c else r*load_A[0]]
+    charge = [0.]
+    for j in range(1, len(times_s)):
+        dt = times_s[j]-times_s[j-1]
+        if dt <= 0:
+            raise ValueError("Expected strictly increasing times")
+        a, b = load_A[j-1], load_A[j]
+        charge.append(charge[-1]+dt*(a+b)*.5)
+        if r*c:
+            x = dt/(r*c)
+            step = -math.expm1(-x)
+            ramp = 1-step/x if x > 1e-4 else x*(.5+x*(-1/6+x/24))
+            drops.append(drops[-1]+(r*a-drops[-1])*step+r*(b-a)*ramp)
+        else:
+            drops.append(r*b)
+    return dict(drop_V=drops, charge_C=charge, source_A=max(0., max(load_A)),
+                sink_A=max(0., -min(load_A)), tau_s=r*c)
+
+
+def clock_load(times_s, load_A, period_s, harmonics, drop_V):
+    """Measure the clock-coherent part of a signed load over complete periods.
+
+    Use a uniform strobe including both endpoints. The phase origin is the
+    first sample. Changing data leave sidebands outside this projection.
+    Each impedance limit spends the entire peak voltage allowance on one
+    line. Verify the combined response in time at the actual decision edges.
+    """
+    n = len(times_s)-1
+    orders = list(harmonics)
+    if (n < 2 or len(load_A) != n+1 or period_s <= 0 or drop_V <= 0 or not orders
+            or not all(math.isfinite(x) for x in chain(times_s, load_A, (period_s, drop_V)))
+            or any(type(k) is not int or k < 1 for k in orders) or len(set(orders)) != len(orders)):
+        raise ValueError("Supply signed samples, positive period and budget, and distinct positive orders")
+    span = times_s[-1]-times_s[0]
+    cycles = round(span/period_s)
+    dt = span/n
+    if (cycles < 1 or not math.isclose(span, cycles*period_s, rel_tol=1e-8)
+            or any(not math.isclose(times_s[j+1]-times_s[j], dt, rel_tol=1e-6) for j in range(n))
+            or 2*max(orders)*cycles >= n):
+        raise ValueError("Use a uniform, whole-period record and stay below Nyquist")
+    # Trapezoid endpoint weights. Preserve sign and phase for complex Z(f).
+    samples = [(load_A[0]+load_A[-1])/2, *load_A[1:-1]]
+    mean = math.fsum(samples)/n
+    rms = math.sqrt((math.fsum(x*x for x in load_A[1:-1]) + (load_A[0]**2+load_A[-1]**2)/2)/n)
+    tones = []
+    for k in orders:
+        step = math.tau*k*cycles/n
+        x = 2*math.fsum(a*math.cos(step*j) for j, a in enumerate(samples))/n
+        y = -2*math.fsum(a*math.sin(step*j) for j, a in enumerate(samples))/n
+        peak = math.hypot(x, y)
+        tones.append(dict(order=k, frequency_Hz=k/period_s, real_A=x, imag_A=y, peak_A=peak,
+                          single_tone_ohm=drop_V/peak if peak > 1e-12*rms else None))
+    return dict(periods=cycles, mean_A=mean, rms_A=rms, tones=tones)
+
+
+def plate_residue(weights, measured, targets):
+    """Project every driven plate's settling error onto one floating node.
+
+    Use voltage weights from capacitive_tree, including fixed plates. Take
+    every voltage at the same instant. For a balanced pair, differential
+    measurements and targets project directly onto the differential output.
+    """
+    if not weights or set(weights) != set(measured) or set(weights) != set(targets):
+        raise ValueError("Include each plate exactly once, including the unswitched ones")
+    if (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+            for table in (weights, measured, targets) for v in table.values())
+            or min(weights.values()) < 0 or not math.isclose(math.fsum(weights.values()), 1., abs_tol=1e-9)):
+        raise ValueError("Need finite plate voltages and nonnegative weights summing to one")
+    contributions = {k: w*(measured[k]-targets[k]) for k, w in weights.items()}
+    return dict(projected_V=math.fsum(contributions.values()), contributions_V=contributions)
+
+
 def sampled_settling(path, spec, unit):
     """Measure the last entry into the band from an ngspice wrdata transient."""
     trigger = spec.get("trigger")
@@ -121,6 +206,19 @@ def rail_overlap(times, a, b, start, stop, active):
         if level > peak:
             peak, at = level, i
     return dict(peak_V=peak, at_s=times[at], both_active=peak >= active)
+
+
+def differential_step(low, high, reference):
+    """Residual of a complementary step from (ref, ref) to (0, ref).
+
+    Order by the commanded transition, even if the measured rails cross.
+    A missing step gives +1, an overshoot a negative residual. Both rails
+    dropping to zero gives +1 even when the selected side looks settled.
+    """
+    if not all(map(math.isfinite, (low, high, reference))) or reference <= 0:
+        raise ValueError("Expected two finite samples and a positive step")
+    return dict(missing_fraction=(low+(reference-high))/reference,
+                common_error_V=(low+high-reference)/2)
 
 
 def common_components(commands,errors):

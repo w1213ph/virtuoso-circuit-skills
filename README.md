@@ -28,13 +28,19 @@
 
 [输入差分对](examples/smic18-ota-sizing/input-pair.png) · [OTA symbol](examples/smic18-ota-sizing/ota-symbol.png) · [带载测试台](examples/smic18-ota-sizing/bench.png) · [尺寸、工况与波形](examples/smic18-ota-sizing/OTA.md) · [失调修调](examples/smic18-ota-sizing/TRIM.md)
 
+### 让 10 µA 偏置自己启动
+
+可以对 Agent 说“用 1.2 V 供电，片内产生约 10 µA，低温、慢上电也要能启动”。[从器件表到带载重启](examples/smic18-mos-stages/BIAS.md)展示了怎样找到零电流状态、选择两种电阻并验证第二次上电。把输出换成吸电流，还能看到符号箭头、负载与读数如何一起改变。
+
 ### 从论文到 10 位、50 MS/s 异步 SAR ADC
+
+想看实际驱动如何改变结果，可以从[同一颗芯片只标定一次](examples/monotonic-sar-adc/PROJECT.md#参考驱动与无源半码)开始。新版有[全码扫描与三组频谱](examples/monotonic-sar-adc/PROJECT.md#s7-的全码与频谱)和两颗新样本的标定对照。
 
 [C.-C. Liu 单调切换 SAR 复现工程](examples/monotonic-sar-adc/PROJECT.md)把一次转换拆成 10 次比较和 9 次电容切换。先从左侧采样开关读到中间的比较器，再看右侧异步控制器如何驱动上下两组电容阵列。
 
 ![Virtuoso 原生 SAR ADC 顶层，差分采样、比较器、异步逻辑和两组分段 MIM 阵列](examples/monotonic-sar-adc/liu/dual-adc.png)
 
-双轨版包含 **18 张原理图、17 个 symbol、420 只 MOS**。在 SMIC18 的 TT 工艺角、1.2 V 供电、1.013 V 参考和 50 MS/s 下，前仿真逐一读对了 1024 个码中心。码中心测试无法给出每个码的实际宽度，完整线性度、长记录频谱和工艺角覆盖仍待验证。
+双轨版包含 **18 张原理图、17 个 symbol、420 只 MOS**。SMIC18、TT 27 °C、1.2 V 供电、1.013 V 参考，50 MS/s 下读对了全部 1024 个码中心。加入瞬态噪声后，近 10 MHz 的 32768 点前仿 SNDR 为 **60.68 dB**，其中仍有一帧偏了 4 码。看[这一帧的两侧底板](examples/monotonic-sar-adc/PROJECT.md#第-15988-帧为什么差了-4-码)，或运行 `python examples/monotonic-sar-adc/liu.py records --table`，用随仓库提供的输出码复算频谱和线性度。
 
 [正弦测试台](examples/monotonic-sar-adc/liu/sine-bench.png) · [逐码数据](examples/monotonic-sar-adc/liu-centers.csv) · [定位一次高位误判](examples/monotonic-sar-adc/PROJECT.md#为什么完成转换还会差-23-码) · [同一批失配样本的校准对照](examples/monotonic-sar-adc/liu-preset.csv)
 
@@ -53,12 +59,14 @@ python examples/monotonic-sar-adc/liu.py ideal
 
 ## 继续做自己的电路
 
+有了真实负载，怎样判断一个新模块能否驱动它？[参考缓冲器实例](examples/smic18-mos-stages/REFERENCE.md)从一份开关电流记录开始，给出选管依据、原生图、环路测量和整机失败对照。
+
 | 任务 | 参考工程 |
 |---|---|
 | 用开源工艺跑前仿真 | [Xschem 与 ngspice 入门](examples/sky130-current-mirror/README.md) · [跨工艺选择电流镜尺寸](examples/cross-pdk-current-mirror/README.md) |
 | 设计采样前端 | [ADC 驱动器](examples/sky130-adc-driver/README.md) · [自举开关](examples/sky130-bootstrap-switch/README.md) · [动态比较器](examples/dynamic-comparator/README.md) |
 | 看原理图与 symbol 如何配合 | [CTDSM18 顶层](docs/images/top-schematic.png) · [前馈 OTA 图形](docs/images/ota-symbol.png) · [功能符号与上层接线](examples/ctdsm18/README.md) |
-| 从 MOS 连接表生成原生图 | [米勒补偿放大器](examples/smic18-mos-stages/README.md#带米勒补偿的两级放大器) · [折叠共源共栅 OTA](examples/smic18-mos-stages/README.md#折叠共源共栅-ota) · [两档 PGA](examples/smic18-mos-stages/README.md#两档-pga-的反馈路径) · [直驱 LDO](examples/smic18-mos-stages/README.md#直驱-ldo) |
+| 从 MOS 连接表生成原生图 | [米勒补偿放大器](examples/smic18-mos-stages/README.md#带米勒补偿的两级放大器) · [折叠共源共栅 OTA](examples/smic18-mos-stages/README.md#折叠共源共栅-ota) · [两档 PGA](examples/smic18-mos-stages/README.md#两档-pga-的反馈路径) · [直驱 LDO](examples/smic18-mos-stages/README.md#直驱-ldo) · [双平衡混频器](examples/smic18-mos-stages/README.md#双平衡混频器) |
 | 对照稳定性和控制码 | [SKY130 LDO](examples/sky130-ldo/README.md) · [可编程增益级](examples/sky130-programmable-gain/README.md) |
 
 [新手指南](docs/BEGINNER.md) · [交给 Agent 的提示](docs/AI_START.md) · [命令参考](docs/TOOLS.md) · [验证记录](docs/VALIDATION.md) · [工程审计](docs/ENGINEERING_AUDIT.md)

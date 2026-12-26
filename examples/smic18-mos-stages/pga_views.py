@@ -1,7 +1,8 @@
 """A real feedback cell and an optional closed-loop bench for the folded OTA."""
 import sys
 
-from stage_views import LIB, TAP, HERE, finish_symbol, label
+from stage_views import LIB, TAP, HERE, finish_symbol, label, identifier, number, pitch
+from straight_routes import series_order
 from schematic import draw_wire, note, pin, place, pt, q, view_procedure
 
 sys.path.insert(0, str(HERE.parent / "smic18-ota-sizing"))
@@ -10,6 +11,77 @@ from ota_views import Drawing
 
 PORTS = dict(VS="input", REF="input", SEL="input", FB="output",
              VDD="inputOutput", VSS="inputOutput")
+
+
+def resistor_string(pdk, cell, edges, high, low, taps, unit, library=LIB):
+    """A matched two-terminal string with one or more accessible taps.
+
+    edges maps each instance to its physical (PLUS, MINUS) nodes in series
+    from high to low. Use one qualified master and its effective dimensions.
+    This adapter requires the same R0 pin geometry and CDF as the SMIC18
+    two-pin poly families. Do not infer bulk connections for three-pin parts.
+    """
+    for name in (pdk, library, cell, high, low, *edges):
+        identifier(name)
+    path = series_order(edges, high)
+    nodes = [high]+[identifier(edges[k][1]) for k in path]
+    if (nodes[-1] != low or not taps or not set(taps) <= set(nodes[1:-1])
+            or len(set(taps)) != len(taps)):
+        raise ValueError("Need distinct internal taps on the complete oriented chain")
+    master, width, length = unit
+    if master not in ("rhrpo", "rnposab", "rpposab"):
+        raise ValueError("Unknown two-terminal master in this adapter")
+    pars = dict(calculatedParam="Resistance", m="1", segments=1,
+                segW="{:.12g}u".format(number(width, "width", True)),
+                segL="{:.12g}u".format(number(length, "length", True)))
+    ports = {high: "input", low: "inputOutput"}
+    ports.update((k, "output") for k in nodes if k in taps)
+    ops, items, pins, art = [], {}, {}, []
+    # One resistor per row. Tap leads always leave to the right of the stack.
+    h = 1.5*len(path)
+    lead = max(2., pitch(.12*max(map(len, path))+1.25))
+    ops += [pin(high, (0, h), "R270", ports), pin(low, (0, 0), "R90", ports)]
+    for i, name in enumerate(path):
+        y = h-i*1.5
+        place(ops, items, name, pdk, master, (0, y-.5625), "R0",
+              dict(zip(("PLUS", "MINUS"), edges[name])), pars, use_cdf=True)
+        ops += [draw_wire([(0, y), (0, y-.5625)]), draw_wire([(0, y-.9375), (0, y-1.5)]),
+                label(-.5, y-.6875, name, "centerRight"),
+                label(-.5, y-.9375, f"{width:g} x {length:g} um", "centerRight", .1125)]
+        if nodes[i+1] in taps:
+            ops += [draw_wire([(0, y-1.5), (lead, y-1.5)]),
+                    pin(nodes[i+1], (lead, y-1.5), "R0", ports)]
+
+    def line(*points):
+        art.append('dbCreateLine(cv list("device" "drawing") list({}))'.format(
+            " ".join(pt(*point) for point in points)))
+
+    # Group the hidden units between accessible taps on the symbol only.
+    visible = [k for k in nodes if k in ports]
+    width = max(2., pitch(.125*max(map(len, visible))+1.25))
+    height = .875*(len(visible)-1)+.5
+    x = .5
+    for j, k in enumerate(visible):
+        y = height-.25-j*.875
+        if k in taps:
+            pins[k] = dict(xy=[width, y], side="right")
+            line((x, y), (width, y))
+            art.append('dbCreateEllipse(cv list("device" "drawing") list({} {}))'.format(
+                pt(x-.0625, y-.0625), pt(x+.0625, y+.0625)))
+        else:
+            end = height if k == high else 0
+            pins[k] = dict(xy=[x, end], side="up" if k == high else "down")
+            line((x, end), (x, y))
+        mark = y-.125 if k == high else y+.125
+        art.append('schCreateSymbolLabel(cv {} "pin name" {} "lowerLeft" "R0" "roman" 0.1125 "normalLabel")'
+                   .format(pt(x+.25, mark), q(k)))
+        if k != low:
+            line((x, y), (x, y-.1875), (x-.125, y-.25), (x+.125, y-.375),
+                 (x-.125, y-.5), (x+.125, y-.625), (x, y-.6875), (x, y-.875))
+    art, pins = finish_symbol(art, pins, ports, width, cell, height, library)
+    return (dict(devices=items, ports=ports, pins=pins),
+            [view_procedure("stringCore", cell, "schematic", ops, library),
+             view_procedure("stringSymbol", cell, "symbol", art, library)])
 
 
 def tap_symbol():

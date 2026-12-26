@@ -2,13 +2,19 @@
 
 ## 先查与你任务对应的证据
 
+[自启动偏置](../examples/smic18-mos-stages/BIAS.md)从同一张连接表得到核心、symbol 和上电台，回读五套真实父级。串联电阻降低了标称温漂，绝对精度仍受电阻角限制。[S7 整机](../examples/monotonic-sar-adc/PROJECT.md#s7-的全码与频谱)补齐一次标定后的 1024 中心与三频无瞬态噪声记录，另有修调饱和及慢角超时反例。
+
+[九管跟随器与实际 ADC 父级](../examples/smic18-mos-stages/REFERENCE.md)给出原生图、工作点、带载返回比与开关失效结果。独立台 TT 的相位裕量为 59°，双阵列采样态降到 40°，接回整机只读对 4/16。保留[外部参考与分步等待对照](../examples/monotonic-sar-adc/PROJECT.md#分开检查首拍与高位回充)。这一组只做前仿，未覆盖版图、封装提取、可靠性签核或量产统计。
+
+[有限参考与一次标定](../examples/monotonic-sar-adc/PROJECT.md#参考驱动与无源半码)记录 459 管八单元细段版。两颗样本在 5 Ω、2 pF、同一组 24 点上从合计 23/48 到 46/48，保留[训练、换序和跨工况数据](../examples/monotonic-sar-adc/liu-unit.csv)。新旧阵列的统计向量不同。仅其中一颗做了冻结后的温度和供电检查。
+
 [可编辑正弦台与同样本复测](../examples/monotonic-sar-adc/PROJECT.md)使用实际瞬态幅度。419 管整机的原生正弦台 102 帧与同条件仿真副本逐码一致。459 管版在独立 16 组统计抽样的 384 帧中准确帧由 134 增至 291，保留一处双轨同时有效引起的底板异常。详见[预置前后逐帧表](../examples/monotonic-sar-adc/liu-preset.csv)。
 
-Liu ADC 从 `--dual` 开始。SMIC18、TT 27 °C、1.2 V、50 MS/s、1 V 参考、差分 1.9 Vpp，500 kHz 和 9.901 MHz 的 100 / 101 点短记录 SNDR 为 61.34 / 61.51 dB，六源净功耗为 0.606 / 0.610 mW。固定 1.013 V 参考后，[1024 个码中心](../examples/monotonic-sar-adc/liu-centers.csv)逐个读对。加入器件失配后仍有偏移，短记录、码中心和工艺角检查各自只回答一个问题。
+Liu ADC 从 `--dual` 开始。SMIC18、TT 27 °C、1.2 V、50 MS/s、差分 1.9 Vpp。固定 1.013 V 参考后，[1024 个码中心](../examples/monotonic-sar-adc/liu-centers.csv)逐个读对。[连续记录](../examples/monotonic-sar-adc/PROJECT.md#与论文实测对照)另测 8256 帧斜坡、两频 32768 点频谱和同频瞬态噪声。对照[第 15988 帧](../examples/monotonic-sar-adc/PROJECT.md#第-15988-帧为什么差了-4-码)可见 DONE 和单侧底板建立均不能保证另一路保持。
 
 | 你想核对什么 | 从哪里看 |
 |---|---|
-| 论文整机复现到哪一步 | [Liu 10 位异步 SAR](../examples/monotonic-sar-adc/PROJECT.md) 的双轨版有 18 张原理图、17 个 symbol，展开 420 只 MOS。按实际 CDF、端子和两层 SI 核对。折行和移网名后两份 SI 都逐字节相同。[逐帧表](../examples/monotonic-sar-adc/liu-dual-frames.csv)含原生噪声回读和慢角，另见[旧版与 MIM 迁移](../examples/monotonic-sar-adc/liu-mim-frames.csv)。 |
+| 论文整机复现到哪一步 | [Liu 10 位异步 SAR](../examples/monotonic-sar-adc/PROJECT.md) 的双轨版有 18 张原理图、17 个 symbol，展开 420 只 MOS。按实际 CDF、端子和两层 SI 核对。重排比较器和控制链后，420 管双轨、419 管轻载和 459 管统计器件版的整机与测试台共 6 对 SI 各自逐字节一致。[逐帧表](../examples/monotonic-sar-adc/liu-dual-frames.csv)含原生噪声回读和慢角。另见[双轨重叠片段](../examples/monotonic-sar-adc/liu-overlap.csv)。 |
 | 怎样从同一工程检查 symbol 与父级 | [原生读图页](TOOLS.md#把核心和真实父级放在同一页)已在独立 Virtuoso 会话核对比较器、修调 OTA、输入级、电流镜和 MOS 差分级。五管测试台把实例错填成供电源时，脚本拒绝把它当作待查 symbol。两组原生 CDF 对照分别定位到与非门父级 VIN1 的直流值和比较器两只输入管的 w、fw。 |
 | 从连接表直接生成的新图 | [SMIC18 MOS 级](../examples/smic18-mos-stages/README.md)含镜像负载、双输出、偏置电流镜、带米勒补偿的两级放大器和三种控制门。双输出级核对正负号笔画与读数顺序。门电路十种输入核对激励、表格和标记。两级例另有[直流极性复测](#两级放大器的极性与图面)。 |
 | 反馈取样和负输入有没有接对 | [折叠级与两档反馈](#折叠级与两档反馈)含实际抽头、开关端子、负载对照和直流读数。 |
@@ -19,6 +25,20 @@ Liu ADC 从 `--dual` 开始。SMIC18、TT 27 °C、1.2 V、50 MS/s、1 V 参考�
 | 离线检查和真实前仿各记录了什么 | 仓库检查记录工具回归、链接与清单。前仿工作流记录实际网表、工况和测量。 [离线检查命令](#离线检查) · [真实 SKY130 前仿](https://github.com/w1213ph/virtuoso-circuit-skills/actions/runs/45412924301) |
 
 各章节的测量数值和测试数保留对应批次的条件。当前回归数量以运行输出为准。 [工程能力与后续验收](ENGINEERING_AUDIT.md)
+
+## 双平衡混频器的极性
+
+[九管核心、symbol 和测试台](../examples/smic18-mos-stages/README.md#双平衡混频器)均由四端连接生成。在独立 SMIC18 库核对 9 只 MOS、36 个端子和有效 CDF。标注 LO 正负号前后，两份 SI 分别逐字节相同。全部实例和网络改名、器件及端口重新排序后，按端口名对应实际 SI 的形参和实参，还原后的器件卡、参数、激励及负载一致。另用 `RF_INPUT_P`、`LO_DRIVE_N` 和 `IF_OUTPUT_P` 等长端口名核对三张原生图与两份网表。两条 IF 总线在中央保留一次无点交叉，端口分支与二极管回接各有独立 T 接。
+
+TT 27 °C，1.8 V 供电，偏置 0.62 V，输出各 1 pF。RF 11 MHz、25 mV 差分峰值、共模 0.86 V。LO 10 MHz、560 mV 差分峰值、共模 1.17 V。原生父级 SI 前仿 6 µs，用末 4 µs 的 5632 点复算。五次 Spectre 运行均无错误或警告。
+
+| 测试 | 1 MHz 差分峰值 | 21 MHz 差分峰值 | 电压转换增益 |
+|---|---:|---:|---:|
+| 原版、改名乱序、对调本振 | 26.027 mV | 24.611 mV | +0.3496 dB |
+| 最大步长缩至原来的 1/4，采样间隔不变 | 26.027 mV | 24.611 mV | +0.3497 dB |
+| PMOS 互补输入，偏置 1.18 V，RF / LO 共模 0.94 / 0.63 V | 10.663 mV | 9.099 mV | −7.4012 dB |
+
+交换 LO 顺序后，保持 `IFP − IFN` 的波形读数，差频余弦分量从 +26.0205 mV 变为 −26.0205 mV。按新 symbol 标示的 `IFN − IFP` 读回则仍为正。PMOS 行同时换了器件极性与偏置，只验证导通方向和该工况的变频行为。未测噪声系数、压缩点、线性度或射频匹配。
 
 ## 直驱 LDO 的负载与启动
 

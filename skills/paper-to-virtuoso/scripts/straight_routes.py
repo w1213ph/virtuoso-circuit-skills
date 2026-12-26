@@ -53,6 +53,60 @@ def series_rows(stages, first_net, spans, gap, available):
     return result
 
 
+def cross_coupled_returns(branches, pitch):
+    """Tap two parallel outputs into the opposite, inward-facing feedback pins.
+
+    Each branch provides (out, feedback) anchors as (xy, side, net). The caller
+    draws the main leads out past both taps. The two return paths cross once.
+    """
+    if len(branches) != 2 or not isfinite(pitch) or pitch <= 0:
+        raise ValueError("Expected a pair and a positive routing pitch")
+    top, bottom = sorted(branches, key=lambda pair: pair[0][0][1], reverse=True)
+    ((x, y), side, high), ((a, upper), down, peer_high) = top
+    ((u, v), other, low), ((b, lower), up, peer_low) = bottom
+    if not high or not low or high == low or (peer_high, peer_low) != (low, high):
+        raise ValueError("Feedback must come from the opposite branch")
+    if not (side == other and side in ("left", "right") and (down, up) == ("down", "up")):
+        raise ValueError("Outputs must face the same way and feedback pins must face each other")
+    dx = pitch if side == "right" else -pitch
+    if not (all(map(isfinite, (x, u, a, b, y, v, upper, lower))) and x == u and a == b
+            and (x-a)*dx > 0 and y > upper >= lower+3*pitch and lower > v):
+        raise ValueError("Align the pair and leave three routing pitches between feedback pins")
+    outer, inner = x+2*dx, x+dx
+    return {high: [(outer, y), (outer, lower+pitch), (b, lower+pitch), (b, lower)],
+            low: [(inner, v), (inner, upper-pitch), (a, upper-pitch), (a, upper)]}
+
+
+def mirrored_pair(branches, positive, center, gap):
+    """Place two through paths around a common control wire, positive input above.
+
+    Each branch supplies left, right and control anchors as (xy, side, net)
+    in master coordinates. Mirror the lower symbol about the horizontal axis
+    so the two controls face each other. gap includes room for their labels.
+    """
+    if len(branches) != 2 or not all(map(isfinite, (*center, gap))) or gap <= 0:
+        raise ValueError("Need two paths, a centre and positive separation")
+    x, y = center
+    result, inputs, outputs, controls, spans = {}, set(), set(), set(), set()
+    for inst, (left, right, control) in branches.items():
+        ((a, b), s, i), ((u, v), t, o), ((c, d), face, clk) = left, right, control
+        if (not all(map(isfinite, (a, b, u, v, c, d))) or not (i and o and clk) or
+                (s, t) != ("left", "right") or not a < c < u or b != v or
+                not ((face == "down" and d < b) or (face == "up" and d > b))):
+            raise ValueError("Align the signal pins and expose the shared control above or below")
+        inputs.add(i)
+        outputs.add(o)
+        controls.add(clk)
+        spans.add((c-a, u-c, abs(b-d)))
+        sign = 1 if i == positive else -1
+        reflect = (face == "up") == (sign == 1)
+        result[inst] = (x-c, y+sign*gap/2+(d if reflect else -d), "MX" if reflect else "R0")
+    if (positive not in inputs or len(inputs | outputs | controls) != 5 or len(controls) != 1
+            or len(spans) != 1):
+        raise ValueError("Expected matched paths with distinct signal nets and one common control")
+    return result
+
+
 def facing_origin(anchor, side, target, gap):
     """Place a child so its local pin faces an existing anchor at the requested pitch."""
     if gap <= 0 or not all(isinstance(n, (float, int)) for n in (*anchor, *target["xy"])):

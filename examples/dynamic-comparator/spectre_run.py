@@ -173,10 +173,13 @@ def mismatch_traces(folder, count, reference=None):
     evidence = {"draws_sha256": sha256(draws), "parameters_sha256": sha256(parameters),
                 "distinct_draws": len(set(vectors.values()))}
     if reference:
-        if (count != 1 or reference["parameters"] != evidence["parameters_sha256"]
-                or reference["dependencies"] != read_json(folder/"sha.json")
-                or reference["vector"] != vectors[first]):
-            raise ValueError("Model files, parameter names or actual mismatch values changed")
+        if count != 1 or reference["dependencies"] != read_json(folder/"sha.json"):
+            raise ValueError("Repeat one mismatch draw with the original model dependencies")
+        if reference["parameters"] != evidence["parameters_sha256"]:
+            raise ValueError("Mismatch parameter names or ordering changed. Check SI instance order "
+                             "before comparing devices, even when the random values match")
+        if reference["vector"] != vectors[first]:
+            raise ValueError("The actual mismatch values differ from the reference draw")
         evidence.update(first_run=first, reference_sha256=reference["receipt"])
     return traces, evidence
 

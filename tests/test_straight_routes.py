@@ -5,6 +5,22 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"skills/paper-to-virtuoso/scripts"))
 from audit_schematic_geometry import audit
+from straight_routes import cross_coupled_returns
+
+
+class RegenerativePaths(unittest.TestCase):
+    def test_returns_follow_nets_in_either_direction(self):
+        for sign, side in ((1, "right"), (-1, "left")):
+            a = ((8, 13), side, "ret"), ((8-2*sign, 10), "down", "sense")
+            b = ((8, 2), side, "sense"), ((8-2*sign, 5), "up", "ret")
+            routes = cross_coupled_returns([b, a], 1)
+            self.assertEqual(routes["ret"], [(8+2*sign, 13), (8+2*sign, 6), (8-2*sign, 6), b[1][0]])
+            self.assertEqual(routes["sense"][-1], a[1][0])
+            self.assertEqual(routes, cross_coupled_returns([a, b], 1))
+            with self.assertRaises(ValueError):
+                cross_coupled_returns([a, b], 2)
+            with self.assertRaises(ValueError):
+                cross_coupled_returns([a, (b[0], (b[1][0], "up", "sense"))], 1)
 
 
 def path(*points, net="Y"):

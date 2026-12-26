@@ -1,5 +1,6 @@
 """Draft a MOS stage, or build and verify it in a fresh local SMIC18 library."""
 import argparse
+from contextlib import redirect_stdout
 import json
 from pathlib import Path
 import subprocess
@@ -89,18 +90,32 @@ def verify(folder, replay):
             print("Compensation: {compensation_plate_um2:g} um^2 total plate, {compensation_cdf_pF:g} pF CDF per unit.".format(**info))
     if "mim_plate_um2" in info:
         print("Miller MIM plate = {mim_plate_um2:g} um^2, effective CDF = {mim_pF:g} pF.".format(**info))
-    print("Visual hints: {}. Read all {} views. No performance simulation.".format(result["inspect"], len(views(feedback))))
+    print("Visual hints: {}. Read all {} views. No new simulation launched.".format(result["inspect"], len(views(feedback))))
     return drawing["plan"], data["bench"]
 
 
-def create(args):
-    folder = args.out.resolve()
+def native_site(args):
     site = args.cds_lib.resolve() if args.cds_lib is not None else None
     if site and (not site.is_file() or any(c in str(site) for c in '\n\r"')):
         raise ValueError("Supply an existing site cds.lib")
     if args.virtuoso or args.si:
         if not site:
             raise ValueError("Native executable overrides require --cds-lib")
+    return site
+
+
+def build_views(folder, args, site, library, targets):
+    (folder/"cds.lib").write_text("INCLUDE "+q(str(site))+"\n", encoding="utf-8")
+    (folder/".cdsinit").write_text("; Local MOS stage work area\n", encoding="utf-8")
+    execute([args.virtuoso or "virtuoso", "-nograph", "-restore", folder/"build.il",
+             "-log", folder/"build.log"], folder, "build.stdout", 240)
+    for cell in targets:
+        netlist(folder, {"si": args.si or "si"}, cell, library=library)
+
+
+def create(args):
+    folder = args.out.resolve()
+    site = native_site(args)
     data = read(args.circuit)
     code, expected = sources(data, args.inputs, args.pdk)
     folder.mkdir(parents=True, exist_ok=False)
@@ -115,7 +130,11 @@ def create(args):
     if "input_pair" in layout["groups"]:
         script = Path(__file__).with_name("refresh_sizes.il")
         (folder/script.name).write_bytes(script.read_bytes())
-    print(layout["topology"], " ".join(layout["signals"]), "->", " ".join(layout["outputs"]))
+    if layout["topology"] == "gilbert":
+        print("Gilbert: RF({} - {}) x LO({} - {}) -> IF({} - {})".format(
+            *layout["signals"], *layout["nets"]["lo"], *layout["outputs"]))
+    else:
+        print(layout["topology"], " ".join(layout["signals"]), "->", " ".join(layout["outputs"]))
     if "regulator" in layout:
         block = layout["regulator"]
         print("LDO:", block["reference"], "->", block["output"], "via", block["pass_device"])
@@ -129,43 +148,52 @@ def create(args):
     if not site:
         print("Draft only. No OA views or netlists were created. Use a fresh --out with --cds-lib to build.")
         return
-    (folder/"cds.lib").write_text("INCLUDE "+q(str(site))+"\n", encoding="utf-8")
-    (folder/".cdsinit").write_text("; Local MOS stage work area\n", encoding="utf-8")
-    execute([args.virtuoso or "virtuoso", "-nograph", "-restore", folder/"build.il",
-             "-log", folder/"build.log"], folder, "build.stdout", 240)
-    for cell in cells(extra_cell(data)):
-        netlist(folder, {"si": args.si or "si"}, cell, library=LIB)
+    build_views(folder, args, site, LIB, cells(extra_cell(data)))
     verify(folder, False)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("circuit", nargs="?", type=Path, help="MOS table and fixture, including optional Miller MIM, folded OTA feedback or LDO")
-    parser.add_argument("--inputs", nargs="+", metavar="NET", help="Input gates in bench order. Omit for a mirror. LDO feedback is located by connectivity")
+    parser.add_argument("circuit", nargs="?", type=Path, help="MOS table and fixture, including supported passive branches")
+    parser.add_argument("--inputs", nargs="+", metavar="NET", help="Input gates in bench order. Mixer uses RF+ RF- LO+ LO-. Omit for a mirror or self-biased loop")
     parser.add_argument("--out", type=Path, help="New directory for draft or native build")
-    parser.add_argument("--pdk", help="SMIC18 library with n18/p18 and, if used, mim2 or rhrpo (default smic18mmrf)")
+    parser.add_argument("--pdk", help="SMIC18 library with n18/p18 and selected passives (default smic18mmrf)")
     parser.add_argument("--cds-lib", type=Path, help="Enable native build using this site cds.lib")
     parser.add_argument("--virtuoso", help="Path to site Virtuoso")
     parser.add_argument("--si", help="Path to site SI")
     parser.add_argument("--verify", type=Path, help="Recompute a saved native review without launching EDA tools")
-    parser.add_argument("--ldo-decks", type=Path, help="With --verify, write Spectre inputs in a new folder. Supply local models.scs there")
+    analysis = parser.add_mutually_exclusive_group()
+    analysis.add_argument("--decks", "--ldo-decks", type=Path, help="With --verify, prepare bias, LDO or mixer analyses in a new folder. Supply local models.scs there")
+    analysis.add_argument("--psf", "--mixer-psf", type=Path, help="With --verify, read bias restart or mixer PSF ASCII and print JSON")
     args = parser.parse_args()
     try:
         if args.verify is not None:
-            if any(v is not None for k, v in vars(args).items() if k not in ("verify", "ldo_decks")):
-                parser.error("--verify accepts the saved directory and optionally --ldo-decks")
-            plan, bench = verify(args.verify, True)
-            if args.ldo_decks:
-                from ldo_views import analysis_decks
+            if any(v is not None for k, v in vars(args).items() if k not in ("verify", "decks", "psf")):
+                parser.error("--verify accepts the saved directory and optionally --decks or --psf")
+            with redirect_stdout(sys.stderr if args.psf else sys.stdout):
+                plan, bench = verify(args.verify, True)
+            if args.psf:
+                if plan["topology"] == "self_bias":
+                    from self_bias_views import measure
+                else:
+                    from mixer_tran import measure
+                print(json.dumps(measure(plan, bench, args.psf.read_text(encoding="utf-8")), indent=2, allow_nan=False))
+            if args.decks:
+                if plan["topology"] == "gilbert":
+                    from mixer_tran import analysis_decks
+                elif plan["topology"] == "self_bias":
+                    from self_bias_views import analysis_decks
+                else:
+                    from ldo_views import analysis_decks
                 native = (args.verify/TB/"netlist").read_text(encoding="utf-8")
                 decks = analysis_decks(plan, bench, native)
-                args.ldo_decks.mkdir(parents=True, exist_ok=False)
+                args.decks.mkdir(parents=True, exist_ok=False)
                 for name, text in decks.items():
-                    (args.ldo_decks/(name+".scs")).write_bytes(text.encode("utf-8"))
+                    (args.decks/(name+".scs")).write_bytes(text.encode("utf-8"))
                 print("Prepared", ", ".join(decks), "for local models.scs. Check analysis ranges before running.")
         else:
-            if args.ldo_decks:
-                parser.error("Use --ldo-decks with --verify on a saved LDO build")
+            if args.decks or args.psf:
+                parser.error("Use analysis options with --verify on a saved native build")
             if not args.circuit or not args.out:
                 parser.error("Supply the circuit and --out, or use --verify")
             args.pdk = args.pdk or "smic18mmrf"

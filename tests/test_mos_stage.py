@@ -1,6 +1,7 @@
 """Functional SMIC18 stage drawings and the saved-export verifier."""
 from copy import deepcopy
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -11,8 +12,12 @@ import unittest
 CASE = Path(__file__).resolve().parents[1] / "examples/smic18-mos-stages"
 sys.path.insert(0, str(CASE))
 from stage_views import CORE, prepare, sources
-from stage_audit import check_polarity, check_si, check_view
+from stage_audit import check_polarity, check_routing, check_si, check_view
+import mixer_tran
 from ldo_views import analysis_decks
+import reference_buffer as rb
+from buffer_views import branches, follower
+from settling_diagnosis import clock_load
 
 
 def load(name):
@@ -21,6 +26,231 @@ def load(name):
 
 def draft(data, inputs=("A", "B")):
     return sources(data, inputs, "smic18mmrf")
+
+
+class BiasLoop(unittest.TestCase):
+    def test_find_current_direction_and_load_by_connectivity(self):
+        bank = load("bias-bank")
+        _, view = draft(bank, None)
+        self.assertEqual(view["plan"]["outputs"], ["AUX", "MAIN", "LOAD"])
+        self.assertEqual(view["bench"]["RL3"]["terms"], {"PLUS": "AVP", "MINUS": "LOAD"})
+        self.assertEqual(view["bench"]["RL1"]["terms"], {"PLUS": "AUX", "MINUS": "gnd!"})
+        bank["devices"].reverse()
+        bank["resistors"].reverse()
+        self.assertEqual(prepare(bank, None), view["plan"])
+        _, sink = draft(load("bias-sink"), None)
+        self.assertEqual(sink["plan"]["groups"]["source"], [])
+        self.assertEqual(sink["bench"]["RL"]["terms"], {"PLUS": "VDD", "MINUS": "IB"})
+
+    def test_follow_the_strip_chain_and_never_drop_an_unrecognised_branch(self):
+        data = load("self-bias")
+        plan = prepare(data, None)
+        self.assertEqual(plan["groups"]["degeneration"], ["RWELL", "RDIFF"])
+        self.assertEqual(plan["groups"]["startup"], ["MSP", "MSN", "MK"])
+        for change in ("extra", "tap", "broken", "short"):
+            d = deepcopy(data)
+            if change == "extra":
+                d["resistors"].append(dict(d["resistors"][1], instance="R3"))
+            elif change == "tap":
+                d["devices"][4]["terminals"]["D"] = "TAP"
+            elif change == "broken":
+                d["devices"] = d["devices"][:-1]
+            else:
+                d["resistors"][1]["terminals"]["MINUS"] = "SX"
+            with self.assertRaises(ValueError):
+                draft(d, None)
+        data["devices"] = data["devices"][:5]
+        self.assertNotIn("startup", draft(data, None)[1]["plan"]["groups"])
+
+    def test_keep_the_native_restart_and_replace_only_one_load_per_dc_sweep(self):
+        from self_bias_views import analysis_decks as bias_decks
+        d = load("bias-bank")
+        tb = ("VS (AVP 0) vsource type=pulse val0=0 \\\n  val1=1.2\nRL1 (AUX 0) resistor r=90k\n"
+              "RL2 (MAIN 0) resistor r=30k\nRL3 (AVP LOAD) resistor r=50k\n")
+        plan = prepare(d, None)
+        decks = bias_decks(plan, d["bench"], tb)
+        self.assertIn(tb, decks["restart"])
+        self.assertNotIn("VTEST", decks["drift"])
+        self.assertIn("VTEST (LOAD 0)", decks["port3"])
+        self.assertIn("RL2 (MAIN 0)", decks["port3"])
+        self.assertNotIn("RL3", decks["port3"])
+        with self.assertRaises(ValueError):
+            bias_decks(plan, d["bench"], tb+tb)
+
+
+class ReferenceDrive(unittest.TestCase):
+    def test_phase_and_budget_exclude_dc_and_null_lines(self):
+        t = [i/32 for i in range(65)]
+        wave = [2+3*math.sin(math.tau*x)-4*math.cos(math.tau*x) for x in t]
+        data = clock_load(t, wave, 1, [1, 4], .025)
+        first, null = data["tones"]
+        self.assertEqual(data["periods"], 2)
+        self.assertAlmostEqual(data["mean_A"], 2)
+        self.assertAlmostEqual(data["rms_A"]**2, 16.5)
+        self.assertAlmostEqual(first["real_A"], -4)
+        self.assertAlmostEqual(first["imag_A"], -3)
+        self.assertAlmostEqual(first["single_tone_ohm"], .005)
+        self.assertIsNone(null["single_tone_ohm"])
+        for grid, order in ((t[:-1], 1), (t[:1]+t[2:], 1), (t, 16), (t, 0)):
+            with self.assertRaises(ValueError):
+                clock_load(grid, [0]*len(grid), 1, [order], .025)
+
+    def test_bank_width_and_reordered_renamed_connections(self):
+        for nf, m, copies in [(12, 4, 1), (24, 4, 1), (24, 2, 1), (12, 1, 4)]:
+            design = rb.circuit(nf, m, copies)
+            rows = design["devices"]
+            rename = {k: f"N{i}" for i, k in enumerate(sorted({k for r in rows for k in r["terminals"].values()}))}
+            design["pins"] = [rename[n] for n in design["pins"]]
+            for j, row in enumerate(rows):
+                row["instance"] = "Q"+str(10+j)
+                row["terminals"] = {k: rename[v] for k, v in row["terminals"].items()}
+            rows.reverse()
+            groups, _ = branches(rows, *design["pins"])
+            self.assertEqual(len(groups["drivers"]), copies)
+            self.assertEqual(groups["input_pair"], ("Q13", "Q14"))
+            self.assertEqual(sum(d["total_width_um"] for d in rows if d["instance"] in groups["drivers"]), 192)
+            plan, _ = follower(design, "testPDK", "EXAMPLE", "FOL")
+            self.assertEqual(len(plan["devices"]), len(rows)+1)
+            self.assertEqual(plan["devices"]["CC"]["terms"]["PLUS"], rename["OUT"])
+
+    def test_wrong_body_and_bad_counts_are_rejected(self):
+        design = rb.circuit()
+        design["devices"][3]["terminals"]["B"] = "VDD"
+        with self.assertRaises(ValueError):
+            branches(design["devices"], *design["pins"])
+        for kwargs in (dict(m=0), dict(copies=1.5), dict(nf=True), dict(cap_side=float("nan"))):
+            with self.assertRaises(ValueError):
+                rb.circuit(**kwargs)
+
+    def test_return_ratio_probe_keeps_the_load_in_place(self):
+        text = ("subckt VREF18_BUFFER IN OUT VDD VSS\n    MFB (MIR OUT TAIL VSS) n18\n"
+                "    CC (OUT DRV) mim2\nends VREF18_BUFFER\nCL (OUT 0) capacitor c=2p\n")
+        deck = rb.loop_deck(text, rb.circuit())
+        self.assertIn("MFB (MIR FB TAIL VSS)", deck)
+        for keep in ["CC (OUT DRV)", "CL (OUT 0)", "probe=XBUF.PFB", "PFB (OUT FB) iprobe"]:
+            self.assertIn(keep, deck)
+        with self.assertRaises(ValueError):
+            rb.loop_deck(deck, rb.circuit())
+
+
+class DoubleBalancedMixer(unittest.TestCase):
+    inputs = ["RFP", "RFN", "LOP", "LON"]
+
+    def test_switch_connections_determine_the_balanced_pairs(self):
+        data = load("gilbert-n")
+        for i, row in enumerate(data["devices"]):
+            row["instance"] = "Q"+str(29-i)
+        rename = dict(zip(self.inputs+["IFP", "IFN", "GMA", "GMB"], list("AHBLRWKJ")))
+        data["ports"] = {rename.get(k, k): v for k, v in data["ports"].items()}
+        for row in data["devices"]:
+            row["terminals"] = {k: rename.get(v, v) for k, v in row["terminals"].items()}
+        code, view = draft(data, list("AHBL"))
+        data["devices"].reverse()
+        self.assertEqual(draft(data, list("AHBL")), (code, view))
+        self.assertIn("B high    A to W    H to R", code)
+        self.assertEqual(view["plan"]["outputs"], ["R", "W"])
+        self.assertEqual(view["plan"]["nets"]["internal"], ["K", "J"])
+        self.assertEqual([view["pins"][p]["side"] for p in "AHBLRW"], ["left"]*2+["down"]*2+["right"]*2)
+        for prefix, nets, frequency, peak in [("RF", "AH", 11e6, .0125), ("LO", "BL", 10e6, .28)]:
+            for i, net in enumerate(nets):
+                device = view["bench"]["V"+prefix+str(i+1)]
+                self.assertEqual(device["terms"], {"PLUS": net, "MINUS": "gnd!"})
+                self.assertEqual(float(device["parameters"]["va"]), (1-2*i)*peak)
+                self.assertEqual(float(device["parameters"]["freq"]), frequency)
+        _, reversed_lo = draft(data, list("AHLB"))
+        self.assertEqual(reversed_lo["plan"]["outputs"], ["W", "R"])
+        self.assertEqual(view["plan"]["groups"]["inner"], reversed_lo["plan"]["groups"]["outer"])
+
+    def test_lo_high_selects_the_other_two_pmos_switches(self):
+        data = load("gilbert-n")
+        for row in data["devices"]:
+            row["type"] = "NMOS" if row["type"] == "PMOS" else "PMOS"
+            row["terminals"] = {k: {"VSS": "VDD", "VDD": "VSS"}.get(v, v)
+                                for k, v in row["terminals"].items()}
+        code, view = draft(data, self.inputs)
+        self.assertEqual(view["plan"]["outputs"], ["IFN", "IFP"])
+        self.assertIn("LOP high    RFP to IFP    RFN to IFN", code)
+        self.assertGreater(view["devices"]["MTAIL"]["xy"][1], view["devices"]["MLP"]["xy"][1])
+
+    def test_do_not_infer_a_mixer_from_aliases_or_a_broken_quad(self):
+        for name, terminal, net in (("MSAN", "D", "IFN"), ("MSAP", "S", "GMB"),
+                                    ("MSBN", "B", "VDD"), ("MLP", "G", "IFN"), ("MTAIL", "G", "LOP")):
+            data = load("gilbert-n")
+            next(d for d in data["devices"] if d["instance"] == name)["terminals"][terminal] = net
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                draft(data, self.inputs)
+        for key, value in (("rf_MHz", 10), ("lo_peak_mV", 0), ("rf_peak_mV", 1800), ("lo_MHz", True)):
+            data = load("gilbert-n")
+            data["bench"][key] = value
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                draft(data, self.inputs)
+
+    def test_retain_only_the_single_planned_dot_free_crossover(self):
+        _, view = draft(load("gilbert-n"), self.inputs)
+        planned = view["crossings"]
+        self.assertEqual(len(planned), 1)
+        point = dict(planned[0], dot_boxes_here=[])
+        report = dict(issues=[dict(kind="different_net_crossing")], readability=dict(crossings=[point]))
+        check_routing(CORE, report, planned)
+        for edit in (dict(dot_boxes_here=[1]), dict(at=[0, 0]), dict(nets=["IFN", "LOP"])):
+            changed = dict(report, readability=dict(crossings=[dict(point, **edit)]))
+            with self.assertRaises(ValueError):
+                check_routing(CORE, changed, planned)
+        with self.assertRaises(ValueError):
+            check_routing("TB_MOS_STAGE", report)
+        for bad in ([], [dict(kind="overlap")], report["issues"]*2):
+            with self.assertRaises(ValueError):
+                check_routing(CORE, dict(report, issues=bad), planned)
+
+    def test_si_rejects_lo_phase_shift_before_running_spectre(self):
+        data = load("gilbert-n")
+        _, view = draft(data, self.inputs)
+        core = "".join(
+            f"{d['instance']} ({' '.join(d['terminals'][k] for k in 'DGSB')}) "
+            f"{d['type'][0].lower()}18 w={d['total_width_um']}u l={d['length_um']}u nf={d['fingers']} m=1\n"
+            for d in data["devices"])
+        parent = ("subckt MOS_STAGE IFN IFP LON LOP RFN RFP VBIAS VDD VSS\n"+core+"""ends MOS_STAGE
+XDUT (IFN IFP LON LOP RFN RFP VBIAS VDD 0) MOS_STAGE
+VBIAS1 (VBIAS 0) vsource dc=0.62 type=dc
+VSUP (VDD 0) vsource dc=1.8 type=dc
+VLO1 (LOP 0) vsource dc=1.17 type=sine sinedc=1.17 ampl=0.28 freq=10000000 sinephase=0
+VLO2 (LON 0) vsource dc=1.17 type=sine sinedc=1.17 ampl=-0.28 freq=10000000
+VRF1 (RFP 0) vsource dc=0.86 type=sine sinedc=0.86 ampl=0.0125 freq=11000000
+VRF2 (RFN 0) vsource dc=0.86 type=sine sinedc=0.86 ampl=-0.0125 freq=11000000
+CL2 (IFN 0) capacitor c=1p
+CL1 (IFP 0) capacitor c=1p
+""")
+        self.assertEqual(check_si(data, view, core, parent)["mos_count"], 9)
+        for changed in ("sinephase=180", "delay=50n", "damp=1"):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check_si(data, view, core, parent.replace("sinephase=0", changed))
+
+    def test_measure_signed_difference_and_sum_and_reject_corrupt_strobes(self):
+        data = load("gilbert-n")
+        bench = data["bench"]
+        plan = prepare(data, self.inputs)
+        deck = mixer_tran.analysis_decks(plan, bench, "// saved bench")["conversion"]
+        self.assertIn("// saved bench\nsaveOptions", deck)
+        nets, a, b, period, steps = mixer_tran.grid(plan, bench)
+        rows = ["VALUE"]
+        for i in range(6*steps+1):
+            x = math.tau*i/steps
+            rf, lo = math.sin(a*x), math.sin(b*x)
+            v = [.86+.0125*rf, .86-.0125*rf, 1.17+.28*lo, 1.17-.28*lo, .05*rf*lo, 0]
+            rows.append(f'"time" {i*period/steps}\n'+"\n".join(f'"{n}" {y}' for n, y in zip(nets, v)))
+        rows.append("END")
+        text = "\n".join(rows)
+        result = mixer_tran.measure(plan, bench, text)
+        self.assertAlmostEqual(result["if_cos_mV"], 25)
+        self.assertAlmostEqual(result["sum_cos_mV"], -25)
+        self.assertAlmostEqual(result["conversion_dB"], 0)
+        reversed_lo = text.replace('"LOP"', '"tmp"').replace('"LON"', '"LOP"').replace('"tmp"', '"LON"')
+        for bad in (text[:-3], "\n".join(rows[:21]+rows[22:]), reversed_lo):
+            with self.assertRaises(ValueError):
+                mixer_tran.measure(plan, bench, bad)
+        for rf in (20, 10.00001):
+            with self.assertRaises(ValueError):
+                mixer_tran.grid(plan, dict(bench, rf_MHz=rf))
 
 
 class NativeStage(unittest.TestCase):
@@ -406,6 +636,22 @@ class NativeStage(unittest.TestCase):
         x = float(code.split('"VSS" "inputOutput" nil list(', 1)[1].split()[0])
         self.assertLess(drawing["devices"]["M8"]["xy"][0], x)
         self.assertLess(x, drawing["devices"]["M5"]["xy"][0])
+
+    def test_mirror_bank_pairs_distinct_drains_with_real_multipliers(self):
+        data = load("mirror-bank")
+        _, drawing = draft(data, None)
+        self.assertEqual(drawing["plan"]["unit_counts"], [1, 1, 2, 4])
+        for i, key in enumerate(("TRIM", "BIAS_Z", "BIAS_A"), 1):
+            self.assertEqual(drawing["pins"][key]["side"], "right")
+            self.assertEqual(drawing["bench"][f"VOUT{i}"]["terms"]["PLUS"], key)
+        data["devices"].reverse()
+        data["devices"][0]["instance"] = "REF_DEV"
+        self.assertEqual(draft(data, None)[1]["pins"], drawing["pins"])
+        data["devices"][1]["fingers"] = 1
+        self.assertNotIn("unit_counts", prepare(data, None))
+        data["devices"][1]["terminals"]["D"] = data["devices"][2]["terminals"]["D"]
+        with self.assertRaises(ValueError):
+            prepare(data, None)
 
     def test_reference_direction_and_bench_instance_collision(self):
         data = load("mirror-p")

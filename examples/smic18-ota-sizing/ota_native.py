@@ -151,7 +151,7 @@ def hierarchy(text):
 
 def cdf_value(props, key):
     token = str(props[key])
-    for suffix, multiplier in (("K", 1e3), ("M", 1e6), ("f", 1e-15)):
+    for suffix, multiplier in (("k", 1e3), ("K", 1e3), ("M", 1e6), ("f", 1e-15)):
         if token.endswith(suffix):
             return float(token[:-1]) * multiplier
     return spice_number(token)
@@ -189,7 +189,12 @@ def resistor_strip(defs, master, params, spec, props):
     if edges or node != "MINUS":
         raise ValueError("Open resistor chain")
     resistance = cdf_value(props, "r")
-    if not math.isclose(resistance, float(spec["parameters"]["r"]), rel_tol=.001):
+    if not math.isfinite(resistance) or resistance <= 0:
+        raise ValueError("Invalid CDF resistance")
+    if spec["parameters"].get("calculatedParam") == "Resistance":
+        if not math.isclose(length, spice_number(spec["parameters"]["segL"])*1e6):
+            raise ValueError("Requested resistor length differs from the effective SI value")
+    elif not math.isclose(resistance, float(spec["parameters"]["r"]), rel_tol=.001):
         raise ValueError("CDF resistance differs from the sizing target")
     return order, dict(ohm=resistance, segments=count, segment_length_um=length, segment_width_um=width)
 

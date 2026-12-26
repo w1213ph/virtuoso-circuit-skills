@@ -1,0 +1,370 @@
+{
+  "tones": {
+    "sha256": "926ca7a9f35aa1bf92afc31dc840ad485deb3613fc51e38c748c3d776a24bc66",
+    "columns": {
+      "tuned_high": {
+        "build": "mim-tuned",
+        "reference_V": 1.0,
+        "stimulus": "long-high",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "879fe8d5997fd40e832ba1109e61c976a3710a3ff14eb7e8299624f3ca01b396",
+        "deck_sha256": "9086318de6f30d9fa06d4d01e8acbf9c56bf7ed2c06e3163c4b691c6bf98c226",
+        "raw_sha256": "566bfad2fc59001c39068fe8c71773711e585af5ec665507c015480f40cb9f2c",
+        "latest_done_ns": 18.98,
+        "decision_mismatch_frames": [
+          8683,
+          13093,
+          13353,
+          20797,
+          24307,
+          27771,
+          28590,
+          28950,
+          29658
+        ],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.701092334975253,
+          "VR_mW": 0.11252268102405344,
+          "VB0_mW": -1.2388920287435666e-06,
+          "VCLK_mW": 0.0053840676148069234,
+          "VP_mW": 0.009479505628049075,
+          "VN_mW": 0.0095800432613942,
+          "all_sources_mW": 0.838057393611528,
+          "periods": 32767
+        }
+      },
+      "tuned_low": {
+        "build": "mim-tuned",
+        "reference_V": 1.0,
+        "stimulus": "long-low",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "879fe8d5997fd40e832ba1109e61c976a3710a3ff14eb7e8299624f3ca01b396",
+        "deck_sha256": "4c129013d53c20260632b37a7dae99ce2a3bb753538c339b4b5c043507ec510a",
+        "raw_sha256": "f7d8d5a49030872d8ae2173a20e1a17f3ad15cb24fba9846f3bb87289e18c98b",
+        "latest_done_ns": 18.94,
+        "decision_mismatch_frames": [
+          2925,
+          4662,
+          4673,
+          11201,
+          11239,
+          11931,
+          14723,
+          21235,
+          21302
+        ],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.7009407459181788,
+          "VR_mW": 0.11492569910969949,
+          "VB0_mW": -1.2456511281687247e-06,
+          "VCLK_mW": 0.005384521349837995,
+          "VP_mW": 0.00365709998984178,
+          "VN_mW": 0.0036449815496284754,
+          "all_sources_mW": 0.8285518022660584,
+          "periods": 32767
+        }
+      },
+      "dual_high": {
+        "build": "dual",
+        "reference_V": 1.013,
+        "stimulus": "long-high",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "9ac103641d0ad9f586dbf1b1930103917b775ed9970775550c93242cf3564f4e",
+        "deck_sha256": "84c06063c35acf2ebdaaf0bcb01a7ea3d1d42ec7e9ab5545937dc119978dc855",
+        "raw_sha256": "560105eecd0e11b1f5f3d0d86a848550099eb64414953c9a3b0a0e22bc548e0b",
+        "latest_done_ns": 14.68,
+        "decision_mismatch_frames": [
+          25656
+        ],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.4461716663310706,
+          "VR_mW": 0.14781446962966915,
+          "VB0_mW": 5.149527361908317e-07,
+          "VCLK_mW": 0.0006702460279787606,
+          "VP_mW": 0.009756852506808815,
+          "VN_mW": 0.009735581084663714,
+          "all_sources_mW": 0.6141493305329272,
+          "periods": 32767
+        }
+      },
+      "dual_low": {
+        "build": "dual",
+        "reference_V": 1.013,
+        "stimulus": "long-low",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "9ac103641d0ad9f586dbf1b1930103917b775ed9970775550c93242cf3564f4e",
+        "deck_sha256": "ef741dc507388feb6f4b97fcac4674e07cbbef1c6c2c5677439b1220e0b34dd8",
+        "raw_sha256": "11bd6247b14177279c0c6e0f556046ca3b72bebcda5a67c4f05485a4e4abc306",
+        "latest_done_ns": 14.42,
+        "decision_mismatch_frames": [
+          19317
+        ],
+        "plate_flags": {
+          "19317": [
+            1
+          ],
+          "21492": [
+            1
+          ]
+        },
+        "rails": {
+          "VS_mW": 0.4461532611274226,
+          "VR_mW": 0.15596590895266707,
+          "VB0_mW": 5.39385171990712e-07,
+          "VCLK_mW": 0.0006702237823430499,
+          "VP_mW": 0.003674055328635176,
+          "VN_mW": 0.0036753623929776397,
+          "all_sources_mW": 0.6101393509692176,
+          "periods": 32767
+        }
+      },
+      "noise_high": {
+        "build": "dual",
+        "reference_V": 1.013,
+        "stimulus": "long-high",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "9ac103641d0ad9f586dbf1b1930103917b775ed9970775550c93242cf3564f4e",
+        "deck_sha256": "b29c6f0b760327115275d7298a4e53360802b541e51f92300ce33bf131ef54d0",
+        "raw_sha256": "0c083653c624cf1c79d6e996f4c7732b83ecdbec03b2309b2343a2185c8b107f",
+        "latest_done_ns": 14.44,
+        "decision_mismatch_frames": [
+          17913,
+          29861
+        ],
+        "plate_flags": {
+          "7330": [
+            1
+          ],
+          "15988": [
+            3
+          ],
+          "19497": [
+            1
+          ],
+          "29861": [
+            1
+          ]
+        },
+        "rails": {
+          "VS_mW": 0.44626387285643276,
+          "VR_mW": 0.1478339162871843,
+          "VB0_mW": 3.4124166999401044e-07,
+          "VCLK_mW": 0.0006758690021326271,
+          "VP_mW": 0.009758802751155862,
+          "VN_mW": 0.009735146638033803,
+          "all_sources_mW": 0.6142679487766093,
+          "periods": 32767
+        },
+        "noise": {
+          "seed": 3761,
+          "requested_min_Hz": 1000,
+          "reported_min_Hz": 1525.83,
+          "max_Hz": 10000000000
+        }
+      },
+      "noise_low": {
+        "build": "dual",
+        "reference_V": 1.013,
+        "stimulus": "long-low",
+        "received": 32769,
+        "complete": 32769,
+        "warnings": 0,
+        "tb_si_sha256": "9ac103641d0ad9f586dbf1b1930103917b775ed9970775550c93242cf3564f4e",
+        "deck_sha256": "856c41398c4d3457aa49f9f4078a666c5576449866281ef5819a7bbe71687574",
+        "raw_sha256": "bc496c8fd74c9b60c7a7222f529f6d4cca15b2cd2703fc84185145ae61199a1d",
+        "latest_done_ns": 14.52,
+        "decision_mismatch_frames": [
+          5901,
+          17716,
+          24136,
+          30913
+        ],
+        "plate_flags": {
+          "30913": [
+            1
+          ]
+        },
+        "rails": {
+          "VS_mW": 0.4462417842840615,
+          "VR_mW": 0.1559923940502366,
+          "VB0_mW": 3.4910371620670103e-07,
+          "VCLK_mW": 0.0006755686382539631,
+          "VP_mW": 0.0036776060449898447,
+          "VN_mW": 0.003674843800394805,
+          "all_sources_mW": 0.6102625459216529,
+          "periods": 32767
+        },
+        "noise": {
+          "seed": 3761,
+          "requested_min_Hz": 1000,
+          "reported_min_Hz": 1525.83,
+          "max_Hz": 10000000000
+        }
+      }
+    }
+  },
+  "ramps": {
+    "sha256": "f9e324be9e93250012963dbf9177915beec55029a9a713c7eea2b71eb068b6c7",
+    "columns": {
+      "tuned_1013": {
+        "build": "mim-tuned",
+        "reference_V": 1.013,
+        "stimulus": "ramp",
+        "received": 8256,
+        "complete": 8256,
+        "warnings": 0,
+        "tb_si_sha256": "879fe8d5997fd40e832ba1109e61c976a3710a3ff14eb7e8299624f3ca01b396",
+        "deck_sha256": "685fb8c3eb2a3bbb8a7845431909d2fd159cd380120845e06408109f83c14b51",
+        "raw_sha256": "76aea92bee8e61e670258bc963d4d339acf283a2ee5a74a075a8f511cdf8db92",
+        "latest_done_ns": 18.88,
+        "decision_mismatch_frames": [
+          378,
+          5870,
+          8196
+        ],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.70593541743157,
+          "VR_mW": 0.11990898525264737,
+          "VB0_mW": -1.204201636343736e-06,
+          "VCLK_mW": 0.00290689818338761,
+          "VP_mW": 0.0034651870373577456,
+          "VN_mW": 0.003429992433974858,
+          "all_sources_mW": 0.8356452761373012,
+          "periods": 8254
+        }
+      },
+      "tuned_1000": {
+        "build": "mim-tuned",
+        "reference_V": 1.0,
+        "stimulus": "ramp",
+        "received": 8256,
+        "complete": 8256,
+        "warnings": 0,
+        "tb_si_sha256": "879fe8d5997fd40e832ba1109e61c976a3710a3ff14eb7e8299624f3ca01b396",
+        "deck_sha256": "aa13295159729b5edf873082d8b99f4d20473f6545c22ffdc8fb76326d83f13d",
+        "raw_sha256": "cf26ec93620110d1a73fd13518af1dc1bf0a5e03c0368727b54eaece3586d891",
+        "latest_done_ns": 18.9,
+        "decision_mismatch_frames": [
+          7372
+        ],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.7038554298997343,
+          "VR_mW": 0.11659245556262221,
+          "VB0_mW": -1.2074701897207721e-06,
+          "VCLK_mW": 0.0029092391444177305,
+          "VP_mW": 0.0034666521021099656,
+          "VN_mW": 0.0034328976285659444,
+          "all_sources_mW": 0.8302554668672604,
+          "periods": 8254
+        }
+      },
+      "dual_1013": {
+        "build": "dual",
+        "reference_V": 1.013,
+        "stimulus": "ramp",
+        "received": 8256,
+        "complete": 8256,
+        "warnings": 0,
+        "tb_si_sha256": "9ac103641d0ad9f586dbf1b1930103917b775ed9970775550c93242cf3564f4e",
+        "deck_sha256": "659cb1b8f14f2a0b4b0f32dae6690fdb1f5baddae07587c853b907a7abd52585",
+        "raw_sha256": "45ff03cb02211215939f5e7f4ebcc49673396ea1dfd27f66613688ec1c9307e4",
+        "latest_done_ns": 14.36,
+        "decision_mismatch_frames": [
+          7406
+        ],
+        "plate_flags": {
+          "7406": [
+            1
+          ]
+        },
+        "rails": {
+          "VS_mW": 0.44616519853269027,
+          "VR_mW": 0.15489533580911644,
+          "VB0_mW": 6.056778918219218e-07,
+          "VCLK_mW": 0.00020256579401608542,
+          "VP_mW": 0.0034830348161474906,
+          "VN_mW": 0.00346680397920379,
+          "all_sources_mW": 0.6082135446090658,
+          "periods": 8254
+        }
+      },
+      "preset_0": {
+        "build": "preset",
+        "reference_V": 1.013,
+        "stimulus": "ramp",
+        "received": 8256,
+        "complete": 8256,
+        "warnings": 0,
+        "tb_si_sha256": "6e110b0e94a15dbe551182cd68789e83ab9da8af9ab3b0ac522e50665eadff2c",
+        "deck_sha256": "8e113386a83466328240e4da656d1fd94c23378a23988bdb5846c0795f209640",
+        "raw_sha256": "eea1de6be3d2da5e3e399228dda035a088375b150d66775df14ec830c52e9ae6",
+        "latest_done_ns": 14.24,
+        "decision_mismatch_frames": [],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.42227492583327925,
+          "VR_mW": 0.15564456181549205,
+          "VB0_mW": 9.859730674894758e-07,
+          "VCLK_mW": 0.00022005404522862815,
+          "VP_mW": 0.0035221303392048886,
+          "VN_mW": 0.0034594072212975947,
+          "all_sources_mW": 0.5851220652275699,
+          "periods": 8254
+        },
+        "preset": 0,
+        "mismatch": {
+          "seed": 9181,
+          "index": 6,
+          "parameter_sha256": "cbfeb39e88fe10bb3d0c51339c6b28f7636e11434cce1da012b0ca8c30fc6d8b",
+          "draw_sha256": "dfbc9acf4aadb82350b9279ebc78976fe37fe7ed9ec0b80c627620b54242789a"
+        }
+      },
+      "preset_4": {
+        "build": "preset",
+        "reference_V": 1.013,
+        "stimulus": "ramp",
+        "received": 8256,
+        "complete": 8256,
+        "warnings": 0,
+        "tb_si_sha256": "46345aa0ef4323bcaee5e09a70c9d499b1543ba28fdc147f0f3b2819c46f312b",
+        "deck_sha256": "0195c16792356a602108872993e550d75a1bd22d36607f2d5788df06ae271226",
+        "raw_sha256": "7f0f4bc88a8eb5ae475fa7d6920805776ff97c156468396a70e220984be3bf02",
+        "latest_done_ns": 14.28,
+        "decision_mismatch_frames": [],
+        "plate_flags": {},
+        "rails": {
+          "VS_mW": 0.4249317136549688,
+          "VR_mW": 0.16114044462822474,
+          "VB0_mW": 9.526384445591708e-07,
+          "VCLK_mW": 0.00021854296491532866,
+          "VP_mW": 0.0035275853320074534,
+          "VN_mW": 0.003466139323072375,
+          "all_sources_mW": 0.5932853785416332,
+          "periods": 8254
+        },
+        "preset": 4,
+        "mismatch": {
+          "seed": 9181,
+          "index": 6,
+          "parameter_sha256": "cbfeb39e88fe10bb3d0c51339c6b28f7636e11434cce1da012b0ca8c30fc6d8b",
+          "draw_sha256": "dfbc9acf4aadb82350b9279ebc78976fe37fe7ed9ec0b80c627620b54242789a"
+        }
+      }
+    }
+  }
+}

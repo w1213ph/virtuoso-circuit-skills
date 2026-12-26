@@ -6,13 +6,15 @@
 
 | 工具 | 输入 | 得到什么 |
 |---|---|---|
-| [10 位 SAR 整机](../examples/monotonic-sar-adc/PROJECT.md) | `python examples/monotonic-sar-adc/liu.py ideal`，原生建库另给本地 SMIC18 配置 | 1024 个码中心、逐位电荷、整机与测试台、两份 SI 网表、原生前仿和留档复算 |
+| [10 位 SAR 整机](../examples/monotonic-sar-adc/PROJECT.md) | `python examples/monotonic-sar-adc/liu.py records --table` 复算整机输出，`ideal` 查看理想判决 | 六组频谱、五组斜坡、首个最大码差帧。原生建库和前仿另需本机 SMIC18 配置 |
 | [`run_native.py`](../examples/dynamic-comparator/README.md#从空目录复跑) | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
 | [`render_symbols.py`](#预览-18-个参考-symbol) | 仓库自带参考数据 | 18 个 SVG 预览 |
 | [`emit_symbols.py`](#在-virtuoso-中生成原生-symbol) | 新库名、目标库目录、真实技术库名 | 创建 18 个原生 symbol 的 `.il` 文件 |
 | [`new_task.py`](#建立一份任务记录) | 项目前缀、任务类型、新目录、可选电路类别 | 项目索引、待确认的需求、验收记录、前仿计划和分类目录 |
 | [`check_prelayout.py`](#核对和比较前仿记录) | 前仿计划、输入文件、证据 | 生成工况计划，复算波形或测量表，并比较同条件的候选 |
-| [`draw_stage.py`](../examples/smic18-mos-stages/README.md) | 支持的 SMIC18 四端表、尺寸和测试条件 | 核心、功能 symbol、测试台和核对入口 |
+| [`draw_stage.py`](../examples/smic18-mos-stages/README.md) | SMIC18 四端表、无源支路和测试条件 | 同时生成核心、symbol 和父级。用 `--verify` 核对，`--decks` 准备分析，`--psf` 读[偏置重启](../examples/smic18-mos-stages/BIAS.md)或混频结果 |
+| [`clock_load` 与 `reference_buffer.py`](../examples/smic18-mos-stages/REFERENCE.md) | 整周期电流、允许压降或已保存的跟随器 | 分频率阻抗估算、原生核心和负载台、反馈探针与 STB、AC、噪声分析正文 |
+| [分压选型与驱动回放](../skills/paper-to-virtuoso/references/physical-sizing.md#按负载选择器件) | 合法单元、实际阻值、带符号的瞬态负载 | 成组尺寸、静态代价、充放电电荷和各采样时刻压降 |
 | [`review_views.py`](#把核心和真实父级放在同一页) | 保存的原生视图和父级实例 | 可离线查看的单页或多组图，含局部、端子和参数对照 |
 | [`audit_electrical.py`](#比较重排前后的电气数据) | 两份完整电气回读 JSON | 参数、master、端子网络和端口的差异报告 |
 | [`compare_netlists.py`](#比较重排前后的电气数据) | 两份原生 Spectre 或 SPICE 网表 | 保留子电路范围、端序及执行指令的文本比较结果 |
@@ -104,7 +106,7 @@ CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率�
 沿用 `check_prelayout.py` 的 `snapshot` 和 `check`。先把 DUT 网表和测试台列入输入，固定要测的端子、网格或时间窗。保存原始数据后，在结果的 `evidence` 记录原波形及转换 CSV 的 SHA-256。将测试的 `target.limits` 设为 `{">=":0}` 可检查余量是否非负。
 
 - `mos_saturation_margin` 从直流工作点复算最小的 |VDS| − |VDSAT|。CSV 的识别列由 `axes` 指定，值按 CSV 原文匹配，要求每个组合恰好一行。两个电压列的后缀必须同结果单位一致，可用 `_V` 或 `_mV`。按同一电路把适用饱和要求的器件列进网格。输出给出最差工况、两项电压及负余量点数。
-- `terminal_voltage_margin` 用两个 `_V` 节点列计算有符号端压，先减 `negative` 再与 `bounds_V` 的上下限比较。CSV 的时间列为 `time_s`，采样严格递增，`window_s` 的两端须有数据覆盖。工具检查窗口内允许的最大采样间隔，在窗口的边界线性插值。输出指出最差时刻与端压，支持将余量报告为 V 或 mV。
+- `terminal_voltage_margin` 用两个 `_V` 节点列计算有符号端压，先减 `negative` 再与 `bounds_V` 的上下限比较。CSV 的 `time_s` 严格递增并覆盖 `window_s`，窗口内检查最大采样间隔。除最差时刻、端压和余量，还按相邻点线性插值给出低于下限、超过上限的累计秒数及最长连续越界时间（`below_s`、`above_s`、`longest_excursion_s`）。采样点之间可能有漏掉的尖峰，诊断阈值不能代替工艺许可。
 
 ```json
 {"method":"mos_saturation_margin","file":"points.csv","vds":"vds_mV","vdsat":"vdsat_mV","axes":{"corner":["tt","ss","ff"],"device":["MCTP","MCTN"]}}
@@ -152,6 +154,8 @@ python skills/paper-to-virtuoso/scripts/plan_mos.py examples/dynamic-comparator/
 
 输出 `groups` 是按电气功能配对的实例，`columns` 从左到右，每条主支路从输入管列到上一级负载，`nets` 给出追线的中间节点。该例的第二列为 `MNINP → MNQ_N → MPQ_N`，对应 `INP → XP → OUTN`。中心列是尾管。工具只给出组织关系，落图仍需实际 symbol 锚点、文字尺寸和布线空间。
 
+[自偏置网络](../examples/smic18-mos-stages/BIAS.md)使用含 `resistors` 的连接表，`draw_stage.py` 不传 `--inputs`。先沿源极找电阻链，再由输出支路决定负载方向。其他启动接法请保留原连接另行绘制。
+
 也可传入下节导出的单个晶体管级 schematic 快照。默认识别 `n18`、`p18` 及其 `_ckt` 版本，两级例子可含一只 `mim2`。使用 `--masters masters.json` 替换 MOS 映射时，例如 `{"my_n":"NMOS","my_p":"PMOS"}`，先确认端子确为 `D/G/S/B`。简单电流镜省略 `--inputs`，只允许一个栅漏短接的参考管。
 
 有完整尺寸和测试台条件时，可从[四端表直接画到测试台](../examples/smic18-mos-stages/README.md)。例如 `python examples/smic18-mos-stages/draw_stage.py examples/smic18-mos-stages/six-p.json --inputs A B --out work/six-demo` 生成绘图脚本。该例 B 侧负载栅漏短接，`nets.noninverting` 为 B。在具备 SMIC18 的站点加 `--cds-lib` 可建新库并核对保存视图与两份 SI 网表。
@@ -162,7 +166,7 @@ python skills/paper-to-virtuoso/scripts/plan_mos.py examples/dynamic-comparator/
 
 同样是九管或十一管，[折叠级](../examples/smic18-mos-stages/README.md#折叠共源共栅-ota)会在输入漏端接入互补共栅管的源端。`columns` 给出两条外侧电流支路、输入对和尾管的位置关系。选择[分压反馈夹具](../examples/smic18-mos-stages/README.md#两档-pga-的反馈路径)后再核对 `PGA18_TAP` 子图、其独立 SI 与父级嵌入的器件卡。手动调管后可[从有效 CDF 刷新尺寸说明](../examples/smic18-mos-stages/README.md#手改尺寸后刷新白色说明)。
 
-[直驱 LDO](../examples/smic18-mos-stages/README.md#直驱-ldo)沿用同一个命令。`--verify 已保存目录 --ldo-decks 新目录` 核对三层导出后，根据夹具写出直流、环路或瞬态输入。把本地模型段写进新目录的 `models.scs`，再运行 Spectre。[复测条件和读数](VALIDATION.md#直驱-ldo-的负载与启动)。
+`--verify 已保存目录 --decks 新目录` 先复核原生导出，再按电路生成 Spectre 输入。给新目录提供本地 `models.scs` 后运行仿真。[直驱 LDO](../examples/smic18-mos-stages/README.md#直驱-ldo)按夹具生成直流、环路或瞬态分析，兼容 `--ldo-decks`。[双平衡混频器](../examples/smic18-mos-stages/README.md#双平衡混频器)按 `--inputs RF正 RF负 LO正 LO负` 建图，使用 `--verify 已保存目录 --mixer-psf 波形文件` 从 PSF ASCII 读取差频和和频。
 
 ## 只读导出与检查父级引线
 
@@ -354,6 +358,8 @@ work/afe/
 
 ## 核对和比较前仿记录
 
+展开时，模板 `conditions` 中的固定条件会转入 `fixed_conditions`，与扫描轴一起参与覆盖计算和条件摘要。手写计划可直接提供 `fixed_conditions`。旧的展开文件若只剩扫描轴，需从原模板重新展开才能恢复固定条件。以 [LDO 计划](../examples/sky130-ldo/stability-plan.example.json) 为例，把一个测试的参考改为 0.7 V 后，原 0.6 V 要求只覆盖 323/324。
+
 报告用 `status` 保留具体原因，`disposition` 给出 PASS、FAIL、BLOCKED、NOT_RUN 或 NOT_APPLICABLE。只有未运行的诊断项可以用 `role: diagnostic` 和 `not_applicable_reason` 说明为何不适用，例如没有共模环路的单端测试电路。应测硬指标缺数据时保持未运行或阻塞，不能通过豁免变成达标。
 
 若要在 SMIC18 中直接生成原理图、扫器件并运行瞬态，[动态比较器原生入口](../examples/dynamic-comparator/README.md#从空目录复跑)会在仿真前生成快照，测量后调用下列比较工具，并写出可阅读的 `RESULTS.md`。下列命令也可单独核对其他电路的前仿记录。
@@ -393,6 +399,8 @@ python skills/paper-to-virtuoso/scripts/check_prelayout.py compare --plan work/a
 `snapshot` 可在仿真前发现少列的组合。`check` 返回需要的组合数、正式测试已列的组合数和最多八个缺项示例，并继续核对每一项的原始证据与限值。相同工况重复登记只计一次。只测内部端口或只登记诊断项时，相应的正式组合仍缺失。`compare` 要求两版声明相同的范围并列齐组合。可以给温度等条件填数值，保留前导零的码字用字符串。[可执行案例](../examples/sky130-programmable-gain/README.md)
 
 ## 比较重排前后的电气数据
+
+`compare_netlists.py` 支持带 `section=tt` 等选择的外部 include 语句。遇到内嵌 Spectre `library` 或 `section` 定义会停止比较，避免参数在不同工艺角之间移动后仍被判为相同。模型文件内容需单独核对。
 
 先用你的连接工具或原生 SKILL，从修改前后的 OA 数据库导出完整快照，保存为 `work/afe/before.json` 和 `work/afe/after.json`。本仓库的比较器不负责自动采集 OA；字段与示例见[回读格式](../skills/paper-to-virtuoso/references/acceptance.md#电气回读-json)。
 

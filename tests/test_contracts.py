@@ -9,6 +9,13 @@ from audit_electrical import compare
 from compare_netlists import canonical
 from symbol_data import load
 class ElectricalContracts(unittest.TestCase):
+ def test_section_parameters_cannot_escape_their_library_scope(self):
+  for a,b in [(1,2),(2,1)]:
+   deck=(f"library L\nsection tt\nparameters bias={a}\nendsection tt\n"
+         f"section ss\nparameters bias={b}\nendsection ss\nendlibrary L")
+   with self.assertRaisesRegex(ValueError,"Library/section"):canonical(deck)
+   with self.assertRaisesRegex(ValueError,"Library/section"):canonical(deck.upper(),prefixes=["res"])
+  self.assertNotEqual(canonical('include "models" section=tt'),canonical('include "models" section=ss'))
  def setUp(self):
   self.d=dict(cell='AMP',ports=[dict(name='IP',direction='input',net='IP')],instances=[dict(name='M1',lib='PDK',cell='NMOS',xy=[0,0],props=[['l','string','180n']],terms=[dict(name='G',net='IP'),dict(name='D',net='OP')])])
  def test_display_only_change(self):

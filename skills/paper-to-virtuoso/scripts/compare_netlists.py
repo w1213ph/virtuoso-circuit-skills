@@ -63,6 +63,11 @@ def scoped_lines(lines, *, check_duplicates=True):
             continue
         if command == ".endc":
             raise ValueError("SPICE .endc has no matching .control")
+        # Sorting a flat statement list would silently move model parameters
+        # between corners. Ordinary include "..." section=tt stays ordered.
+        if command in ("library", "section", "endsection", "endlibrary", ".endl"):
+            raise ValueError("Library/section definitions require a model-library parser. "
+                             "Compare exported decks with ordered include statements instead.")
         if command == ".end":
             if scope is not None or line.lower() != ".end":
                 raise ValueError("Unexpected SPICE .end")

@@ -444,12 +444,32 @@ def terminal_voltage_margin(path, spec, unit):
     columns = ("time_s", spec["positive"], spec["negative"])
     worst = previous = None
     points = 0
+    last = None
+    outside = [0., 0.]
+    continuous = [0., 0.]
+    longest = 0.
 
     def observe(time, voltage):
-        nonlocal worst, points
+        nonlocal worst, points, last, longest
         margin = min(voltage - low, high - voltage)
         if not math.isfinite(margin):
             raise ValueError("Terminal voltage or margin exceeds the numeric range")
+        # Use only the clipped window. One interval can cross both bounds.
+        if last is not None:
+            t, v = last
+            for side, (a, b) in enumerate(((low-v, low-voltage), (v-high, voltage-high))):
+                if a <= 0 and b <= 0:
+                    continuous[side] = 0.
+                    continue
+                dt = time-t
+                if min(a, b) < 0:
+                    dt *= max(a, b)/abs(b-a)
+                outside[side] += dt
+                continuous[side] += dt
+                longest = max(longest, continuous[side])
+                if b <= 0:
+                    continuous[side] = 0.
+        last = time, voltage
         if worst is None or margin < worst[0]:
             worst = margin, time, voltage
         points += 1
@@ -489,6 +509,7 @@ def terminal_voltage_margin(path, spec, unit):
         raise ValueError("Voltage margin exceeds the numeric range")
     return result, {"points_evaluated": points, "time_s": time, "observed_V": observed,
                     "terminal_columns": list(columns[1:]), "bounds_V": [low, high],
+                    "below_s": outside[0], "above_s": outside[1], "longest_excursion_s": longest,
                     "window_s": [start, stop]}
 
 
@@ -570,6 +591,20 @@ def condition_value(value):
     return None
 
 
+def sweep_fixed(group):
+    """Keep template constants in the contract after expansion removes the template."""
+    if "test_template" in group:
+        if "fixed_conditions" in group or not isinstance(group["test_template"], dict):
+            raise ValueError("Declare fixed conditions once in test_template.conditions")
+        fixed = group["test_template"].get("conditions", {})
+    else:
+        fixed = group.get("fixed_conditions", {})
+    if (not isinstance(fixed, dict) or fixed.keys() & group["axes"].keys()
+            or any(not text_present(k) or condition_value(v) is None for k, v in fixed.items())):
+        raise ValueError("Fixed conditions require named finite scalars distinct from sweep axes")
+    return fixed
+
+
 def required_sweeps(plan):
     sweeps = plan.get("required_sweeps", [])
     if not isinstance(sweeps, list):
@@ -580,6 +615,7 @@ def required_sweeps(plan):
         axes = sweep.get("axes")
         if not isinstance(axes, dict) or not axes or not all(text_present(k) for k in axes):
             raise ValueError("A required sweep needs named condition axes")
+        sweep_fixed(sweep)
         for key, values in axes.items():
             if not isinstance(values, list) or not values:
                 raise ValueError(f"Empty or invalid sweep axis: {key}")
@@ -593,6 +629,7 @@ def sweep_coverage(plan):
     reports = []
     for group in required_sweeps(plan):
         keys = sorted(group["axes"])
+        fixed = {k: condition_value(v) for k, v in sweep_fixed(group).items()}
         values = {k: {condition_value(v): v for v in group["axes"][k]} for k in keys}
         needed = 1
         for axis in values.values():
@@ -600,6 +637,8 @@ def sweep_coverage(plan):
         planned = set()
         for test in plan["tests"]:
             if test["metric"] != group["metric"] or test.get("role") == "diagnostic":
+                continue
+            if any(condition_value(test["conditions"].get(k)) != v for k, v in fixed.items()):
                 continue
             point = tuple(condition_value(test["conditions"].get(k)) for k in keys)
             if all(v in values[k] for k, v in zip(keys, point)):
@@ -610,6 +649,8 @@ def sweep_coverage(plan):
             absent = (pt for pt in itertools.product(*(values[k] for k in keys)) if pt not in planned)
             examples = [{k: values[k][v] for k, v in zip(keys, pt)} for pt in itertools.islice(absent, 8)]
         contract = [group["metric"], {k: sorted(values[k]) for k in keys}]
+        if fixed:
+            contract.append(fixed)
         reports.append({"metric": group["metric"], "contract_sha256": record_hash(contract), "required": needed,
                         "planned": len(planned), "missing": missing, "missing_examples": examples})
     return reports
@@ -637,10 +678,10 @@ def expand_sweeps(plan):
         if (not isinstance(template, dict) or not text_present(template.get("id"))
                 or template.get("metric", metric) != metric or template.get("role", "acceptance") != "acceptance"):
             raise ValueError(f"{metric}: provide an acceptance test template with an ID prefix")
-        fixed = template.get("conditions", {})
+        fixed = sweep_fixed(group)
         axes = group["axes"]
-        if not isinstance(fixed, dict) or fixed.keys() & axes.keys():
-            raise ValueError(f"{metric}: declare each fixed or swept condition once")
+        if fixed:
+            sweeps[-1]["fixed_conditions"] = dict(fixed)
         for field in ("inputs", "reference_inputs"):
             if field in template:
                 check_paths(template[field], f"{metric}.{field}")
