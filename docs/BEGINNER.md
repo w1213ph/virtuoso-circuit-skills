@@ -2,6 +2,8 @@
 
 [中文首页](../README.zh-CN.md) · [English guide](START.md) · [案例索引](../skills/paper-to-virtuoso/references/case-index.md)
 
+想先看实际交付效果，可以下载 [v1.0 完整版](https://github.com/w1213ph/virtuoso-circuit-skills/releases/tag/v1.0)，解压后用浏览器打开 `docs/showcase/index.html`。演示视频、高清图纸、测试台和关键测值均可离线查看。
+
 [下载完整项目](https://github.com/w1213ph/virtuoso-circuit-skills/archive/refs/heads/main.zip)并解压，让 Agent 打开整个文件夹。你可以直接说「先读 AGENTS.md。我要做一个低功耗传感器放大器，驱动开关电容 ADC。根据我的 PDK 比较两种拓扑，按采样窗口分配建立误差预算，再接入采样开关和实际负载核对最坏工况」。
 
 ## 先下载、看图和复算

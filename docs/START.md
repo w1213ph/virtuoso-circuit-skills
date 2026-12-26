@@ -2,6 +2,8 @@
 
 [Home](../README.md) · [中文使用指南](BEGINNER.md) · [Examples](../examples/README.md)
 
+**Using the [v1.0 download](https://github.com/w1213ph/virtuoso-circuit-skills/releases/tag/v1.0)?** Extract the full ZIP, then open `docs/showcase/index.html` in a browser. The tour, full-resolution schematics, testbenches and measurement notes work offline.
+
 ## Start with a conversation
 
 Give your coding agent access to the [whole repository](https://github.com/w1213ph/virtuoso-circuit-skills/archive/refs/heads/main.zip). Open the extracted folder and tell it what the signal comes from and where it goes. A first message can be as simple as this.

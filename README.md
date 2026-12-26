@@ -1,22 +1,28 @@
 # Virtuoso Circuit Skills
 
-**English** · [简体中文](README.zh-CN.md) · [Get started](docs/START.md) · [13 example projects](examples/README.md) · [![Tests](https://github.com/w1213ph/virtuoso-circuit-skills/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/w1213ph/virtuoso-circuit-skills/actions/workflows/check.yml)
+**English** · [简体中文](README.zh-CN.md) · [Get started](docs/START.md) · [Download v1.0](https://github.com/w1213ph/virtuoso-circuit-skills/releases/tag/v1.0) · [![Tests](https://github.com/w1213ph/virtuoso-circuit-skills/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/w1213ph/virtuoso-circuit-skills/actions/workflows/check.yml)
 
-**An AI design system for analog and mixed-signal ICs in Cadence Virtuoso.**
+**Design analog and mixed-signal ICs with AI in Cadence Virtuoso.**
 
-Bring a design brief, a paper or an existing circuit. Work with an AI agent to choose a topology, size devices from your PDK and evaluate the design across corners in Spectre. Open the **editable transistor-level schematics, symbols and testbenches** in Virtuoso, change a load or a bias and rerun the measurement.
+Start with a spec, a paper or an existing circuit. Work with your agent to choose a topology, size devices from your PDK and build **editable schematics, symbols and testbenches**. Compare designs across corners in Spectre and trace a missed target back to the devices that limit performance.
 
-[![Four native Virtuoso designs with pre-layout results for a two-stage amplifier, an LDO, a Gilbert mixer and a SAR ADC](docs/showcase/circuits.png)](examples/README.md)
+**Already using [Virtuoso Bridge](https://github.com/Arcadia-1/virtuoso-bridge-lite)?** Keep your connection. Bridge lets your agent operate Cadence. These skills guide the engineering decisions, from which topology to try to what to change when a design fails. You can also use a local shell or SSH.
 
-[▶ Watch the 72-second tour (MP4)](https://github.com/w1213ph/virtuoso-circuit-skills/raw/refs/heads/main/docs/showcase/walkthrough.mp4) · [Try it without Cadence](docs/START.md#try-it-offline) · [See the simulation results](docs/VALIDATION.md)
+[▶ 72-second tour](https://github.com/w1213ph/virtuoso-circuit-skills/raw/refs/heads/main/docs/showcase/walkthrough.mp4) · [13 engineering projects](examples/README.md) · [6 offline demos](docs/START.md#try-it-offline) · [Simulation evidence](docs/VALIDATION.md)
+
+| [![Two-stage OTA](docs/showcase/ota.png)](examples/smic18-ota-sizing/OTA.md) | [![Direct-drive LDO](docs/showcase/ldo.png)](examples/smic18-mos-stages/README.md#直驱-ldo) |
+|:---:|:---:|
+| [Two-stage OTA](examples/smic18-ota-sizing/OTA.md) · [Schematic](examples/smic18-ota-sizing/ota.png) · [Bench](examples/smic18-ota-sizing/bench.png) | [Direct-drive LDO](examples/smic18-mos-stages/README.md#直驱-ldo) · [Schematic](examples/smic18-mos-stages/ldo-core.png) · [Bench](examples/smic18-mos-stages/ldo-bench.png) |
+| [![Gilbert mixer](docs/showcase/mixer.png)](examples/smic18-mos-stages/README.md#双平衡混频器) | [![10-bit SAR ADC](docs/showcase/adc.png)](examples/monotonic-sar-adc/PROJECT.md) |
+| [Gilbert mixer](examples/smic18-mos-stages/README.md#双平衡混频器) · [Schematic](examples/smic18-mos-stages/gilbert-n-core.png) · [Bench](examples/smic18-mos-stages/gilbert-n-bench.png) | [10-bit SAR ADC](examples/monotonic-sar-adc/PROJECT.md) · [Schematic](examples/monotonic-sar-adc/liu/dual-adc.png) · [Bench](examples/monotonic-sar-adc/liu/sine-bench.png) |
 
 ## From a design brief to a sizing decision
 
 > Design a 1.8 V fully differential OTA in 180 nm CMOS. Drive 2 pF per output with more than 80 dB of DC gain. Check differential and common-mode loop stability across corners, then minimize worst-case quiescent power.
 
-In the [two-stage OTA study](examples/smic18-ota-sizing/OTA.md), the agent used **8,688 simulated MOS operating points** to size eight candidates. Four met the targets across three corners. The lowest-power candidate delivered at least **81.97 dB** of loaded gain.
+The [OTA study](examples/smic18-ota-sizing/OTA.md) used **8,688 simulated MOS operating points** to size eight candidates. Four passed the original tests at all three corners. The lowest-power choice delivered **81.97 dB minimum loaded gain**.
 
-Then the input noise budget tightened to 40 µV RMS. Increasing channel length from 1.0 to 1.5 µm and resizing for the bias current brought the noise within budget. The extra 1.72 µW was modest. The gate area more than doubled.
+Tighten the input noise limit to **40 µV RMS** and only two candidates pass. Increasing channel length from 1.0 to 1.5 µm and resizing for the bias current cut the noise at a cost of 1.72 µW and more than twice the gate area. At 30 µV, none of the eight passed.
 
 | Across three operating conditions | Lower power | Lower noise |
 |---|---:|---:|
@@ -24,7 +30,7 @@ Then the input noise budget tightened to 40 µV RMS. Increasing channel length f
 | Maximum quiescent power | **22.30 µW** | 24.02 µW |
 | Total transistor gate area | **49.05 µm²** | 108.75 µm² |
 
-[See the input pair](examples/smic18-ota-sizing/input-pair.png) · [Follow the feedback path](examples/smic18-ota-sizing/ota.png) · [Inspect the loaded testbench](examples/smic18-ota-sizing/bench.png)
+[See the input pair](examples/smic18-ota-sizing/input-pair.png) · [Inspect the common-mode feedback](examples/smic18-ota-sizing/cmfb-detector.png) · [Check the symbol](examples/smic18-ota-sizing/ota-symbol.png)
 
 ## A schematic you can read and reuse
 
@@ -36,6 +42,7 @@ The drawing follows the signal path. Matched devices line up, feedback stays vis
 
 | Circuit | What the simulation revealed |
 |---|---|
+| [Cross-PDK current mirror](examples/cross-pdk-current-mirror/README.md) | Reusing SKY130 dimensions in GF180 missed a 40 ns startup target at 250 fF. Resizing from GF180 device data cut settling time from 41.31 to 37.91 ns. |
 | [Voltage regulator](examples/smic18-mos-stages/README.md#直驱-ldo) | The loop had 72° phase margin at full load. A separate startup test caught the output rising before the reference turned on. |
 | [Double-balanced mixer](examples/smic18-mos-stages/README.md#双平衡混频器) | Swapping the local oscillator inputs reversed the sign of the 1 MHz output. Its amplitude barely changed. |
 | [10-bit, 50 MS/s SAR ADC](examples/monotonic-sar-adc/PROJECT.md) | A 420-MOSFET design passed all 1,024 code centers at nominal TT. A separate noise run exposed a [4 LSB error at a single switching event](examples/monotonic-sar-adc/liu/d3.svg). |
@@ -44,4 +51,4 @@ The drawing follows the signal path. Matched devices line up, feedback stays vis
 
 The goal is to help designers take a circuit from specification to tapeout. The current workflow covers **schematic design and pre-layout verification**, including operating points, PVT, mismatch and noise studies where documented. Layout, physical verification, parasitic extraction, post-layout simulation and final signoff remain separate stages.
 
-[Start a design](docs/START.md) · [Connect Virtuoso](docs/START.md#what-you-need) · [Optional bridge](https://github.com/Arcadia-1/virtuoso-bridge-lite) · [Credits](NOTICE) · [GPL-3.0](LICENSE)
+[Start a design](docs/START.md) · [Connect Virtuoso](docs/START.md#what-you-need) · [Credits](NOTICE) · [GPL-3.0](LICENSE)

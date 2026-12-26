@@ -2,7 +2,18 @@
 
 [English home](../README.md) · [中文首页](../README.zh-CN.md) · [按失效现象找案例](../skills/paper-to-virtuoso/references/case-index.md)
 
-For a first run, [try a demo](../docs/START.md#try-it-offline) or run `python demo.py` from the repository root. Each project links to its inputs, tools and validation results. Detailed lab notes are mainly in Chinese.
+The four designs on the homepage use SMIC 180 nm and Spectre. Browse their original drawings or [try a demo](../docs/START.md#try-it-offline) with Python. The detailed lab notes are mainly in Chinese.
+
+## Open a featured design
+
+| Design | Native drawings | What to check |
+|---|---|---|
+| [Two-stage OTA](smic18-ota-sizing/OTA.md) | [Core](smic18-ota-sizing/ota.png) · [Symbol](smic18-ota-sizing/ota-symbol.png) · [Bench](smic18-ota-sizing/bench.png) | What changes when the noise limit drops to 40 µV RMS? |
+| [Direct-drive LDO](smic18-mos-stages/README.md#直驱-ldo) | [Core](smic18-mos-stages/ldo-core.png) · [Symbol](smic18-mos-stages/ldo-symbol.png) · [Bench](smic18-mos-stages/ldo-bench.png) | [Compare loop stability with startup](../docs/VALIDATION.md#直驱-ldo-的负载与启动) before the reference rises. |
+| [Gilbert mixer](smic18-mos-stages/README.md#双平衡混频器) | [Core](smic18-mos-stages/gilbert-n-core.png) · [Symbol](smic18-mos-stages/gilbert-n-symbol.png) · [Bench](smic18-mos-stages/gilbert-n-bench.png) | [Swap the LO ports](../docs/VALIDATION.md#双平衡混频器的极性) and check the sign at a fixed output polarity. |
+| [10-bit SAR ADC](monotonic-sar-adc/PROJECT.md) | [Top](monotonic-sar-adc/liu/dual-adc.png) · [SAR logic](monotonic-sar-adc/liu/dual-control.png) · [Bench](monotonic-sar-adc/liu/sine-bench.png) | [Trace the 4 LSB error](monotonic-sar-adc/liu/d3.svg) to the two D3 bottom plates. |
+
+The LDO and mixer share the MOS stages project. The SKY130 regulator below is a separate open-process design.
 
 ## Cadence Virtuoso and Spectre
 
@@ -24,7 +35,7 @@ For a first run, [try a demo](../docs/START.md#try-it-offline) or run `python de
 | Which sizes need to change across processes? | [SKY130 and GF180 current mirrors](cross-pdk-current-mirror/README.md) |
 | Will the driver settle before the switch opens? | [ADC sampling driver](sky130-adc-driver/README.md) |
 | How does a bootstrapped switch behave during sampling? | [Bootstrap switch](sky130-bootstrap-switch/README.md) |
-| Which loads compromise regulator stability? | [LDO](sky130-ldo/README.md) |
+| Which loads compromise regulator stability? | [SKY130 LDO](sky130-ldo/README.md) |
 | Do all four gain settings work at the receiver? | [Programmable gain stage](sky130-programmable-gain/README.md) |
 
 For a new design, keep the full repository available to the agent. Start at [AGENTS.md](../AGENTS.md) and give it your PDK, supply, signal range, load and the measurement that decides success.

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtuoso Circuit Skills · Design gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131e;color:#eff6fd;font:16px/1.55 system-ui,"Microsoft Yahei",sans-serif}
+main{width:min(1150px,94%);margin:auto;padding:28px 0 56px}
+header,nav,.links{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}header{justify-content:space-between}
+a{color:#7ee9dd;text-underline-offset:4px}a:hover,button:hover{color:white}
+button{background:#162c3f;color:#d9ebfa;border:1px solid #365068;border-radius:7px;padding:8px 15px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#65efd0;border-color:#65efd0;color:#0a2026;font-weight:650}
+header strong,small{color:#87e8d8;font:600 14px/1.5 Consolas,monospace;letter-spacing:1px}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.15;margin:28px 0 12px;letter-spacing:-.025em}
+h2{font-size:26px;line-height:1.22;margin:12px 0}p{color:#c0d1df;margin:10px 0 18px}
+section{display:grid;grid-template-columns:1.85fr 1fr;align-items:center;gap:26px;border:1px solid #284257;background:#102030;border-radius:13px;overflow:hidden;margin:18px 0 26px}
+figure{margin:0;background:black}figure img{display:block;width:100%;height:clamp(350px,32vw,438px);object-fit:contain}
+aside{padding:22px 24px 22px 0}.links{gap:10px 14px}b{color:#fff}nav{gap:9px}
+video{width:100%;max-width:900px;background:#000;border-radius:10px;display:block;margin:0 auto}
+details{margin:12px 0;border-top:1px solid #314457;padding:14px 0}
+summary{cursor:pointer;font-weight:650;font-size:19px}details>div{padding-top:16px}
+code{color:#8ee8d9;font-size:15px}li{margin:9px 0}footer{color:#a4bfd2;font-size:14px}
+[hidden],html[lang=en] .zh,html[lang=zh-CN] .en{display:none}
+@media(max-width:790px){section{grid-template-columns:1fr;gap:0}aside{padding:18px}figure img{height:auto}button{padding:7px 11px}header strong{font-size:12px}main{padding-top:16px}}
+</style>
+<main>
+ <header><strong>VIRTUOSO CIRCUIT SKILLS &nbsp; / &nbsp; v1.0</strong>
+ <div class="links"><a href="#film" class="en">Watch the tour</a><a href="#film" class="zh">观看演示</a><button id="language" type="button">简体中文</button></div></header>
+ <h1 class="en">Inside four analog and mixed-signal designs</h1>
+ <h1 class="zh">从原理图到验证结果，读懂四个 IC 设计</h1>
+ <p class="en">Inspect the saved Virtuoso views and Spectre pre-layout results. Select a drawing to open it at full resolution.</p>
+ <p class="zh">查看已保存的 Virtuoso 原生视图与 Spectre 前仿结果。单击图纸可打开高清原图。</p>
+ <nav aria-label="Circuits">
+  <button aria-pressed="true" aria-controls="ota">OTA</button>
+  <button aria-pressed="false" aria-controls="ldo">LDO</button>
+  <button aria-pressed="false" aria-controls="mixer">Gilbert mixer</button>
+  <button aria-pressed="false" aria-controls="sar">SAR ADC</button>
+ </nav>
+ <section id="ota">
+  <figure><a href="../../examples/smic18-ota-sizing/ota.png"><img src="../../examples/smic18-ota-sizing/ota.png" alt="Two-stage fully differential OTA with CMFB"></a></figure>
+  <aside><small>SMIC18 · 1.8 V · 2 pF / OUT</small>
+   <div class="en"><h2>How much area buys lower noise?</h2><p>Four of eight candidates passed the original tests. With a 40 µV RMS input noise limit, two remained.</p><p>Noise fell from <b>54.95 to 39.85 µV RMS</b> over 10 Hz to 100 kHz. Total gate area rose from 49.05 to 108.75 µm².</p></div>
+   <div class="zh"><h2>降低噪声要多用多少面积？</h2><p>八组尺寸中四组满足初始要求。增加 40 µV RMS 输入噪声约束后剩下两组。</p><p>10 Hz 至 100 kHz 的输入噪声从 <b>54.95 降至 39.85 µV RMS</b>，总栅面积从 49.05 增至 108.75 µm²。</p></div>
+   <div class="links"><a href="../../examples/smic18-ota-sizing/input-pair.png">Input pair</a><a href="../../examples/smic18-ota-sizing/ota-symbol.png">Symbol</a><a href="../../examples/smic18-ota-sizing/bench.png">Testbench</a></div>
+  </aside>
+ </section>
+ <section id="ldo" hidden>
+  <figure><a href="../../examples/smic18-mos-stages/ldo-core.png"><img src="../../examples/smic18-mos-stages/ldo-core.png" alt="Direct-drive PMOS regulator"></a></figure>
+  <aside><small>SMIC18 · 1.8 V · TT · 27 °C</small>
+   <div class="en"><h2>Stable under load. What about startup?</h2><p>At 1 mA the loop had <b>72.01° phase margin</b>. With 120 kΩ at startup the output reached 0.58 V before the reference started to rise at 15 µs.</p><p>Follow the pass transistor gate back to the error amplifier.</p></div>
+   <div class="zh"><h2>满载稳定，上电时呢？</h2><p>1 mA 负载下相位裕量为 <b>72.01°</b>。单独用 120 kΩ 做上电测试，15 µs 时参考还没开始升，输出已达 0.58 V。</p><p>从功率管的栅极往回追到误差放大器。</p></div>
+   <div class="links"><a href="../../examples/smic18-mos-stages/ldo-ea.png">Amplifier</a><a href="../../examples/smic18-mos-stages/ldo-bench.png">Testbench</a><a href="../../examples/smic18-mos-stages/ldo-start.png">Startup</a></div>
+  </aside>
+ </section>
+ <section id="mixer" hidden>
+  <figure><a href="../../examples/smic18-mos-stages/gilbert-n-core.png"><img src="../../examples/smic18-mos-stages/gilbert-n-core.png" alt="Double-balanced Gilbert mixer"></a></figure>
+  <aside><small>RF 11 MHz · LO 10 MHz</small>
+   <div class="en"><h2>Check the sign of the IF</h2><p>Follow the RF pair into the four LO switches. Keep IFP − IFN fixed and swap the LO inputs.</p><p>The 1 MHz cosine component changes from <b>+26.02 to −26.02 mV</b>. Magnitude alone misses the reversal.</p></div>
+   <div class="zh"><h2>中频输出的符号对吗？</h2><p>沿 RF 输入对找到四只本振开关。固定 IFP − IFN 的测量顺序，互换本振两端。</p><p>1 MHz 余弦分量从 <b>+26.02 变为 −26.02 mV</b>。只看幅度会漏掉极性反转。</p></div>
+   <div class="links"><a href="../../examples/smic18-mos-stages/gilbert-n-symbol.png">Symbol</a><a href="../../examples/smic18-mos-stages/gilbert-n-bench.png">Testbench</a></div>
+  </aside>
+ </section>
+ <section id="sar" hidden>
+  <figure><a href="../../examples/monotonic-sar-adc/liu/dual-adc.png"><img src="../../examples/monotonic-sar-adc/liu/dual-adc.png" alt="Dual-rail monotonic SAR ADC"></a></figure>
+  <aside><small>10 BIT · 50 MS/s · 420 MOSFETs</small>
+   <div class="en"><h2>One frame missed by 4 LSB</h2><p>The dual-rail design passed 1,024 code centers at nominal TT. A separate transient-noise run reached <b>60.68 dB SNDR</b> near 10 MHz.</p><p>Frame 15988 read 875 instead of 871. Both D3 bottom plates discharged.</p></div>
+   <div class="zh"><h2>哪一帧偏了 4 个码？</h2><p>双轨版在标称 TT 下读对 1024 个码中心。另一次带瞬态噪声的前仿在近 10 MHz 输入下得到 <b>60.68 dB SNDR</b>。</p><p>第 15988 帧期望 871，实读 875。D3 的两侧底板同时放电。</p></div>
+   <div class="links"><a href="../../examples/monotonic-sar-adc/liu/sine-bench.png">Testbench</a><a href="spectra.png">Spectra</a><a href="../../examples/monotonic-sar-adc/liu/d3.svg">D3 traces</a></div>
+  </aside>
+ </section>
+ <details id="film"><summary><span class="en">Watch the 72-second design tour</span><span class="zh">观看 72 秒设计演示</span></summary>
+  <div><video controls preload="none" playsinline poster="circuits.png" src="walkthrough.mp4"></video></div>
+ </details>
+ <details><summary><span class="en">Try six examples without Cadence</span><span class="zh">无需 Cadence，体验六项离线示例</span></summary>
+  <p class="en">From the extracted repository root, use Python 3.9+ to run one command. Use a new output folder for each drawing.</p>
+  <p class="zh">在解压后的仓库根目录使用 Python 3.9 或更高版本运行任意一项。每次生成图纸使用新的输出目录。</p>
+  <ul>
+   <li><code>python demo.py symbols</code> · <span class="en">18 SVG symbol previews</span><span class="zh">18 个符号预览</span></li>
+   <li><code>python demo.py ota</code> · <span class="en">Folded-cascode OTA draft</span><span class="zh">折叠共源共栅 OTA 草图</span></li>
+   <li><code>python demo.py bias</code> · <a href="generation.gif"><span class="en">Self-starting bias and restart bench</span><span class="zh">自启动偏置与重启测试台</span></a></li>
+   <li><code>python demo.py mixer</code> · <span class="en">Mixer ports and drawing plan</span><span class="zh">混频器端口与绘图方案</span></li>
+   <li><code>python demo.py ldo</code> · <span class="en">Compare two SKY130 regulators</span><span class="zh">比较两种 SKY130 稳压器</span></li>
+   <li><code>python demo.py sar</code> · <span class="en">Recompute the spectrum and inspect the archived D3 event</span><span class="zh">复算频谱并核对已归档的 D3 事件</span></li>
+  </ul>
+ </details>
+ <footer class="en">Native builds require your licensed Cadence environment, PDK and models. Results shown here are pre-layout simulations.</footer>
+ <footer class="zh">原生建图和复测需自备 Cadence 许可、PDK 与模型。以上为前仿结果。</footer>
+</main>
+<script>
+const panels = document.querySelectorAll('nav button')
+for (const button of panels) button.onclick = () => {
+  for (const item of panels) {
+    item.setAttribute('aria-pressed', String(item === button))
+    document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button
+  }
+}
+const lang = document.getElementById('language')
+lang.onclick = () => {
+  const isEnglish = document.documentElement.lang === 'en'
+  document.documentElement.lang = isEnglish ? 'zh-CN' : 'en'
+  lang.textContent = isEnglish ? 'English' : '简体中文'
+}
+const film = document.getElementById('film')
+document.querySelectorAll('a[href="#film"]').forEach(link => link.onclick = () => { film.open = true })
+film.ontoggle = () => { if (!film.open) film.querySelector('video').pause() }
+</script>
+</html>
