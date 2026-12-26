@@ -1,6 +1,6 @@
 ---
 name: virtuoso-schematic
-description: 在 Cadence Virtuoso 生成、重排和审查原生原理图、功能 symbol 与直接父级。用于找功能模板、安排端口与走线，以及核对保存后的图面、连通性和网表。
+description: Draw, rearrange or review editable Cadence Virtuoso schematics and symbols. Use for port planning, routing, parent views and netlist comparison. 生成、重排和审查原生原理图、功能符号与直接父级，核对保存后的图面和连通性。
 ---
 
 # Virtuoso 原理图与功能 symbol

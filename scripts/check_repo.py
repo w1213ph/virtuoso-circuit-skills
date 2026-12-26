@@ -34,7 +34,13 @@ def main():
  for p in files():
   rel=str(p.relative_to(ROOT));n+=1
   if p.suffix.lower() in ['.oa','.sdb','.psf','.scs','.pdf','.zip','.pem','.key'] or '.cdslck' in p.name:bad.append([rel,'Forbidden raw/private artifact type'])
-  if p.suffix in ['.png']:continue
+  if p.suffix in ('.png','.gif','.mp4'):
+   with p.open('rb') as f:header=f.read(12)
+   if not {'.png':header.startswith(b'\x89PNG\r\n\x1a\n'),
+           '.gif':header[:6] in (b'GIF87a',b'GIF89a'),
+           '.mp4':header[4:8]==b'ftyp'}[p.suffix]:
+    bad.append([rel,'Unexpected media header'])
+   continue
   s=p.read_text(encoding='utf8')
   for r in patterns:
    if re.search(r,s):bad.append([rel,'Sensitive path/credential pattern'])

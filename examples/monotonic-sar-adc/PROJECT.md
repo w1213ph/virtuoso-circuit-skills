@@ -14,6 +14,10 @@
 
 ## 先追一帧
 
+在仓库根目录运行 `python demo.py sar`。它复算公开输出码，按最大码差的帧号、目标码和读出码匹配双轨事件，再从 20 ps 采样表读取 D3 两路写信号和两侧底板。加 `--json` 可取得未舍入的读数。[第 15988 帧的时序](#第-15988-帧为什么差了-4-码)
+
+[![双轨版原生原理图和含瞬态噪声的 32768 点频谱](../../docs/showcase/sar.png)](liu/dual-adc.png)
+
 在仓库根目录运行。下列命令只用 Python 标准库。第一条直接复算已有的整机输出，其余三条用于理解理想算法和查看建图脚本。
 
 ```sh
@@ -111,6 +115,10 @@ python3 "$sar" replay --compact --oa work/tone --case cal-high --timing --out wo
 旧结果保留在[早期逐帧表](liu-frames.csv)和[锁存及 MIM 对照](liu-mim-frames.csv)。无选项时兼容 706 管版，`--baseline`、`--staged`、`--latch`、`--mim`、`--mim-tuned` 分别保留初始时序、分段时序、透明锁存、MIM 迁移及合并尺寸版。重建与回放须选择相同版本。
 
 ## 与论文实测对照
+
+![两版整机在关闭瞬态噪声时的 32768 点近 10 MHz 频谱](../../docs/showcase/spectra.png)
+
+两次运行的最大码差从 7 LSB 降到 1 LSB。拓扑和参考电压都改变了，只比较整机表现。运行 `python examples/monotonic-sar-adc/liu.py records --table` 可一并复算打开和关闭瞬态噪声时的结果。
 
 [论文图 14–16 和表 II](https://sscas.ee.ncku.edu.tw/web/files/journal/2010JSSC_A_10-bit_50-MS-s_SAR_ADC_with_a_Monotonic_Capacitor_Switching_Procedure.pdf)给出 0.13 µm 芯片在 1.2 V、50 MS/s 下的结果。下表其余各行是 SMIC18 晶体管级前仿，TT 27 °C、1.9 Vpp 差分、共模 0.6 V。结果按低频 / 高频排列。
 

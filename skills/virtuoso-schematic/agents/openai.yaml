@@ -1,0 +1,4 @@
+interface:
+  display_name: "Virtuoso Schematics · 原理图与符号"
+  short_description: "Draw schematics, inspect parent wiring and verify nets"
+  default_prompt: "Use $virtuoso-schematic to organize my circuit by signal flow, draw its symbol, inspect the parent view and compare connectivity before and after."

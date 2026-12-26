@@ -1,4 +1,4 @@
 interface:
-  display_name: "Virtuoso 电路设计与前仿"
-  short_description: "用真实 PDK 搭建模拟电路，绘制清楚的原理图和功能符号，按实际测值优化"
-  default_prompt: "使用 $paper-to-virtuoso，读取我的用途和已有工程，设计或优化实际 PDK 电路，交付能打开的原理图和可复测的前仿结果。"
+  display_name: "Virtuoso IC Design · 电路设计与前仿"
+  short_description: "Size analog ICs, run testbenches and diagnose failures"
+  default_prompt: "Use $paper-to-virtuoso to review my circuit or spec, choose devices in my PDK, and verify the design against its load and operating conditions."

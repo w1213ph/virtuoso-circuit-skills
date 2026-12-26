@@ -4,7 +4,7 @@
 
 | 当前任务 | 从哪里开始 | 需要更多细节时打开什么 |
 |---|---|---|
-| 第一次使用 | [首页](../README.md) → [首用题](FIRST_USE_TRIAL.md) | 选中的案例说明、工程打开命令和复算结果 |
+| 第一次使用 | [英文入门](START.md) · [中文入门](BEGINNER.md) | [工程目录](../examples/README.md) · [首用题](FIRST_USE_TRIAL.md) |
 | 让 agent 设计或复测电路 | [AGENTS.md](../AGENTS.md) → [设计与前仿 Skill](../skills/paper-to-virtuoso/SKILL.md#当前先读什么) | 只读该任务对应的规则和当前步骤需要的章节 |
 | 绘制、整理或审查原理图与 symbol | [virtuoso-schematic Skill](../skills/virtuoso-schematic/SKILL.md) | 按功能选模板，到真实父级核对端口、走线和画面 |
 | 继续自己的工程 | 工程目录的 `TASK.md` → 当前阶段和下一步 | 本次涉及的规格、测试台、测值或原始证据 |
@@ -15,7 +15,8 @@
 
 | 目录或文件 | 放什么 |
 |---|---|
-| `README.md` 和 `docs/` | 面向使用者的首页、首用题、环境准备、工具说明和验证范围。项目级能力复盘在 [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md)。 |
+| `README.md`、`README.zh-CN.md` 和 `docs/` | 英文和中文首页、首用题、环境准备、工具说明和验证范围。首页配图与视频在 `docs/showcase/`，项目级复盘在 [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md)。 |
+| `demo.py` | 复用现有符号、绘图和测量脚本的离线入口。用 `python demo.py` 查看六种示例。 |
 | `AGENTS.md` 和 `skills/paper-to-virtuoso/` | Agent 的任务入口、各电路可复用的工程规则、规格模板、测量和检查工具。案例索引也在这里，链接到案例的入口与重点章节。 |
 | `skills/virtuoso-schematic/` | 独立绘图入口，按当前任务引用功能模板、走线规则和父级验收工具。 |
 | `examples/<案例>/` | `README.md` 说明用途、实际工艺、怎样开图和复跑。电路专用脚本、规格、测试台和可公开证据放在同一案例下。内容较长时，从 `README.md` 跳到专题页。 |

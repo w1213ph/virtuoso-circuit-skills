@@ -1,8 +1,23 @@
 # 第一次让 agent 搭建电路工程
 
-可以从「我想做一个低功耗传感器放大器，输出接 ADC」开始。先用一份已有工程练习开图和核对结果，再把自己的需求交给 agent。
+[中文首页](../README.zh-CN.md) · [English guide](START.md) · [案例索引](../skills/paper-to-virtuoso/references/case-index.md)
+
+[下载完整项目](https://github.com/w1213ph/virtuoso-circuit-skills/archive/refs/heads/main.zip)并解压，让 Agent 打开整个文件夹。你可以直接说「先读 AGENTS.md。我要做一个低功耗传感器放大器，驱动开关电容 ADC。根据我的 PDK 比较两种拓扑，按采样窗口分配建立误差预算，再接入采样开关和实际负载核对最坏工况」。
 
 ## 先下载、看图和复算
+
+只装了 Python 3.9 或更新版本时，在项目根目录运行 `python demo.py` 即可看到六种离线示例。也可以直接让 Agent 帮你运行其中一项。
+
+| 想先看什么 | 运行什么 | 结果在哪里 |
+|---|---|---|
+| 功能符号 | `python demo.py symbols` | 用浏览器打开 `build/symbols` 中的 18 张 SVG |
+| 折叠共源共栅运放、自启动偏置或混频器 | `python demo.py ota`、`python demo.py bias` 或 `python demo.py mixer` | `build` 下对应目录的绘图数据和 SKILL 草稿。生成原生视图还需要 Cadence 和 PDK |
+| 同负载下换一种稳压器结构 | `python demo.py ldo` | 终端对照两组已保存的测值，查看相位裕量从 1.15° 变到 74.59° 的工况 |
+| 从 ADC 频谱追到单次开关 | `python demo.py sar` | 复算第 15988 帧的码差，核对 D3 两侧底板的电压 |
+
+再次生成图纸时请指定新目录，例如 `python demo.py mixer --out build/mixer-2`。首页动图与视频使用已保存的原生视图和仿真数据。若想自己改规格再跑仿真，可以继续下面的独立练习。
+
+### 试着改变一个负载
 
 1. **下载并解压。** 第一次用公开的 8 µA、275 fF 偏置例，打开解压目录的 `index.html`。[下载确定性 v1 示例](https://github.com/w1213ph/virtuoso-circuit-skills/releases/download/adc-bias-first-use-v1/adc-bias-275ff.zip)
 2. **在测试台找两个节点。** `IREF` 接外部参考电流和 275 fF，`IOUT` 接输出测量。浏览器显示预览，工程中的 `.sch` 文件可以在 Xschem 编辑。

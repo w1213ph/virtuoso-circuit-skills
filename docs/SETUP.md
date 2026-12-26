@@ -15,11 +15,13 @@
 安装 Git 的电脑可以运行：
 
 ```sh
-git clone --branch codex/prelayout-voltage-evidence https://github.com/w1213ph/virtuoso-circuit-skills.git
+git clone https://github.com/w1213ph/virtuoso-circuit-skills.git
 cd virtuoso-circuit-skills
 ```
 
 也可以在 GitHub 点击 **Code → Download ZIP**，解压后进入包含 `README.md`、`skills/` 和 `scripts/` 的目录。下文所有终端命令都从这个目录运行。
+
+想先看效果，可用 `python demo.py` 查看离线示例。试试 `python demo.py symbols` 预览符号，或用 `python demo.py ldo` 比较两种稳压器在相同负载下的表现。
 
 先检查 Python：
 

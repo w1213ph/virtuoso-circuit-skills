@@ -6,6 +6,7 @@
 
 | 工具 | 输入 | 得到什么 |
 |---|---|---|
+| [离线演示](../demo.py) | `python demo.py` 查看入口，接 `symbols`、`ota`、`bias`、`mixer`、`ldo` 或 `sar` | 符号预览、原生绘图草稿、稳压器对照或 SAR 逐帧诊断。后两项支持 `--json` |
 | [10 位 SAR 整机](../examples/monotonic-sar-adc/PROJECT.md) | `python examples/monotonic-sar-adc/liu.py records --table` 复算整机输出，`ideal` 查看理想判决 | 六组频谱、五组斜坡、首个最大码差帧。原生建库和前仿另需本机 SMIC18 配置 |
 | [`run_native.py`](../examples/dynamic-comparator/README.md#从空目录复跑) | 比较器案例的本地 Cadence、PDK 和工况配置 | 两套原生 OA、gm/ID 表、PSF 和逐工况测量报告 |
 | [`render_symbols.py`](#预览-18-个参考-symbol) | 仓库自带参考数据 | 18 个 SVG 预览 |

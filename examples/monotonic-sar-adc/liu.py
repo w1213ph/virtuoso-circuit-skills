@@ -442,10 +442,43 @@ def records(folder=HERE):
                 raise ValueError(f"Unusable record for {name}")
             errors = [abs(x-y) for x, y in zip(words, targets)]
             peak = max(errors)
+            first = errors.index(peak)
             result.update(frames=len(words), exact=errors.count(0), mean_abs_lsb=sum(errors)/len(errors),
-                          max_abs_lsb=peak, first_max_frame=errors.index(peak), max_count=errors.count(peak))
+                          max_abs_lsb=peak, first_max_frame=first, max_count=errors.count(peak),
+                          first_max_target=targets[first], first_max_word=words[first])
             report[name] = result
     return report
+
+
+def peak_evidence(high, folder=HERE):
+    """Match the largest noise_high error to the archived D3 traces, preserving frame IDs."""
+    frame = high["first_max_frame"]
+    target, word = high["first_max_target"], high["first_max_word"]
+    with (folder/"liu-overlap.csv").open(encoding="utf8", newline="") as stream:
+        events = [r for r in csv.DictReader(stream) if r["record"] == "noise_high"
+                  and int(r["frame"]) == frame and r["bit"] == "3"]
+    if len(events) != 1 or (int(events[0]["target"]), int(events[0]["word"])) != (target, word):
+        raise ValueError("No matching D3 capture for the peak frame and code pair")
+    peak_ps = int(float(events[0]["peak_from_valid_ps"]))
+    # Compare both cases at the same offset from VALID, before the next decision.
+    with (folder/"liu-d3.csv").open(encoding="utf8", newline="") as stream:
+        rows = [r for r in csv.DictReader(stream) if int(r["frame"]) == frame]
+    traces = {}
+    for case in ("dual_high", "noise_high"):
+        def sample(ps):
+            matches = [r for r in rows if r["case"] == case and int(r["relative_ps"]) == ps]
+            if len(matches) != 1:
+                raise ValueError(f"Missing or repeated {case} sample at {ps} ps")
+            return matches[0]
+        data, plates = sample(peak_ps), sample(500)
+        traces[case] = dict(write_V=[float(data[k]) for k in ("BITIN_V", "DINN_V")],
+                            plates_V=[float(plates[k]) for k in ("BP_V", "BN_V")])
+    if not math.isclose(min(traces["noise_high"]["write_V"]),
+                        float(events[0]["valid_to_step_peak_min_V"]), abs_tol=1e-6):
+        raise ValueError("D3 waveform and overlap record disagree")
+    return dict(frame=frame, target=target, word=word, error_lsb=word-target, bit=3,
+                samples=high["samples"], sndr_dB=high["sndr_dB"], sfdr_dB=high["sfdr_dB"],
+                write_ps=peak_ps, plates_ps=500, traces=traces)
 
 
 def main():

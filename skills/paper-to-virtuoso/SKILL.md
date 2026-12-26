@@ -1,6 +1,6 @@
 ---
 name: paper-to-virtuoso
-description: 在 Cadence Virtuoso 中按功能需求或论文设计模拟、RF 和数模混合电路，建立测试台并基于前仿优化和验证。也用于工艺及 Maestro 迁移。
+description: Design, size, simulate or debug analog, RF and mixed-signal ICs in Cadence Virtuoso from a spec, paper or existing circuit. Use for PDK and Maestro migration. 用于需求澄清、论文复现、器件选型、测试台、前仿优化与工艺迁移。单独画图或审图用 virtuoso-schematic。
 ---
 
 # 模拟电路设计与前仿

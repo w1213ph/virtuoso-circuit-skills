@@ -12,7 +12,7 @@ from liu_circuit import BITS, LIB, TOP, TB, WEIGHTS, circuit
 from liu_sim import CENTRES, HOLDOUT, decide, experiment, ideal, measure, phase_times, read_psf, spectrum
 from liu import build, cards, sides, sources, array_budget, device_budget, estimate_preset, CASES, read_words, records, record_table
 from liu_views import decision_columns, preset_label
-from liu import PILOT, estimate_reference, source_resistance, fit_words
+from liu import PILOT, estimate_reference, source_resistance, fit_words, peak_evidence
 from trim_calibration import paired_transfer
 from straight_routes import mirrored_pair
 from settling_diagnosis import plate_residue
@@ -763,6 +763,15 @@ class LiuSystem(unittest.TestCase):
         self.assertEqual((high["first_max_frame"], high["max_abs_lsb"], high["samples"]), (15988, 4, 32768))
         self.assertAlmostEqual(high["sndr_dB"], 60.684606, places=5)
         self.assertAlmostEqual(high["snr_dB"], 60.7065, places=4)
+        peak = peak_evidence(high)
+        self.assertEqual((peak["target"], peak["word"], peak["write_ps"]), (871, 875, 140))
+        self.assertGreater(min(peak["traces"]["noise_high"]["write_V"]), 0.96)
+        self.assertLess(max(peak["traces"]["noise_high"]["plates_V"]), 0.01)
+        self.assertGreater(peak["traces"]["dual_high"]["plates_V"][0], 1.0)
+        with self.assertRaisesRegex(ValueError, "No matching D3"):
+            peak_evidence(dict(high, first_max_frame=15989))
+        with self.assertRaisesRegex(ValueError, "No matching D3"):
+            peak_evidence(dict(high, first_max_word=874))
         before, after = report["preset_0"], report["preset_4"]
         self.assertEqual(before["unobserved_codes"], [])
         self.assertEqual(before["nominal_unobserved_codes"], [1020, 1021, 1022, 1023])
