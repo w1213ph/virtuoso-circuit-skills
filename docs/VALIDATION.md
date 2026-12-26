@@ -1,5 +1,7 @@
 # 验证记录与边界
 
+[English guide to the measurements](VALIDATION.en.md) · [通用性评测](BENCHMARK.md)
+
 ## 先查与你任务对应的证据
 
 [自启动偏置](../examples/smic18-mos-stages/BIAS.md)从同一张连接表得到核心、symbol 和上电台，回读五套真实父级。串联电阻降低了标称温漂，绝对精度仍受电阻角限制。[S7 整机](../examples/monotonic-sar-adc/PROJECT.md#s7-的全码与频谱)补齐一次标定后的 1024 中心与三频无瞬态噪声记录，另有修调饱和及慢角超时反例。

@@ -1,5 +1,7 @@
 # 准备环境并开始使用
 
+[English setup and first simulation](START.md#run-your-first-simulation) · [Connect Virtuoso](START.md#connect-virtuoso)
+
 本仓库既能作为 AI 的项目参考，也能在本地运行辅助脚本。根据你要做的事准备环境即可。
 
 | 你要做什么 | 需要准备 |

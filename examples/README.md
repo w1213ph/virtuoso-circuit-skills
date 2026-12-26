@@ -2,16 +2,16 @@
 
 [English home](../README.md) · [中文首页](../README.zh-CN.md) · [按失效现象找案例](../skills/paper-to-virtuoso/references/case-index.md)
 
-The four designs on the homepage use SMIC 180 nm and Spectre. Browse their original drawings or [try a demo](../docs/START.md#try-it-offline) with Python. The detailed lab notes are mainly in Chinese.
+The four designs on the homepage use SMIC 180 nm and Spectre. Browse their original drawings or [try a demo](../docs/START.md#try-it-offline) with Python. The featured projects have [English measurement guides](../docs/VALIDATION.en.md) and detailed Chinese lab notes.
 
 ## Open a featured design
 
 | Design | Native drawings | What to check |
 |---|---|---|
-| [Two-stage OTA](smic18-ota-sizing/OTA.md) | [Core](smic18-ota-sizing/ota.png) · [Symbol](smic18-ota-sizing/ota-symbol.png) · [Bench](smic18-ota-sizing/bench.png) | What changes when the noise limit drops to 40 µV RMS? |
-| [Direct-drive LDO](smic18-mos-stages/README.md#直驱-ldo) | [Core](smic18-mos-stages/ldo-core.png) · [Symbol](smic18-mos-stages/ldo-symbol.png) · [Bench](smic18-mos-stages/ldo-bench.png) | [Compare loop stability with startup](../docs/VALIDATION.md#直驱-ldo-的负载与启动) before the reference rises. |
-| [Gilbert mixer](smic18-mos-stages/README.md#双平衡混频器) | [Core](smic18-mos-stages/gilbert-n-core.png) · [Symbol](smic18-mos-stages/gilbert-n-symbol.png) · [Bench](smic18-mos-stages/gilbert-n-bench.png) | [Swap the LO ports](../docs/VALIDATION.md#双平衡混频器的极性) and check the sign at a fixed output polarity. |
-| [10-bit SAR ADC](monotonic-sar-adc/PROJECT.md) | [Top](monotonic-sar-adc/liu/dual-adc.png) · [SAR logic](monotonic-sar-adc/liu/dual-control.png) · [Bench](monotonic-sar-adc/liu/sine-bench.png) | [Trace the 4 LSB error](monotonic-sar-adc/liu/d3.svg) to the two D3 bottom plates. |
+| [Two-stage OTA](smic18-ota-sizing/OTA.en.md) | [Core](smic18-ota-sizing/ota.png) · [Symbol](smic18-ota-sizing/ota-symbol.png) · [Bench](smic18-ota-sizing/bench.png) | What changes when the noise limit drops to 40 µV RMS? |
+| [Direct-drive LDO](../docs/VALIDATION.en.md#direct-drive-ldo) | [Core](smic18-mos-stages/ldo-core.png) · [Symbol](smic18-mos-stages/ldo-symbol.png) · [Bench](smic18-mos-stages/ldo-bench.png) | [Compare loop stability with startup](../docs/VALIDATION.en.md#direct-drive-ldo) before the reference rises. |
+| [Gilbert mixer](../docs/VALIDATION.en.md#gilbert-mixer) | [Core](smic18-mos-stages/gilbert-n-core.png) · [Symbol](smic18-mos-stages/gilbert-n-symbol.png) · [Bench](smic18-mos-stages/gilbert-n-bench.png) | [Swap the LO ports](../docs/VALIDATION.en.md#gilbert-mixer) and check the sign at a fixed output polarity. |
+| [10-bit SAR ADC](monotonic-sar-adc/PROJECT.en.md) | [Top](monotonic-sar-adc/liu/dual-adc.png) · [SAR logic](monotonic-sar-adc/liu/dual-control.png) · [Bench](monotonic-sar-adc/liu/sine-bench.png) | [Trace the 4 LSB error](monotonic-sar-adc/liu/d3.svg) to the two D3 bottom plates. |
 
 The LDO and mixer share the MOS stages project. The SKY130 regulator below is a separate open-process design.
 
@@ -19,10 +19,10 @@ The LDO and mixer share the MOS stages project. The SKY130 regulator below is a 
 
 | Design question | Project | First evidence to inspect |
 |---|---|---|
-| Why did an ADC miss by four codes? | [Monotonic SAR ADC](monotonic-sar-adc/README.md) | [10-bit design](monotonic-sar-adc/PROJECT.md) · [D3 waveforms](monotonic-sar-adc/liu/d3.svg) |
+| Why did an ADC miss by four codes? | [Monotonic SAR ADC](monotonic-sar-adc/README.md) | [10-bit design](monotonic-sar-adc/PROJECT.en.md) · [D3 waveforms](monotonic-sar-adc/liu/d3.svg) |
 | How do device choices affect speed, energy and kickback? | [Dynamic comparator](dynamic-comparator/README.md) | [Sizing study](dynamic-comparator/SIZING_STUDY.md) |
-| How do I trade gain against power? | [Two-stage differential OTA](smic18-ota-sizing/README.md) | [Sizing and stability](smic18-ota-sizing/OTA.md) · [Offset trim](smic18-ota-sizing/TRIM.md) |
-| Will an on-chip bias restart under load? | [MOS stages and automatic drawing](smic18-mos-stages/README.md) | [Self-starting bias](smic18-mos-stages/BIAS.md) · [Reference buffer](smic18-mos-stages/REFERENCE.md) |
+| How do I trade gain against power? | [Two-stage differential OTA](smic18-ota-sizing/README.md) | [Sizing and stability](smic18-ota-sizing/OTA.en.md) · [Offset trim](smic18-ota-sizing/TRIM.md) |
+| Will an on-chip bias restart under load? | [MOS stages and automatic drawing](smic18-mos-stages/README.md) | [Self-starting bias](../docs/VALIDATION.en.md#self-starting-bias) · [Reference buffer](smic18-mos-stages/REFERENCE.md) |
 | How do I build my first loaded branch? | [8 µA ADC bias](smic18-bias-mirror/README.md) | Choose the PDK devices and inspect the bench. |
 | How should a small analog stage read? | [Six-transistor OTA](engineering-ota/README.md) | Follow the differential branches into their load. |
 | How should symbols fit a large hierarchy? | [CTDSM18](ctdsm18/README.md) | [Top-level wiring](../docs/images/top-schematic.png) · [OTA symbol](../docs/images/ota-symbol.png) |

@@ -1,5 +1,7 @@
 # 1.8 V、每侧 2 pF 的两级全差分运放
 
+[English walkthrough and build instructions](OTA.en.md)
+
 在有 Cadence 和 SMIC18 的环境中，可以直接把下面的需求交给 agent。
 
 > 帮我在 SMIC18 设计一个 1.8 V 两级全差分运放，每个输出对地接 2 pF，低频差模增益要超过 80 dB。比较满足要求的方案，选总功耗小的，给我能打开的图、双环稳定性和阶跃波形，也说说哪个器件最占面积。

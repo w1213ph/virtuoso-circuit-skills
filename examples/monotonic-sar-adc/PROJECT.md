@@ -1,5 +1,7 @@
 # 从 C.-C. Liu 的论文搭建 10 位异步 SAR ADC
 
+[English walkthrough, measurements and native build](PROJECT.en.md)
+
 给 Agent 一条可执行的需求。
 
 > 用我已经配置的 SMIC18 环境复现 Liu 的单调切换 SAR。保持 1.2 V、50 MS/s，先用双轨版检查第 725 码和 511/512 邻域，再比较 1 V 和固定 1.013 V 参考。给我可编辑的原理图和测试台，分别报告超时、码差、频谱与各路功耗。

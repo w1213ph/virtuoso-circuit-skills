@@ -51,4 +51,4 @@
 
 项目的长期目标是贯通从规格到流片的设计流程。当前覆盖**原理图设计与前仿验证**，各案例分别给出工作点、PVT、失配或噪声分析，以及可复测的工况和数据。实际流片前仍需完成版图、物理验证、寄生提取、后仿真和最终签核。
 
-[从自己的需求开始](docs/BEGINNER.md) · [准备 Virtuoso 环境](docs/SETUP.md) · [来源说明](NOTICE) · [GPL-3.0](LICENSE)
+[从自己的需求开始](docs/BEGINNER.md) · [准备 Virtuoso 环境](docs/SETUP.md) · [通用性评测](docs/BENCHMARK.md) · [来源说明](NOTICE) · [GPL-3.0](LICENSE)

@@ -1,5 +1,7 @@
 # 从四端 MOS 连接表画到测试台
 
+English examples · [Direct-drive LDO](../../docs/VALIDATION.en.md#direct-drive-ldo) · [Gilbert mixer](../../docs/VALIDATION.en.md#gilbert-mixer) · [Self-starting bias](../../docs/VALIDATION.en.md#self-starting-bias)
+
 从需求出发，可先看[片内自启动电流源](BIAS.md)怎样选电阻、定尺寸、验证掉电重启，或看[九管缓冲器](REFERENCE.md)为何能驱动静态负载却带不动实际开关阵列。
 
 已经知道器件、尺寸和接法时，用同一张表生成晶体管级原理图、功能 symbol 和实际挂载它的测试台。下面的图直接从保存后的 Virtuoso 视图导出。所有原图均可点开。
