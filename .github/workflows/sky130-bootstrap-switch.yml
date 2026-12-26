@@ -24,7 +24,7 @@ jobs:
   sample:
     runs-on: ubuntu-latest
     container: debian:trixie-slim
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - name: Install Xschem, ngspice and plot tools
         run: |
@@ -46,10 +46,11 @@ jobs:
           Path("work/request.json").write_text(request, encoding="utf-8")
           PY
           rc=0
-          python3 "$ex/switch.py" run --requirements work/request.json --out work/measured || rc=$?
+          python3 "$ex/switch.py" run --jobs 3 --requirements work/request.json --out work/measured || rc=$?
           test "$rc" -le 1
           echo "$rc" > work/decision
-          xvfb-run -a python3 "$ex/pack_switch.py" --run work/measured --project work/project --revision "$GITHUB_SHA"
+      - name: Replay measured waveforms and package editable views
+        run: xvfb-run -a python3 examples/sky130-bootstrap-switch/pack_switch.py --run work/measured --project work/project --revision "$GITHUB_SHA"
       - name: Replay the standalone download and check the stated sampling conditions
         run: |
           rc=0

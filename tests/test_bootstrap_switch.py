@@ -1,5 +1,6 @@
 """Protect held-sample THD, startup stress polarity and the outward-facing parent wires."""
 import math
+from operator import itemgetter
 from pathlib import Path
 import sys
 import unittest
@@ -9,10 +10,19 @@ sys.path.insert(0,str(CASE))
 from switch_design import CYCLES, TONE_BIN, circuit, requirements
 from switch_measure import harmonics, stress
 from switch_views import parent_check, view_sources
-from switch import comparable, largest_terminal_failure, refined_limits
+from switch import case_results, comparable, largest_terminal_failure, refined_limits
 
 
 class BootstrapSwitch(unittest.TestCase):
+    def test_parallel_cases_keep_order_and_propagate_errors(self):
+        cases = [("tt-swing2", "tt", 1.0), ("ff-swing1", "ff", 0.2), ("ss-swing2", "ss", 1.0)]
+        expected = case_results(cases, itemgetter(2), 1)
+        self.assertEqual(list(case_results(cases, itemgetter(2), 2).items()), list(expected.items()))
+        with self.assertRaisesRegex(ValueError, "Duplicate switch case"):
+            case_results(cases + cases[:1], itemgetter(2), 2)
+        with self.assertRaises(IndexError):
+            case_results(cases, itemgetter(3), 2)
+
     def test_cross_platform_source_residual_only(self):
         a,b = -226.08493131516235,-226.08481133966205
         self.assertTrue(comparable({"source_thd_dBc":a},{"source_thd_dBc":b}))

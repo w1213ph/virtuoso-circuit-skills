@@ -19,6 +19,8 @@ python3 examples/sky130-bootstrap-switch/switch.py run --out work/switch
 python3 examples/sky130-bootstrap-switch/switch.py verify --out work/switch
 ```
 
+本地默认串行。资源充足时可在 `run` 命令加 `--jobs 3`，并行测量三组独立的工艺角与输入摆幅组合。每组内部仍依次缩小步长，按原判据检查收敛。`verify` 保持串行，从原始波形重新计算。
+
 已有工艺模型副本时，分别用 `--core-models PATH` 和 `--switch-models PATH` 指向包含锁文件所列目录的源树。程序校验每个原始文件的 SHA-256。把负载、时钟或摆幅改在规格文件中，指定 `--requirements 文件名 --out 新目录`，会重新扫描器件、选尺寸和跑前仿。返回码 0 表示在示例工程限值内找到候选，1 表示已完成测量且全部候选超限，2 表示输入或证据有误。公开工艺符合性与可靠性仍要单独核查。
 
 ## 怎样搭电路

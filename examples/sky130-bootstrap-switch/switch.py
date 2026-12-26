@@ -7,6 +7,8 @@ import math
 import re
 import shutil
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 from switch_models import HERE, LOCK, check_extra, fetch_models, prepare_extra
@@ -116,39 +118,58 @@ def largest_terminal_failure(m,d,junction_budget):
     return max(failures,key=lambda item:item["excess_V"]) if failures else None
 
 
-def refine(root,r,d,native,cases,coarse,solver):
-    """Resolve sharp switching edges in every swing and corner before a design can be selected."""
-    result={}
-    for key,state,level in cases:
-        previous=coarse[key];steps=[]
-        for factor in (2,4,8):
-            step=BASE_STEP_NS/factor
-            folder=root/"refinement"/d["name"]/key/("divide-"+str(factor))
-            m=run_case(root,folder,r,state,level,native,d,step,solver)
-            extrema=[(abs(a[e]-m["terminals"][part][pair][e]),part+"."+pair+"."+e)
-                     for part,measured in previous["terminals"].items() for pair,a in measured.items() for e in ("min_V","max_V")]
-            extrema.extend((abs(a[e]-m["plates"][part][e]),part+".plate."+e) for part,a in previous["plates"].items() for e in ("min_V","max_V"))
-            dv,where=max(extrema);dd=abs(m["thd_dBc"]-previous["thd_dBc"])
-            # Require successive solutions to agree on the individual pass/fail decisions as well as the numeric tolerances.
-            stable=previous["checks"]==m["checks"] and set(previous["violations"])==set(m["violations"]) and dd<=.5 and dv<=.03
-            outside=m["published_model_excursions"]
-            pin=max(outside,key=lambda p:outside[p]["excess_V"]) if outside else None
-            body=max(m["dc_model_forward_vbs"],key=lambda n:m["dc_model_forward_vbs"][n]["excess_V"])
-            edge="max_at_ns" if d["devices"][body][1].startswith("N") else "min_at_ns"
-            steps.append(dict(step_ns=step,thd_dBc=m["thd_dBc"],thd_change_dB=dd,max_terminal_extrema_change_V=dv,
-                              limiting_terminal=where,checks=m["checks"],violations=m["violations"],stable=stable,passed=m["passed"] and stable,
-                              terminal_failure=largest_terminal_failure(m,d,r["max_forward_V"]),
-                              published_excursion=dict(terminal=pin,**outside[pin]) if pin else None,
-                              max_forward_vbs=dict(device=body,time_ns=m["terminals"][body]["BS"][edge],**m["dc_model_forward_vbs"][body])))
-            if stable:break
-            previous=m
-        result[key]=steps
+def case_results(cases,worker,jobs):
+    """Keep input order for ties. Only cases with independent folders can overlap."""
+    keys=[key for key,_,_ in cases]
+    require(len(keys)==len(set(keys)),"Duplicate switch case directory")
+    if jobs==1:
+        return dict(zip(keys,map(worker,cases)))
+    with ProcessPoolExecutor(max_workers=min(jobs,len(cases))) as pool:
+        return dict(zip(keys,pool.map(worker,cases)))
+
+
+def initial_case(case,root,stage,r,native,d,solver):
+    key,state,level=case
+    return run_case(root,stage/key,r,state,level,native,d,BASE_STEP_NS,solver)
+
+
+def refine_case(case,root,r,d,native,coarse,solver):
+    """Keep each sequence of step reductions serial and stop at the first stable result."""
+    key,state,level=case
+    previous=coarse[key];steps=[]
+    for factor in (2,4,8):
+        step=BASE_STEP_NS/factor
+        folder=root/"refinement"/d["name"]/key/("divide-"+str(factor))
+        m=run_case(root,folder,r,state,level,native,d,step,solver)
+        extrema=[(abs(a[e]-m["terminals"][part][pair][e]),part+"."+pair+"."+e)
+                 for part,measured in previous["terminals"].items() for pair,a in measured.items() for e in ("min_V","max_V")]
+        extrema.extend((abs(a[e]-m["plates"][part][e]),part+".plate."+e) for part,a in previous["plates"].items() for e in ("min_V","max_V"))
+        dv,where=max(extrema);dd=abs(m["thd_dBc"]-previous["thd_dBc"])
+        # Require successive solutions to agree on the individual pass/fail decisions as well as the numeric tolerances.
+        stable=previous["checks"]==m["checks"] and set(previous["violations"])==set(m["violations"]) and dd<=.5 and dv<=.03
+        outside=m["published_model_excursions"]
+        pin=max(outside,key=lambda p:outside[p]["excess_V"]) if outside else None
+        body=max(m["dc_model_forward_vbs"],key=lambda n:m["dc_model_forward_vbs"][n]["excess_V"])
+        edge="max_at_ns" if d["devices"][body][1].startswith("N") else "min_at_ns"
+        steps.append(dict(step_ns=step,thd_dBc=m["thd_dBc"],thd_change_dB=dd,max_terminal_extrema_change_V=dv,
+                          limiting_terminal=where,checks=m["checks"],violations=m["violations"],stable=stable,passed=m["passed"] and stable,
+                          terminal_failure=largest_terminal_failure(m,d,r["max_forward_V"]),
+                          published_excursion=dict(terminal=pin,**outside[pin]) if pin else None,
+                          max_forward_vbs=dict(device=body,time_ns=m["terminals"][body]["BS"][edge],**m["dc_model_forward_vbs"][body])))
+        if stable:break
+        previous=m
+    return steps
+
+
+def refine(root,r,d,native,cases,coarse,solver,jobs=1):
+    worker=partial(refine_case,root=root,r=r,d=d,native=native,coarse=coarse,solver=solver)
+    result=case_results(cases,worker,jobs)
     worst=max(result,key=lambda k:result[k][-1]["thd_dBc"])
     return dict(cases=result,case=worst,passed_cases=sum(steps[-1]["passed"] for steps in result.values()),
                 passed=all(steps[-1]["passed"] for steps in result.values()),thd_dBc=result[worst][-1]["thd_dBc"])
 
 
-def evaluate(root,r,solver=None,xschem=None):
+def evaluate(root,r,solver=None,xschem=None,jobs=1):
     designs,sizing=characterize(root,r,solver);variants={};records={};netlists={};cases=case_table(r)
     for name,d in designs.items():
         stage=root/"designs"/name;folder=stage/"views"
@@ -159,9 +180,9 @@ def evaluate(root,r,solver=None,xschem=None):
             for file,content in views.items():verify_text(folder/file,content)
             verify_text(stage/"open.sh",OPENER)
             native=(folder/"TB_BSW_SAMPLE.spice").read_text(encoding="utf-8");audit(native,d,r)
-        netlists[name]=native;rows={}
-        for key,state,level in cases:
-            rows[key]=run_case(root,stage/key,r,state,level,native,d,BASE_STEP_NS,solver)
+        netlists[name]=native
+        worker=partial(initial_case,root=root,stage=stage,r=r,native=native,d=d,solver=solver)
+        rows=case_results(cases,worker,jobs)
         records[name]=rows
         worst=max(rows,key=lambda k:rows[k]["thd_dBc"])
         candidates=[(val["excess_V"],part,key,val["forward_peak_V"],val["published_forward_V"])
@@ -183,7 +204,7 @@ def evaluate(root,r,solver=None,xschem=None):
     refine_names=passing or [diagnostic]
     refined={};selected=None
     for name in refine_names:
-        refined[name]=refine(root,r,designs[name],netlists[name],cases,records[name],solver)
+        refined[name]=refine(root,r,designs[name],netlists[name],cases,records[name],solver,jobs)
         if solver:print("refinement",name,refined[name]["passed_cases"],"/",len(cases),flush=True)
         if refined[name]["passed"] and name in passing:
             selected=name;break
@@ -251,6 +272,7 @@ def main(argv=None):
     run=sub.add_parser("run");run.add_argument("--requirements",type=Path,default=HERE/"requirements.example.json")
     run.add_argument("--out",required=True,type=Path);run.add_argument("--core-models",type=Path);run.add_argument("--switch-models",type=Path)
     run.add_argument("--ngspice",default="ngspice");run.add_argument("--xschem",default="xschem")
+    run.add_argument("--jobs",type=int,default=1,choices=range(1,5),help="parallel corner/swing cases (default 1)")
     verify=sub.add_parser("verify");verify.add_argument("--out",required=True,type=Path)
     args=cli.parse_args(argv)
     if args.action is None:cli.error("Choose run or verify")
@@ -261,7 +283,7 @@ def main(argv=None):
             root.mkdir(parents=True);save_json(root/"requirements.json",r)
             fetch_models.prepare(root/"models/core",args.core_models);prepare_extra(root/"models/switch",args.switch_models)
             save_json(root/"model-identity.json",{"core":fetch_models.LOCK,"switch":LOCK})
-            summary=evaluate(root,r,args.ngspice,args.xschem)
+            summary=evaluate(root,r,args.ngspice,args.xschem,args.jobs)
             save_json(root/"summary.json",summary);save_json(root/"raw-sha256.json",snapshot(root))
             (root/"RESULTS.md").write_text(overview(summary),encoding="utf-8")
         else:
