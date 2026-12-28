@@ -33,6 +33,7 @@ The LDO and mixer share the MOS stages project. The SKY130 regulator below is a 
 |---|---|
 | Can I build and simulate a small circuit from scratch? | [First SKY130 current mirror](sky130-current-mirror/README.md) |
 | Which sizes need to change across processes? | [SKY130 and GF180 current mirrors](cross-pdk-current-mirror/README.md) |
+| Is this hysteresis or just delay? | [Four designs per process, editable Schmitt triggers and held-state tests](cross-pdk-schmitt/README.md) |
 | Will the driver settle before the switch opens? | [ADC sampling driver](sky130-adc-driver/README.md) |
 | How does a bootstrapped switch behave during sampling? | [Bootstrap switch](sky130-bootstrap-switch/README.md) |
 | Which loads compromise regulator stability? | [SKY130 LDO](sky130-ldo/README.md) |

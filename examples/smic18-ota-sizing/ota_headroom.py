@@ -16,11 +16,13 @@ from ota_robust import load_design
 from ota_trim import BANKS, physical_bank
 from ota_trim_stats import bank_run, score
 from ota_views import CMFB, TB
-from bias_sim import STATES
-from spectre_run import read_json, sha256
-from measure_psf import scalar_sweep
+from smic18_conditions import STATES
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_backend import read_json, sha256
+from spectre_psf import scalar_sweep
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"skills/paper-to-virtuoso/scripts"))
 from device_headroom import bias_at_current, margin_change, saturation_margin
 from trim_calibration import held_measurements
 

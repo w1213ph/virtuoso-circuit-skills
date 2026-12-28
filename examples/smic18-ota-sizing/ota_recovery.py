@@ -11,8 +11,8 @@ from ota_robust import fullscale_delivery, fullscale_metrics, fullscale_source, 
 from ota_trim import BANKS, GEOMETRY, characterize, physical_bank
 from ota_trim_ac import characterize as characterize_ac
 from ota_trim_stats import experiment
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 DESIGNS = {"cap":dict(plate_um=26.5),

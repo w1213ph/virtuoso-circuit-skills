@@ -4,13 +4,12 @@ import math
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
-from contextlib import closing
 from pathlib import Path
 
-from audit_native import spice_number
 from bias_sim import STATES, BRANCH_OP, NODES, hold_ns, performance
 from bias_views import LIB, TB
-from maestro import device_lines, history_tests
+from ade_history import (check_saved_outputs, device_lines, evaluated_outputs, history_tests,
+                         matches_options, options)
 from measure import observation_ns
 from schematic import q
 from spectre_run import execute, read_json, sha256
@@ -76,50 +75,20 @@ def launch(stage, config, req):
         )
 
 
-def options(joined, prefix):
-    lines = re.findall(r"(?m)^" + re.escape(prefix) + r"\s+([^\n]+)", joined)
-    if len(lines) != 1:
-        raise ValueError("Expected one ADE declaration of " + prefix)
-    return dict(re.findall(r"(\w+)=([^\s]+)", lines[0]))
-
-
-def matches_options(actual, required):
-    for key, wanted in required.items():
-        value = actual.get(key)
-        if value == wanted:
-            continue
-        try:
-            if math.isclose(spice_number(value), spice_number(wanted), rel_tol=1e-8):
-                continue
-        except (ValueError, KeyError):
-            pass
-        raise ValueError("ADE option {} differs: {} vs {}".format(key, value, wanted))
-
-
 def check_plotted_outputs(stage, history, names):
     """Check the saved output definitions and the waveform actually evaluated in this history."""
     view = stage / LIB / TB / "maestro"
     expressions = {n: '(- {}("/VFORCE/PLUS"))'.format("IS" if n.endswith("_DC") else "IT") for n in names}
     for state in (view / "active.state", view / "test_states" / (history + ".state")):
-        tests = {t.get("Name"): t for t in ET.parse(str(state)).findall("./Test")}
-        if set(tests) != set(names):
+        tests = ET.parse(str(state)).findall("./Test")
+        if sorted(t.get("Name") for t in tests) != sorted(names):
             raise ValueError("Saved Maestro tests differ from the fixed matrix")
-        for name, test in tests.items():
-            wanted = {"IOUT_SINK": expressions[name], "VREF_NODE": '"/IREF"'}
-            outputs = {}
-            for item in test.findall('.//field[@Type="defstruct"]'):
-                fields = {f.get("Name"): f.text for f in item.findall("field")}
-                label = (fields.get("name") or "").strip('"')
-                if label in wanted:
-                    outputs[label] = fields.get("signal" if label == "VREF_NODE" else "expression")
-            if outputs != wanted:
-                raise ValueError("Saved Maestro output expression or node differs: " + name)
-    rdb = view / "results" / "maestro" / (history + ".rdb")
-    query = """SELECT t.name, r.expression, v.value, v.errorID FROM result r
-               JOIN test t USING (testID) JOIN resultValue v USING (resultID)
-               WHERE r.name = 'IOUT_SINK'"""
-    with closing(sqlite3.connect(rdb.resolve().as_uri() + "?mode=ro", uri=True)) as database:
-        rows = sorted(database.execute(query).fetchall())
+        for test in tests:
+            wanted = {"IOUT_SINK": expressions[test.get("Name")], "VREF_NODE": '"/IREF"'}
+            check_saved_outputs(test, wanted, signals=("VREF_NODE",))
+    plotted = evaluated_outputs(view / "results" / "maestro" / (history + ".rdb"))
+    rows = sorted((n, expr, value, err) for (n, output), (value, err, expr) in plotted.items()
+                  if output == "IOUT_SINK")
     if rows != sorted((n, expr, "wave", None) for n, expr in expressions.items()):
         raise ValueError("IOUT_SINK was not evaluated as a waveform for every Maestro test")
 

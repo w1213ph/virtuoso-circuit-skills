@@ -17,6 +17,7 @@ from spectre_run import TRANSIENT, execute, read_json, run_spectre, save_json, s
 
 SCRIPTS = HERE.parents[1] / "skills/paper-to-virtuoso/scripts"
 sys.path.insert(0, str(SCRIPTS))
+from cadence_site import resolve_paths
 import check_prelayout
 
 
@@ -51,22 +52,7 @@ def load_config(path):
     width_overrides(config["candidate_widths_um"])
     if not isinstance(config["mos_family"], str) or config["mos_family"] not in MOS_MASTERS:
         raise ValueError("mos_family must be nominal or statistical")
-    for key in ("cds_lib", "model_file"):
-        if not isinstance(config.get(key), str) or not config[key].strip():
-            raise ValueError("Set " + key + " in the local configuration")
-        value = (path.parent / Path(config[key]).expanduser()).resolve()
-        if not value.is_file() or re.search(r'["\\\n\r]', str(value)):
-            raise ValueError("Missing or unrepresentable {} path: {}".format(key, value))
-        config[key] = value
-    for key in ("virtuoso", "si", "spectre"):
-        command = config[key]
-        if not isinstance(command, str) or not command:
-            raise ValueError("Invalid tool name for " + key)
-        resolved = (shutil.which(command) if "/" not in command else
-                    str((path.parent / Path(command).expanduser()).absolute()))
-        if not resolved or not Path(resolved).is_file() or not os.access(resolved, os.X_OK):
-            raise ValueError("Executable unavailable: " + key)
-        config[key] = resolved
+    resolve_paths(config, path)
     for key in ("pdk_library", "corner"):
         if not isinstance(config[key], str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", config[key]):
             raise ValueError("Invalid " + key)
@@ -163,7 +149,7 @@ def build(stage, variant, config):
 
 def build_plan(stage, config, conditions, native, dependencies):
     references = ["../common/" + name for name in
-                  ("testbench.scs", "measure_psf.py", "transient.txt", "model-dependencies.json", "tool.json")]
+                  ("testbench.scs", "measure_psf.py", "spectre_psf.py", "transient.txt", "model-dependencies.json", "tool.json")]
     # Direct input paths also let the existing checker detect later edits to installed models.
     plan = {"schema_version": 1, "inputs": ["netlists/netlist"], "reference_inputs": references + sorted(dependencies),
             "tests": [], "results": {}}
@@ -318,6 +304,7 @@ def write_report(out, config, conditions, comparison, status):
 def run(config, conditions, out, reuse, maestro=False):
     common = out / "common"
     common.mkdir()
+    shutil.copyfile(str(SCRIPTS / "spectre_psf.py"), str(common / "spectre_psf.py"))
     shutil.copyfile(str(HERE / "measure_psf.py"), str(common / "measure_psf.py"))
     (common / "transient.txt").write_text(TRANSIENT, encoding="utf-8")
     execute([config["spectre"], "-W"], common, "version.txt", 30)

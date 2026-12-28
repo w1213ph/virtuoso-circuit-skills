@@ -1,0 +1,90 @@
+{
+  "ports": {
+    "VIN": "input",
+    "RST": "input",
+    "VR": "input",
+    "VO": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MN0",
+      "type": "NMOS",
+      "terminals": {
+        "D": "RB",
+        "G": "RST",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP0",
+      "type": "PMOS",
+      "terminals": {
+        "D": "RB",
+        "G": "RST",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MN1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "VO",
+        "G": "RST",
+        "S": "VR",
+        "B": "VSS"
+      },
+      "total_width_um": 3,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MP1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "VO",
+        "G": "RB",
+        "S": "VR",
+        "B": "VDD"
+      },
+      "total_width_um": 6,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CX",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "VO",
+        "MINUS": "VIN"
+      },
+      "width_um": 30,
+      "length_um": 30
+    }
+  ],
+  "bench": {
+    "supply_v": 1.8,
+    "low_v": 0.5,
+    "high_v": 1.15,
+    "source_ohm": 120,
+    "load_fF": 100,
+    "track_ns": 20,
+    "period_ns": 80,
+    "edge_ns": 0.4,
+    "reference_v": 0.85,
+    "step_ns": 30
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "ports": {
+    "IP": "input",
+    "IN": "input",
+    "OP": "output",
+    "ON": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MNP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OP",
+        "G": "IP",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OP",
+        "G": "IP",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 9.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CFP",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "IP",
+        "MINUS": "OP"
+      },
+      "width_um": 9,
+      "length_um": 9
+    },
+    {
+      "instance": "MNN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "ON",
+        "G": "IN",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPN",
+      "type": "PMOS",
+      "terminals": {
+        "D": "ON",
+        "G": "IN",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 9.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CFN",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "IN",
+        "MINUS": "ON"
+      },
+      "width_um": 9,
+      "length_um": 9
+    }
+  ],
+  "resistors": [
+    {
+      "instance": "RFP",
+      "type": "rhrpo",
+      "terminals": {
+        "PLUS": "IP",
+        "MINUS": "OP"
+      },
+      "width_um": 2,
+      "length_um": 49.41
+    },
+    {
+      "instance": "RFN",
+      "type": "rhrpo",
+      "terminals": {
+        "PLUS": "IN",
+        "MINUS": "ON"
+      },
+      "width_um": 2,
+      "length_um": 49.41
+    }
+  ],
+  "bench": {
+    "supply_v": 1.8,
+    "dark_uA": 1.5,
+    "step_uA": 3,
+    "ac_uA": 1,
+    "junction_pF": 1,
+    "load_pF": 0.6
+  }
+}

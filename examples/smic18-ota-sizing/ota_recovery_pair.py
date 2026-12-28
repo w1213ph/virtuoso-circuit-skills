@@ -11,8 +11,8 @@ from ota_native import exported, hierarchy
 from ota_trim import applied
 from ota_trim_stats import bank_run, held_measurements, score, select_codes
 from ota_views import CMFB, TB
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 def control_fixture(native,recovered):

@@ -10,8 +10,8 @@ from ota_noise import TRIM_GROUPS
 from ota_range import replace_fixture_field
 from ota_robust import dynamic, load_design
 from ota_trim_views import CODE_PINS, bit_gain
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 GEOMETRY = {"input_pair":(1.65,1.9),"cm_loads":(5.15,1.5)}

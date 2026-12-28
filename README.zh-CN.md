@@ -32,6 +32,8 @@
 
 [看输入差分对](examples/smic18-ota-sizing/input-pair.png) · [看共模检测](examples/smic18-ota-sizing/cmfb-detector.png) · [看功能符号](examples/smic18-ota-sizing/ota-symbol.png)
 
+**怎样区分传播延迟和真正的迟滞？** [查看 SKY130 和 GF180 上的八种施密特触发器设计](examples/cross-pdk-schmitt/README.md#中文复盘)。四种方法都通过了相同的检查，设计在栅面积和保持电流之间做出了不同取舍。
+
 ## 原理图要让接手的人一眼看懂
 
 主信号从左到右，配对器件对齐，反馈路径沿导线就能找到。每个模块有能表达功能的符号，放到上层后还要看接线是否自然。下面这条 [10 µA 自启动偏置支路](examples/smic18-mos-stages/BIAS.md)，从电流源符号展开到晶体管，再接回测试台，断电后重新上电，检查它能否再次启动。

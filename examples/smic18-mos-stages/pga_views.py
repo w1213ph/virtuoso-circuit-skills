@@ -1,12 +1,10 @@
 """A real feedback cell and an optional closed-loop bench for the folded OTA."""
-import sys
 
 from stage_views import LIB, TAP, HERE, finish_symbol, label, identifier, number, pitch
 from straight_routes import series_order
-from schematic import draw_wire, note, pin, place, pt, q, view_procedure
+from native_drawing import draw_wire, note, pin, place, pt, q, view_procedure
 
-sys.path.insert(0, str(HERE.parent / "smic18-ota-sizing"))
-from ota_views import Drawing
+from smic18_devices import DeviceSheet
 
 
 PORTS = dict(VS="input", REF="input", SEL="input", FB="output",
@@ -122,7 +120,7 @@ def tap_symbol():
 
 
 def divider(pdk, resistance):
-    d = Drawing(TAP, pdk, dict(length_um=.35, n=2, p=4))
+    d = DeviceSheet(pdk)
     for name, x, y, orient in (("VS", 13, 10.5, "R270"), ("REF", 13, .125, "R90"),
                                ("SEL", .5, 4.5, "R0"), ("FB", 5, 4.5, "R180"),
                                ("VDD", 2.5, 7.5, "R270"), ("VSS", 2.5, 1.5, "R90")):
@@ -131,7 +129,8 @@ def divider(pdk, resistance):
     nodes = ["VS", "T3", "T2", "T1", "REF"]
     start = 10.5
     for i, y in enumerate((9.75, 8.625, 4.6875, .9375)):
-        d.resistor("R"+str(i+1), (13, y), nodes[i], nodes[i+1], resistance, label_x=13.875, width_um=1)
+        d.series_resistor("R"+str(i+1), (13, y), nodes[i], nodes[i+1], resistance, width_um=1)
+        d.text(13.875, y-.25, "R{}  {:.3g} kOhm".format(i+1, resistance/1000), .1)
         if i < 2:
             d.wire((13, start), (13, y), net=nodes[i], label=(13, y+.25))
         else:
@@ -141,7 +140,7 @@ def divider(pdk, resistance):
 
     def mos(name, kind, x, y, side, upper, gate, lower):
         terminals = (upper, gate, lower, "VSS") if kind == "n" else (lower, gate, upper, "VDD")
-        d.mos(name, kind, x, y, side, terminals, kind, caption_size=None)
+        d.transistor(name, kind, x, y, side, terminals, 2 if kind == "n" else 4, .35)
         d.ops.append(label(x+side*.25, y+.375, name, "lowerRight" if side < 0 else "lowerLeft", .125))
 
     mos("MPB", "p", 2.5, 6, -1, "VDD", "SEL", "SELB")

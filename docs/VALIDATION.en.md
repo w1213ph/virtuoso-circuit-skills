@@ -4,6 +4,8 @@
 
 Start with the schematic and its actual load. The table links each measurement to the circuit that produced it. Unless specified otherwise, the native cases use Virtuoso IC6.1.8, Spectre 15.1 and SMIC18. The open-process examples use Xschem and ngspice.
 
+For the folded OTA, the [shared PSF ASCII reader](TOOLS.md) reproduced 485,884 selected values (including axes) from 70 saved analyses. This checks reader compatibility. It adds no new simulation corners. A separate drawing pass moved 19 body leads clear of device annotations. Inspecting the input pair at high zoom revealed a conflict hidden at page fit. Both the core and its testbench retained byte-identical SI netlists.
+
 | Design question | Trace the result |
 |---|---|
 | Which OTA meets both the power and noise budget? | [Compare eight candidates and rebuild the two-loop testbench](../examples/smic18-ota-sizing/OTA.en.md). Tightening the input noise budget to 40 µV RMS changes the choice. |

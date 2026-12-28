@@ -1,14 +1,16 @@
 """Emit native SKILL for a new isolated library. Never connects or overwrites a library."""
 from pathlib import Path
 import argparse,json,re
-from symbol_data import load
+from symbol_data import load, validate, require, text
 def q(s):return json.dumps(s,ensure_ascii=False)
 def point(x,y):return 'list(%.12g %.12g)'%(x,y)
 def bbox(a):return 'list('+point(a[0],a[1])+' '+point(a[2],a[3])+')'
 def emit(library,lib_path,tech,d):
- assert re.fullmatch(r'[A-Z][A-Z0-9_]*',library)
- assert re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*',tech)
- assert lib_path.startswith('/') and '..' not in lib_path.split('/')
+ require(text(library) and re.fullmatch(r'[A-Z][A-Z0-9_]*',library),'Invalid target library')
+ require(text(tech) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*',tech),'Invalid technology library')
+ require(text(lib_path) and lib_path.startswith('/') and not {'','.','..'}.intersection(lib_path.split('/')[1:]),
+         'Expected an absolute CAD library path without traversal')
+ validate(d)
  out=['; Generated reference symbols only; no analog schematic or simulation.',
  'procedure(vcsCreateSymbols() let((lib cv net term fig cnt)\nwhen(ddGetObj('+q(library)+') error("Target library already exists; refusing to replace it"))\nwhen(isDir('+q(lib_path)+') error("Target directory already exists"))\nunless(ddGetObj('+q(tech)+') error("Technology library unavailable"))\nlib=ddCreateLib('+q(library)+' '+q(lib_path)+') unless(lib error("Could not create test library"))\ntechBindTechFile(lib '+q(tech)+')']
  for s in d['symbols']:

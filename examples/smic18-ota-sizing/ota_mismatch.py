@@ -7,8 +7,8 @@ import struct
 
 from ota_cmfb import ICM, checked_trace, swing_points, swing_source
 from ota_measure import OP_DEVICES, samples
-from bias_sim import STATES
-from spectre_run import read_json, run_spectre, save_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, run_spectre, save_json, sha256
 
 
 SEEDS = (64211,97337)

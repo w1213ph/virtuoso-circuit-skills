@@ -4,49 +4,20 @@ import argparse
 import bisect
 import json
 import math
+import sys
 from pathlib import Path
+
+# Native run directories keep the exact reader beside this file.
+_SHARED = Path(__file__).resolve().parent
+if not (_SHARED/"spectre_psf.py").is_file():
+    _SHARED = _SHARED.parents[1]/"skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_psf import scalar_sweep
 
 
 PERIOD = 10e-9
 HALF_EDGE = 50e-12
-
-
-def scalar_sweep(text, sweep, names):
-    columns = {name: [] for name in (sweep, *names)}
-    in_values = False
-    row = {}
-
-    def append():
-        if not row:
-            return
-        missing = columns.keys() - row.keys()
-        if missing:
-            raise ValueError(f"Missing scalar traces at {row.get(sweep)}: {sorted(missing)}")
-        for key, column in columns.items():
-            column.append(row[key])
-
-    for line in text.splitlines():
-        if not in_values:
-            in_values = line.strip() == "VALUE"
-            continue
-        if line.strip() == "END":
-            break
-        if not line.startswith('"'):
-            continue
-        _, name, value = line.split('"', 2)
-        if name == sweep:
-            append()
-            row = {}
-        if name in columns:
-            value = float(value.strip())
-            if not math.isfinite(value) or name in row:
-                raise ValueError(f"Invalid scalar sample for {name}")
-            row[name] = value
-    append()
-    axis = columns[sweep]
-    if len(axis) < 2 or any(right <= left for left, right in zip(axis, axis[1:])):
-        raise ValueError("Need a strictly increasing scalar sweep")
-    return columns
 
 
 def edges(times, samples, threshold, rising):

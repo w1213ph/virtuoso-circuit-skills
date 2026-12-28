@@ -31,7 +31,7 @@ SMIC18 V1.11_3、Virtuoso IC6.1.8、Spectre 15.1。每种工况有 16 条器件�
 
 ## 用自己的 Cadence 环境重建和复算
 
-需要可使用的 SMIC18 `n18`、`p18`、`basic` 库和对应 Spectre 模型，以及 Python 3、Virtuoso IC6.1.8 和 SI。复制并填写站点配置中的 `cds_lib`、`model_file`、`pdk_revision` 和工具路径，从仓库根目录执行。生成器只在新输出目录中创建库与运行结果。[站点配置示例](../smic18-bias-mirror/cadence.example.json)
+需要可使用的 SMIC18 `n18`、`p18`、`basic` 库和对应 Spectre 模型，以及 Python 3、Virtuoso IC6.1.8 和 SI。复制并填写站点配置中的 `cds_lib`、`model_file`、`pdk_revision` 和工具路径，从仓库根目录执行。生成器只在新输出目录中创建库与运行结果。[站点配置示例](../../skills/paper-to-virtuoso/assets/smic18-site.example.json)
 
 ```sh
 python3 examples/smic18-ota-sizing/characterize.py run --config cadence.local.json --out work/fdota-devices

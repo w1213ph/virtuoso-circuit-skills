@@ -3,15 +3,19 @@ from pathlib import Path
 import math
 import re
 
-from audit_native import spice_number
-from schematic import draw_wire, note, pin, place, q, view_procedure
-from spectre_run import execute, read_json
+import sys
+
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from native_drawing import runtime, draw_wire, note, pin, place, q, view_procedure
+from native_si import spice_number, by_name, exported, parameters
+from spectre_backend import execute, read_json
 
 
 LIB = "FDOTA18_DEVICE_TB"
 LENGTHS = (0.36, 0.60, 1.00, 1.50)
 PORTS = {"GN": "input", "GP": "input", "D": "inputOutput", "VDD": "inputOutput", "VSS": "inputOutput"}
-SHARED = Path(__file__).resolve().parents[1] / "dynamic-comparator"
 
 
 def cell_name(length):
@@ -39,7 +43,7 @@ def schematic(pdk, length):
 
 
 def build_script(pdk):
-    lines = [(SHARED / "native_helpers.il").read_text(encoding="utf-8")]
+    lines = [runtime()]
     for i, length in enumerate(LENGTHS):
         lines.append(view_procedure("pair%d" % i, cell_name(length), "schematic", schematic(pdk, length), LIB))
     calls = " ".join("pair%d()" % i for i in range(len(LENGTHS)))
@@ -58,29 +62,28 @@ def build_script(pdk):
 
 def read_cards(folder, name, pdk, length):
     view = read_json(folder / (name + "-schematic.json"))
-    if {p["name"]: p["direction"] for p in view["ports"]} != PORTS:
+    if {p["name"]: p["direction"] for p in by_name(view["ports"]).values()} != PORTS:
         raise ValueError("Native reference ports differ: " + name)
-    devices = {inst["name"]: inst for inst in view["instances"] if inst["lib"] == pdk}
+    devices = by_name([inst for inst in view["instances"] if inst["lib"] == pdk])
     if set(devices) != {"MN", "MP"}:
         raise ValueError("Expected one NMOS and one PMOS: " + name)
-    netdir = folder / name
-    if "End netlisting " not in (netdir / "si.stdout").read_text(encoding="utf-8", errors="replace"):
-        raise ValueError("Incomplete SI netlist: " + name)
-    net = re.sub(r"\\\r?\n\s*", " ", (netdir / "netlist").read_text(encoding="utf-8"))
+    net = exported(folder, name)
     cards = {}
     for kind in ("N", "P"):
         rail = "VDD" if kind == "P" else "VSS"
         terms = {"D": "D", "G": "G" + kind, "S": rail, "B": rail}
         inst = devices["M" + kind]
-        if inst["cell"] != kind.lower() + "18" or {t["name"]: t["net"] for t in inst["terms"]} != terms:
+        if inst["cell"] != kind.lower() + "18" or {t["name"]: t["net"] for t in by_name(inst["terms"]).values()} != terms:
             raise ValueError("Incorrect native MOS master or terminal: " + name)
         matches = re.findall(r"(?m)^\s*M" + kind + r"\s+\(([^)\n]+)\)\s+([^\n]+)", net)
         if len(matches) != 1 or matches[0][0].split() != [terms[t] for t in ("D", "G", "S", "B")]:
             raise ValueError("SI instance terminals differ from the saved OA: " + name)
         card = matches[0][1].strip()
-        params = dict(re.findall(r"(\w+)=\(?([^\s()]+)\)?", card))
-        if (card.split()[0] != inst["cell"] or not math.isclose(spice_number(params["w"]), 2e-6)
-                or not math.isclose(spice_number(params["l"]), length * 1e-6) or params["nf"] != "1" or params["m"] != "1"):
+        model, fields = card.split(None, 1)
+        params = parameters(fields)
+        if (model != inst["cell"] or not math.isclose(spice_number(params["w"]), 2e-6)
+                or not math.isclose(spice_number(params["l"]), length * 1e-6)
+                or spice_number(params["nf"]) != 1 or spice_number(params["m"]) != 1):
             raise ValueError("SI device dimensions, master or multiplicity differ: " + name)
         cards[length, kind] = card
     return cards

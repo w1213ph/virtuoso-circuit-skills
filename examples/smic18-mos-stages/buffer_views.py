@@ -1,6 +1,6 @@
 """Follow a two-stage unity buffer from its input pair to its capacitive feedback path."""
 from stage_views import Stage, finish_symbol, label
-from schematic import pin, place, pt, q, view_procedure
+from native_drawing import pin, place, pt, q, view_procedure
 
 
 def branches(rows, signal, output, high, low):

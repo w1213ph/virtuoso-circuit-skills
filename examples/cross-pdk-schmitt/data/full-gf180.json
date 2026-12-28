@@ -1,0 +1,148 @@
+{
+  "devices": [
+    {
+      "instance": "NI",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z0",
+        "G": "in",
+        "S": "z1",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.65
+    },
+    {
+      "instance": "PI",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z0",
+        "G": "in",
+        "S": "z2",
+        "B": "vdd"
+      },
+      "width_um": 0.8,
+      "length_um": 0.28
+    },
+    {
+      "instance": "NW",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z1",
+        "G": "in",
+        "S": "z5",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.85
+    },
+    {
+      "instance": "PW",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "in",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.88
+    },
+    {
+      "instance": "NF",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z1",
+        "G": "z3",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PF",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "z3",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.6,
+      "length_um": 0.28
+    },
+    {
+      "instance": "NS",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z0",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PS",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z0",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "NO",
+      "type": "NMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.65,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PO",
+      "type": "PMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 1.25,
+      "length_um": 0.28
+    },
+    {
+      "instance": "NW1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z5",
+        "G": "in",
+        "S": "z30",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.85
+    },
+    {
+      "instance": "NW2",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z30",
+        "G": "in",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.85
+    }
+  ]
+}

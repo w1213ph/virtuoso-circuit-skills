@@ -29,6 +29,23 @@ def draft(data, inputs=("A", "B")):
 
 
 class BiasLoop(unittest.TestCase):
+    def test_diagnostics_retain_solder_dot_location(self):
+        from draw_stage import check_messages
+        from stage_audit import verify_source
+        from emit_audit_skill import SKILL
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)
+            (path/"build.log").write_text("Warning: Solder dot on cross over at ( 1.25, 2.5 ).\n"
+                                           "CMP_CHECK C (0 1)\n"+"*WARNING* hiDisplayForm: exit\n"*30)
+            self.assertIn("1.25, 2.5",check_messages(path))
+            self.assertNotIn("hiDisplayForm",check_messages(path))
+            script=path/"build.il"
+            script.write_text("prefix"+SKILL+"end",encoding="utf-8")
+            verify_source(script,"prefix"+SKILL+"end")
+            for wrong in ("prefix"+SKILL+"END","prefix"+SKILL.replace("dbClose","dbPurge")+"end"):
+                with self.assertRaises(ValueError):
+                    verify_source(script,wrong)
+
     def test_find_current_direction_and_load_by_connectivity(self):
         bank = load("bias-bank")
         _, view = draft(bank, None)

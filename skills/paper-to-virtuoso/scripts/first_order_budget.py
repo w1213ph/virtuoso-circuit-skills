@@ -4,6 +4,57 @@ import math
 from decimal import Decimal
 
 
+def tap_fraction(arms, drive, sense):
+    """Unloaded V(sense)/V(drive) of a single resistor string.
+
+    Pass each arm once as (terminal, terminal, positive resistance), after
+    reducing verified parallel sections. The port pairs define the signs.
+    Use the same units for every arm. Loaded and switched results need simulation.
+    """
+    high, low = drive
+    plus, minus = sense
+    if high == low or plus == minus or not all((high, low, plus, minus)):
+        raise ValueError("Expected distinct terminals within each port pair")
+    links = {}
+    for a, b, value in arms:
+        if not a or not b or a == b or not math.isfinite(value) or value <= 0:
+            raise ValueError("Invalid resistor arm")
+        links.setdefault(a, []).append((b, value))
+        links.setdefault(b, []).append((a, value))
+    positions = {high: 0}
+    drops = []
+    node = high
+    while node != low:
+        ends = links.pop(node, [])
+        if len(ends) != 1:
+            raise ValueError("Expected one unbranched path between drive ports")
+        nxt, value = ends[0]
+        links[nxt].remove((node, value))
+        drops.append(value)
+        positions[nxt] = len(drops)
+        node = nxt
+    if (links != {low: []} or plus not in positions or minus not in positions
+            or not math.isfinite(sum(drops))):
+        raise ValueError("Expected both taps on a single finite string")
+    a, b = positions[plus], positions[minus]
+    return (math.fsum(drops[a:b]) - math.fsum(drops[b:a])) / math.fsum(drops)
+
+def miller_zero(gm_S, resistance_ohm, capacitance_F):
+    """Estimate the feedforward zero of a series RC across an inverting stage.
+
+    Use the driven transistor's positive small-signal gm at this bias. Parasitics,
+    other paths and the loaded poles still need a return-ratio measurement.
+    """
+    if (not all(math.isfinite(v) for v in (gm_S, resistance_ohm, capacitance_F))
+            or gm_S <= 0 or resistance_ohm < 0 or capacitance_F <= 0):
+        raise ValueError("Expected positive gm and C and nonnegative series R in SI units")
+    null = 1 / gm_S
+    if math.isclose(resistance_ohm, null, rel_tol=1e-12):
+        return dict(null_ohm=null, side=None, frequency_Hz=None)
+    tau = (null-resistance_ohm)*capacitance_F
+    return dict(null_ohm=null, side="RHP" if tau > 0 else "LHP", frequency_Hz=1/(2*math.pi*abs(tau)))
+
+
 def divider_options(units, counts, rail_V, target_ohm):
     """Bracket a Thevenin target using series copies of one qualified unit.
 

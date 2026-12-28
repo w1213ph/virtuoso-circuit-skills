@@ -1,12 +1,15 @@
 """Measure differential gain, two closed-loop return ratios, supply power and settling from PSF ASCII."""
 import bisect
-import cmath
+import sys
 import math
 import re
 from pathlib import Path
 
-from bias_sim import analysis, model_header
-from spectre_run import read_json, sha256
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_psf import read_psf
+from spectre_backend import read_json, sha256
 
 
 LIMITS = dict(gain_dB=80.0, phase_margin_deg=55.0, cm_error_mV=25.0, settling_us=1.0)
@@ -26,6 +29,7 @@ MODES = {
 
 
 def deck(site, state, native, mode):
+    from smic18_conditions import model_header
     header = model_header(site,state)
     header[3:3] = ['include "{}" section={}_{}'.format(site["model_file"],kind,state[0]) for kind in ("res","mim")]
     return "\n".join(header + [
@@ -34,43 +38,25 @@ def deck(site, state, native, mode):
         MODES[mode][0]]) + "\n"
 
 
-def samples(path, axis, signals):
-    text = path.read_text(encoding="utf-8")
-    if text.count("\nVALUE\n") != 1 or not text.rstrip().endswith("END"):
-        raise ValueError("Incomplete PSF data section: " + str(path))
-    values = text.split("\nVALUE\n")[1].rsplit("\nEND",1)[0]
-    # Scalar OP values may carry an inline PSF property block with their units.
-    values = re.sub(r' PROP\(\n(?:"[^"]+" [^\n]+\n)+\)', "", values)
-    rows, row = [], {}
-    for line in values.splitlines():
-        m = re.fullmatch(r'"([^"]+)"\s+(?:"[^"]+"\s+)?(.+)', line.strip())
-        if not m:
-            raise ValueError("Invalid PSF sample: " + line)
-        name, token = m.groups()
-        if axis and name == axis and row:
-            rows.append(row)
-            row = {}
-        if name not in signals and name != axis:
-            continue
-        if name in row or (axis and not row and name != axis):
-            raise ValueError("Misaligned or repeated PSF point: " + name)
-        if token.startswith("(") and token.endswith(")"):
-            value = complex(*map(float,token[1:-1].split()))
-        else:
-            value = float(token)
-        if not (math.isfinite(value.real) and math.isfinite(value.imag)):
-            raise ValueError("Non-finite PSF value: " + name)
-        row[name] = value
-    rows.append(row)
-    names = tuple(signals) + ((axis,) if axis else ())
-    if any(set(r)!=set(names) for r in rows) or (not axis and len(rows)!=1):
-        raise ValueError("Missing PSF signal or axis: " + str(path))
-    data = {n:[r[n] for r in rows] for n in names}
+def samples(path, axis, signals, *, expected_grid=None):
+    """Match a declared grid, retaining the original sweep defaults for archived runs."""
+    if expected_grid is not None and axis not in ("time","freq"):
+        raise ValueError("An explicit sample grid requires a time or frequency sweep")
+    data = read_psf(path, axis, signals, allow_complex=axis=="freq")
     if axis:
         grid = data[axis]
-        if any(a>=b for a,b in zip(grid,grid[1:])):
-            raise ValueError("PSF axis must strictly increase")
-        if axis=="freq":
+        if expected_grid is not None:
+            expected = tuple(expected_grid)
+            if (len(expected) < 2 or len(grid) != len(expected)
+                    or any(not math.isfinite(x) for x in expected)
+                    or any(b<=a for a,b in zip(expected,expected[1:]))):
+                raise ValueError("Expected a complete increasing sample grid")
+            if axis=="freq":
+                if expected[0]<=0 or any(not math.isclose(x,y,rel_tol=6e-6) for x,y in zip(grid,expected)):
+                    raise ValueError("Frequency samples do not match the declared sweep")
+            elif any(abs(x-y)>1e-14 for x,y in zip(grid,expected)):
+                raise ValueError("Time samples do not match the declared sweep")
+        elif axis=="freq":
             if len(grid)!=541 or any(not math.isclose(f,10**(i/60),rel_tol=6e-6) for i,f in enumerate(grid)):
                 raise ValueError("Incomplete 1 Hz to 1 GHz frequency sweep")
         elif axis=="time":
@@ -79,23 +65,20 @@ def samples(path, axis, signals):
     return data
 
 
-def unity(freq, values):
-    db, phase = [], []
-    for z in values:
-        db.append(20 * math.log10(max(1e-300,abs(z))))
-        angle = math.degrees(cmath.phase(z))
-        if phase:
-            angle += 360 * round((phase[-1]-angle)/360)
-        phase.append(angle)
-    crossings = []
-    for i,(a,b) in enumerate(zip(db,db[1:])):
-        if (a>=0>b) or (a<0<=b):
-            t = a/(a-b)
-            crossings.append(dict(frequency_Hz=freq[i]*(freq[i+1]/freq[i])**t,
-                                  margin_deg=180+phase[i]+t*(phase[i+1]-phase[i]), descending=a>b))
-    valid = len(crossings)==1 and crossings[0]["descending"] and abs(phase[0])<10 and db[0]>0
-    return dict(low_frequency_gain_dB=db[0], crossings=crossings,
-                phase_margin_deg=crossings[0]["margin_deg"] if valid else None)
+def unity(freq, values, *, explain=False):
+    """Measure a signed loop with positive low-frequency return after sign correction."""
+    from transfer_measure import sampled_loop
+    if len(freq)!=len(values):
+        raise ValueError("Incomplete complex response")
+    margin, info = sampled_loop((f,z.real,z.imag) for f,z in zip(freq,values))
+    crossings = [dict(frequency_Hz=c["frequency_Hz"], margin_deg=c["phase_margin_deg"],
+                      descending=c["direction"]=="down") for c in info["crossings"]]
+    result = dict(low_frequency_gain_dB=info["low_frequency_gain_dB"], crossings=crossings,
+                  phase_margin_deg=margin)
+    if explain:
+        result.update(start_Hz=freq[0], start_phase_deg=info["low_frequency_phase_deg"],
+                      problems=info["problems"])
+    return result
 
 
 def settling(times, values, target, tolerance, edge, stop):
@@ -172,6 +155,7 @@ def performance(paths, state):
 
 
 def measure(folder, site, state, native, fresh):
+    from spectre_backend import analysis
     if fresh:
         folder.mkdir()
     paths = {mode:analysis(folder/mode, deck(site,state,native,mode), name, site, site["spectre"] if fresh else None)

@@ -8,8 +8,8 @@ import ota_ade
 from ota_cmfb import ICM, checked_trace, parent, persist
 from ota_measure import NODES, deck, measure, samples, settling
 from ota_native import audit, build, hierarchy
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 def load_design(ota,cmfb,site):

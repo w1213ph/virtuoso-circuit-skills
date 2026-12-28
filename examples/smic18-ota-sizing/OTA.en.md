@@ -44,7 +44,7 @@ Integrate input-referred noise from 10 Hz to 100 kHz in each corner. Two of the 
 
 ## Build and verify
 
-Use a [configured Linux host](../../docs/START.md#connect-virtuoso) with Virtuoso, SI, Spectre, Maestro and a licensed SMIC18 PDK. The recorded environment used SMIC18 V1.11_3 and `n18`, `p18`, `rhrpo` and `mim2` devices. Keep `FDOTA18_BENCH` out of the base library map. Run these commands from the repository root in a fresh workspace.
+Use a [configured Linux host](../../docs/START.md#connect-virtuoso) with Virtuoso, SI, Spectre, Maestro and a licensed SMIC18 PDK. The recorded environment used SMIC18 V1.11_3 and `n18`, `p18`, `rhrpo` and `mim2` devices. Keep `FDOTA18_BENCH` out of the base library map. Copy the [site template](../../skills/paper-to-virtuoso/assets/smic18-site.example.json) to `cadence.local.json` and set your paths and PDK revision. Relative paths for the model and library map start at the configuration file. For a smaller workspace, keep `examples/smic18-ota-sizing` and `skills/paper-to-virtuoso` in their original positions. Run from the root.
 
 ```sh
 python3 examples/smic18-ota-sizing/ota.py run --config cadence.local.json --out work/fdota
@@ -53,5 +53,7 @@ sh work/fdota/open.sh
 ```
 
 The first command characterizes devices, builds the candidates and saves Maestro tests for the original power winner. Verification recomputes the selection and checks `work/fdota/summary.json`. The viewer opens the top schematic, symbol and parent. Under `FDOTA18_BENCH`, open `TB_FDOTA18_OTA / maestro` for gain, operating point, both stability tests and the transient. The noise study is a separate [follow-up experiment](noise-review.json).
+
+If the archive moved, pass `--recorded-out /original/absolute/fdota` to `verify` along with the current `--out`. Only the saved signal include is compared against the old location. Evidence is read from the current archive. Model paths, hashes, probe identities, saved expressions and measurements must still match. Check old launcher paths before opening a moved project.
 
 The corner table covers three operating conditions. Before reusing this circuit, check [headroom](headroom-review.json), [local mismatch](robust-review.json) and [trim range](TRIM.md) against the required signal swing and common-mode range.

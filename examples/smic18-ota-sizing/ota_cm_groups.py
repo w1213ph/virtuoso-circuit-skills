@@ -8,8 +8,8 @@ from ota_matching import PAIR, nominal_probe, variant
 from ota_mismatch import CM_GROUPS, coverage, record
 from ota_native import audit
 from ota_robust import load_design
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 def arguments(description,with_nominal=False,banks=None):

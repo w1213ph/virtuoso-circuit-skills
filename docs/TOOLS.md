@@ -1,5 +1,7 @@
 # 工具用法与常见问题
 
+[双工艺施密特触发器](../examples/cross-pdk-schmitt/README.md)用 `transfer_measure.switching_window` 处理秒、伏单位的输入输出，分别报告翻转间距和保持。`plan_mos.py --inputs in` 按连接识别串并联和取样点。读快照时 `--masters` 支持 `{"lib/fet":{"type":"NMOS","terminals":{"D":"drain","G":"gate","S":"source","B":"bulk"}}}`，库名与器件名联合匹配优先。端子映射不替代有效 CDF 核对。
+
 以下命令从仓库根目录运行，离线工具使用 Python 3.9+ 标准库。原生 symbol 的 SKILL 在 Virtuoso 内执行。动态比较器的原生入口在已配置 Cadence 和 SMIC18 的 Linux 主机上直接启动 Virtuoso、SI 和 Spectre。
 
 ## 先选工具
@@ -86,7 +88,7 @@ LDO 练习返回 `1`，因为直驱版 74.59° 通过，缓冲版 1.15° 低于 
 
 在测试的 `recompute` 中选择 `loop_phase_margin`，结果 `unit` 写 `deg`。CSV 必须含正值递增的 `frequency_Hz`，另外通过 `real` 和 `imag` 指定同一返回比的实部与虚部列。`return_sign` 按探针定义取 `1` 或 `-1`，使负反馈的返回比在低频为接近正实数。`range_Hz` 填扫频的起点和终点。每十倍频 60 点时，`max_step_decades` 可设为 `0.0167`，给导出频率的小数舍入留出余量。更改测量条件、符号或文件后，用计划副本生成新的回执。
 
-工具沿频率展开相位，在对数频率上对增益和相位插值。只有一个下降的 0 dB 交越，并且扫频从高于 0 dB 开始、低于 0 dB 结束时，才用该交越的相位加 180° 判定。符号不符、多次交越或贴到 0 dB 又折返会生成 `LOOP_REVIEW_REQUIRED`，报告保留观察到的交越。起止频率或相邻点间距不符时，提示补齐扫频。报告检验该次小信号测量。宽范围负载、其他环路和大信号建立按各自测试验收。
+工具沿频率展开相位，在对数频率上对增益和相位插值。只有一个下降的 0 dB 交越，并且扫频从高于 0 dB 开始、低于 0 dB 结束时，才用该交越的相位加 180° 判定。低频相位离零达到 10° 时向低频多扫。交越落在正相位分支时另查探针符号和采样密度。−210° 的裕量为 −30°，+150° 不自动记为 330°。符号不符、多次交越或贴到 0 dB 又折返会生成 `LOOP_REVIEW_REQUIRED`，报告保留观察到的交越。起止频率或相邻点间距不符时，提示补齐扫频。报告检验该次小信号测量。宽范围负载、其他环路和大信号建立按各自测试验收。
 
 ## 从一份噪声谱复算带内电压
 
@@ -95,6 +97,8 @@ LDO 练习返回 `1`，因为直驱版 74.59° 通过，缓冲版 1.15° 低于 
 ```json
 {"method":"band_noise_rms","file":"spectrum.csv","axis":"frequency_Hz","density":"input_V_per_sqrt_Hz","density_unit":"V/sqrt(Hz)","band_Hz":[10,100000]}
 ```
+
+默认沿用线性功率积分。若两种插值的 RMS 相差超过 1%，报告会提示加密扫频。对明确服从幂律的正频率、正功率区间，在 recompute 中声明 `"interpolation":"log-log"` 可逐段按幂律积分，含 1/f 和截断带边。两种插值接近也可能漏掉窄峰。
 
 CSV 第一行为列名。幅度谱密度列以 `_V_per_sqrt_Hz` 结尾，功率谱密度列以 `_V2_per_Hz` 结尾并配 `V2/Hz`。程序将单边幅度谱平方，在实际频率轴上线性插值功率，积分后开方，再换算到指定的 RMS 单位。测量频率须严格递增并覆盖整个频带。只给输出端频谱时，先按同一工况每个频点的差分增益折回输入端，再核验输入等效指标。
 
@@ -145,13 +149,65 @@ Monte Carlo 的 CSV 包含 `draw_id`。一个 ID 对应一组实际抽样参数�
 
 报告列出失败样本及超限的工况。求解失败留在分母并阻断验收，缺行、重行、超出声明的轴和非有限数值也会阻断。每个工况的均值、样本标准差、均值 ±3σ 和 Cpk 使用完成了全部工况的样本。单边限值只计算对应方向的能力指数。样本数不足时标准差为空，标准差为零或指标包含等值要求时 Cpk 为空。分布描述和能力指数供诊断，实测判定使用逐样本的联合通过率。95% Wilson 区间只有在各抽样结果可以视为相互独立且同分布时才用于推断。对两版设计做配对比较时，先核对抽样参数向量及对应关系，再用 `paired_outcomes.py` 计算保住、新增和丢失的通过样本。[OTA 的配对复算与实际校准条件](../examples/smic18-ota-sizing/HEADROOM.md)
 
+## 核对 MOS 器件和读取 Spectre 数据
+
+[器件表示例](../skills/paper-to-virtuoso/assets/mos-masters.json)按 `库名/器件名` 描述实际 D/G/S/B 端子名、未旋转引脚坐标、每用户单位数据库格数及必需 CDF 字段。先复制到工作目录，按实际主符号填写。下列命令只生成只读检查文件。
+
+```sh
+python skills/paper-to-virtuoso/scripts/native_drawing.py --masters my-mos.json --out check-masters.il
+```
+
+在能找到对应库的独立 Virtuoso 图形会话加载生成文件。逐个核实 `MASTER_CHECK_OK`，失败时检查日志。`plan_mos.py --masters my-mos.json` 可复用同一份端子映射。检查限于每端一个引脚图形的四端 MOS。字段存在仍需结合实例回读确认回调后的尺寸、单位与 SI 端序。既有 SMIC18 布局模板保留原网格。
+
+[共享绘图函数](../skills/paper-to-virtuoso/scripts/native_drawing.py)包括 `pulse_levels`、`pulse_timing`、`place`、`pin`、`draw_wire`、`matched_value_note` 和 `view_procedure`。新图显式传端口表、库名和实际 DBU。`runtime(masters)` 提供对应的 SKILL 函数。先在专用库核对生成的图及直接父级。
+
+新工程直接从 `skills/paper-to-virtuoso/scripts` 导入共享函数。保留同级 `assets` 目录。原生 SI 导出和回读见 [native_si.py](../skills/paper-to-virtuoso/scripts/native_si.py)，SMIC18 专用的 MOS 与串联电阻几何见 [smic18_devices.py](../skills/paper-to-virtuoso/scripts/smic18_devices.py)。
+
+```python
+from pathlib import Path
+from native_si import exported, hierarchy, outward_leads
+
+# Read existing SI output in run/TB_AMP/{si.stdout,netlist}.
+text = exported(Path("run"), "TB_AMP")
+definitions, bench = hierarchy(text)
+print(bench["XDUT"])
+```
+
+Use the cell and instance names from the saved design. `exported` joins continuation lines. Hash the original file for a byte comparison. `hierarchy` reads scalar SI cards and explicitly overridden PCell defaults. It rejects ambiguous assignments and unresolved defaults. Use `compare_netlists.py` for supported deck comparisons. 将 `outward_leads(shapes, instance, directions)` 的方向设为父级坐标系下各引脚的外向单位向量。先按名字检查是否重复，再验证端子、参数和引出线。仅有结构读数不能证明仿真行为。
+
+从保存后的实例读取同一坐标系下的 G、B 端和包围盒。栅端和体端水平或垂直相对时，沿 G 到 B 的方向越过器件再折回原接点。仅引出电源标签时省略 `return_to`，将网名放在末端。下面的格距和余量仅为示例。
+
+```python
+from straight_routes import bulk_lead
+
+points = bulk_lead(gate, bulk, bbox, grid=1/16, clearance=1/8, return_to=tap)
+```
+
+Use transformed pin positions and the saved instance box in user units. The tap must be outside the box on the same column (or row after rotation) as B. Check nearby wires and inspect expanded CDF text with `review_views.py prepare --large --detail`. 核对邻线和展开后的参数，整页缩放可能隐藏文字。
+
+[波形读取](../skills/paper-to-virtuoso/scripts/spectre_psf.py)和 [Spectre 运行与依赖记录](../skills/paper-to-virtuoso/scripts/spectre_backend.py)均在 `skills/paper-to-virtuoso/scripts`。在 CAD 主机上，`spectre_backend.analysis` 按原始网表和作业记录复核单个分析。[Maestro 读取器](../skills/paper-to-virtuoso/scripts/ade_history.py)面向一个固定设计点，分别读保存状态、执行网表与结果库。多点扫描需另行按点对应。[两级 OTA](../examples/smic18-ota-sizing/OTA.en.md)同时演示原位复测和移动归档核对。
+
+```python
+from pathlib import Path
+from spectre_psf import read_psf
+
+dc = read_psf(Path("psf/dc.dc"), None, ["XDUT.M1:gm"])
+loop = read_psf(Path("psf/stb.stb"), "freq", ["loopGain"], allow_complex=True)
+step = read_psf(Path("psf/tran.tran"), "time", ["IN", "OUT"])
+```
+
+按实际文件名与保存信号替换示例。缺失结束标记、重复数据段、单点缺少请求的信号或非有限数值会报错。还要对照网表核验扫频范围、预期网格、激励和日志。二进制 PSF、蒙特卡洛索引与多维扫描不能直接作为单次结果读取。长帧 SAR 仍用原分块流程。
+
 ## 从四端连接识别配对支路
 
 `--inputs` 按测试台的激励顺序填写栅极网名。单端镜像负载级会把感测支路排在左侧，让输出或下一级从右侧接出。
 
 ```sh
 python skills/paper-to-virtuoso/scripts/plan_mos.py examples/dynamic-comparator/topology.json --inputs INP INN
+python skills/paper-to-virtuoso/scripts/plan_mos.py examples/smic18-ota-sizing/fd01/stage.json --miller-paths
 ```
+
+`--miller-paths` 只沿 MOS 栅漏之间的单个电容或串联 RC 追线。`nets` 和 `via` 按栅至漏排序，中间结点连向端口或第三只器件时不按纯串联处理。原生快照可用 `--masters` 提供本工艺的 NMOS、PMOS、C、R 映射，端子分别为 D/G/S/B 和 PLUS/MINUS。先确认实际级反相，再用 [`miller_zero`](../skills/paper-to-virtuoso/scripts/first_order_budget.py) 和本工况下被跨接管的跨导估计零点。配对 CDF 值相同才合并标注，手改后要重新读回。
 
 输出 `groups` 是按电气功能配对的实例，`columns` 从左到右，每条主支路从输入管列到上一级负载，`nets` 给出追线的中间节点。该例的第二列为 `MNINP → MNQ_N → MPQ_N`，对应 `INP → XP → OUTN`。中心列是尾管。工具只给出组织关系，落图仍需实际 symbol 锚点、文字尺寸和布线空间。
 
@@ -205,7 +261,7 @@ python skills/paper-to-virtuoso/scripts/audit_schematic_geometry.py --snapshot b
 
 ### 把核心和真实父级放在同一页
 
-[五管例子](../examples/smic18-mos-stages/README.md)完成原生建库后，可以为工程师生成本地读图页。下例从仓库根目录运行。生成 `capture.il` 的位置须在 Virtuoso 主机上可见，路径应与生成时一致。
+[五管例子](../examples/smic18-mos-stages/README.md)完成原生建库后，可以为工程师生成本地读图页。下例从仓库根目录运行。默认本地与 CAD 主机共用同一路径。跨主机加 `--cad-dir /absolute/fresh/folder`，先在 CAD 主机建该空目录并加载本地生成的 `capture.il`，再将导出的 JSON、PNG 和 READY 复制回含 target.json 的本地 `--out` 目录。
 
 ```sh
 tool=skills/paper-to-virtuoso/scripts/review_views.py
@@ -417,7 +473,9 @@ python skills/paper-to-virtuoso/scripts/audit_electrical.py --before work/afe/be
 python skills/paper-to-virtuoso/scripts/compare_netlists.py --before work/afe/before.scs --after work/afe/after.scs
 ```
 
-成功输出 `PROVIDED_NATIVE_NETLIST_TEXT_EQUIVALENT`。同时识别 Spectre 的 `subckt` 和 SPICE 的 `.subckt`，按实际所属子电路比较器件，保留端序、模型加载、语言指令和 SPICE 控制块中的执行次序。参数排列不同仍会作为文本差异显示。差异返回 `1`，子电路未闭合等输入错误返回 `2`。模型与 include 文件本身仍按运行的依赖记录核对。
+`BYTE_IDENTICAL` 表示两份文件字节相同。`SUPPORTED_STATEMENTS_EQUIVALENT` 表示在支持的语法范围内语句等价。工具保留子电路作用域、端序、语言切换、参数和模型声明顺序。只在同一段内重排简单 Spectre 实例。形如 `net23` 的局部网至少需两个实例的端子位置相符，若在端口、全局声明、保存表达式等处出现就保留原名。外部探针依赖网名时加 `--strict-names`。
+
+差异返回 `1`，不完整或不支持的条件块等返回 `2`。工具不展开模型或 include，行为一致性须单独复测。支持引号外的 `//` 行尾注释和显式 SPICE 模式下空白后的 `$`、`;` 注释。
 
 若本次明确重命名了 cell，创建经审阅的 `work/afe/cell-map.json`：
 

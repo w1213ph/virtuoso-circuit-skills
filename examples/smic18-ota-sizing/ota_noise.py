@@ -12,8 +12,8 @@ from ota import candidates, config_for_site
 from ota_measure import LIMITS, deck, measure, samples
 from ota_native import audit
 from ota_views import TB
-from bias_sim import STATES, analysis
-from spectre_run import read_json, save_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import analysis, read_json, save_json, sha256
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "skills/paper-to-virtuoso/scripts"))

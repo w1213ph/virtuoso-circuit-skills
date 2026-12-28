@@ -10,8 +10,8 @@ from ota_native import hierarchy
 from ota_robust import load_design
 from ota_trim import BANKS, GEOMETRY, applied, physical_bank
 from ota_trim_views import EXTRA_MOS, bit_gain
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"skills/paper-to-virtuoso/scripts"))
 from trim_calibration import held_measurements, select_codes

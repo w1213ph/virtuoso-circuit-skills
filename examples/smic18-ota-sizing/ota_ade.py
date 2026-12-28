@@ -2,19 +2,27 @@
 import math
 import re
 from pathlib import Path
-import sqlite3
-from contextlib import closing
 import xml.etree.ElementTree as ET
 
-from bias_ade import matches_options, options
-from maestro import device_lines, history_tests
-from schematic import q
-from spectre_run import execute, sha256
 from ota_measure import MODES, NODES, OP_SAVES, performance
+from ade_history import (check_design_variables, check_saved_outputs, device_lines, evaluated_outputs, history_tests,
+                         matches_options, options)
+from native_drawing import q
+from spectre_backend import execute, sha256
 from ota_views import LIB, TB
 
 
 TRAN_OUTPUTS = {"DIFF_V":'(VT("/OUTP") - VT("/OUTN"))',"CM_V":'((VT("/OUTP") + VT("/OUTN")) / 2)'}
+
+
+# Maestro stores the evaluated expression with its own parentheses and numeric format.
+SAVED_OUTPUTS = {
+    "tran": TRAN_OUTPUTS,
+    "gain": {"DIFF_GAIN_DB": 'db20(((VF("/OUTP") - VF("/OUTN")) / (VF("/INP") - VF("/INN"))))'},
+    "dc": {"SUPPLY_UW": '(-1000000.0 * getData("VDD" ?result "dc") * getData("VSUP:p" ?result "dc"))'},
+    "dm": {"RETURN_DB": 'db20(getData("loopGain" ?result "stb"))'},
+    "cm": {"RETURN_DB": 'db20(getData("loopGain" ?result "stb"))'},
+}
 
 
 def settings(mode):
@@ -26,6 +34,8 @@ def settings(mode):
     freq = dict(start="1", stop="1G", dec="60", incrType="Logarithmic")
     if mode=="gain":
         return "ac", freq, {"DIFF_GAIN_DB":'db20((VF("/OUTP")-VF("/OUTN"))/(VF("/INP")-VF("/INN")))'}
+    if mode not in ("dm", "cm"):
+        raise ValueError("Unknown OTA mode: " + str(mode))
     freq["probe"] = "/PDM" if mode=="dm" else "/XDUT/PCM"
     return "stb", freq, {"RETURN_DB":'db20(getData("loopGain" ?result "stb"))'}
 
@@ -82,24 +92,16 @@ def launch(stage, site, states, input_levels=()):
 
 
 def check_transient_outputs(test):
-    observed = {}
-    for item in test.findall('.//field[@Type="defstruct"]'):
-        fields = {f.get("Name"):f.text for f in item.findall("field")}
-        label = (fields.get("name") or "").strip('"')
-        if label in TRAN_OUTPUTS:
-            if label in observed:
-                raise ValueError("Repeated saved Maestro output "+label)
-            observed[label] = fields.get("expression")
-    if observed!=TRAN_OUTPUTS:
-        raise ValueError("Incorrect saved differential or common-mode expression in "+test.get("Name",""))
+    check_saved_outputs(test, TRAN_OUTPUTS)
 
 
-def review(stage, site, states, direct, input_levels=(), transient_measure=None):
+def review(stage, site, states, direct, input_levels=(), transient_measure=None, *, recorded_stage=None):
     matrix = list(test_groups(states,input_levels))
     names = [name for _key,_state,_icm,tests in matrix for name,_variables in tests.values()]
-    transients = {tests["tran"][0] for _key,_state,_icm,tests in matrix}
+    expected = {name:SAVED_OUTPUTS[mode] for _,_,_,tests in matrix for mode,(name,_) in tests.items()}
     history, jobs = history_tests(stage,names,LIB,TB)
     evidence = stage/"maestro-evidence"
+    recorded = (recorded_stage or stage)/"maestro-evidence"
     readback = (evidence/"maestro-readback.txt").read_text(encoding="utf-8")
     native = (stage/TB/"netlist").read_text(encoding="utf-8")
     view = stage/LIB/TB/"maestro"
@@ -108,14 +110,9 @@ def review(stage, site, states, direct, input_levels=(), transient_measure=None)
         if sorted(t.get("Name") for t in saved_tests)!=sorted(names):
             raise ValueError("Incomplete saved Maestro test matrix")
         for test in saved_tests:
-            if test.get("Name") in transients:
-                check_transient_outputs(test)
+            check_saved_outputs(test,expected[test.get("Name")])
     # A history is complete only if its configured outputs were actually evaluated.
-    query = """SELECT t.name,r.name,v.value,v.errorID,r.expression FROM result r JOIN test t USING(testID)
-               JOIN resultValue v USING(resultID)"""
-    rdb = view/"results/maestro"/(history+".rdb")
-    with closing(sqlite3.connect(rdb.resolve().as_uri()+"?mode=ro", uri=True)) as db:
-        plotted = {(test,name):(value,error,expr) for test,name,value,error,expr in db.execute(query)}
+    plotted = evaluated_outputs(view/"results/maestro"/(history+".rdb"))
     records = {}
     for key,state,icm,tests in matrix:
         corner,temp,supply = state
@@ -125,21 +122,16 @@ def review(stage, site, states, direct, input_levels=(), transient_measure=None)
             p = job/"netlist/input.scs"
             native_deck = p.read_text(encoding="utf-8")
             flat = re.sub(r"\\\r?\n\s*", " ",native_deck)
-            if device_lines(native_deck)!=device_lines(native):
+            if not device_lines(native) or device_lines(native_deck)!=device_lines(native):
                 raise ValueError("ADE circuit differs from native SI for "+name)
-            # The PDK declares local subcircuit parameters as well as the two testbench parameters.
-            design_vars = [s for s in flat.splitlines() if s.startswith("parameters ") and "VDDVAL=" in s]
-            if len(design_vars)!=1:
-                raise ValueError("Missing ADE bench variables: "+name)
-            matches_options(options(design_vars[0],"parameters"),variables)
+            check_design_variables(flat, variables)
             matches_options(options(flat,"simulatorOptions options"),dict(temp=str(temp),reltol="1e-5",vabstol="1e-7",iabstol="1e-13"))
             ana,_,outputs = settings(mode)
             solver_opts = dict(re.findall(r"(\w+)=([^\s]+)",MODES[mode][0]))
-            if solver_opts:
-                matches_options(options(flat,ana+" "+ana),solver_opts)
+            matches_options(options(flat,ana+" "+ana),solver_opts)
             includes = re.findall(r'(?m)^\s*include\s+"([^"]+)"(?:\s+section=(\w+))?[ \t]*$',flat)
             saves = evidence/(mode+".scs")
-            if includes != [(site["model_file"],c) for c in (corner,"res_"+corner,"mim_"+corner)]+[(str(saves),"")]:
+            if includes != [(site["model_file"],c) for c in (corner,"res_"+corner,"mim_"+corner)]+[(str(recorded/saves.name),"")]:
                 raise ValueError("Incorrect ADE MOS, resistor, MIM or signal include in "+name)
             if saves.read_text(encoding="utf-8")!=save_file(mode) or not any(t.startswith(name+" ") and
                     all('"'+c+'"' in t for c in (corner,"res_"+corner,"mim_"+corner)) for t in readback.splitlines()):
@@ -148,8 +140,8 @@ def review(stage, site, states, direct, input_levels=(), transient_measure=None)
                 value,error,expr = plotted.get((name,out),(None,"missing",None))
                 if error is not None or value is None or (mode!="dc" and value!="wave"):
                     raise ValueError("Unevaluated ADE output "+name+"/"+out+": "+str((value,error)))
-                if mode=="tran" and expr!=TRAN_OUTPUTS[out]:
-                    raise ValueError("The Maestro history evaluated a different voltage expression for "+name+"/"+out)
+                if expr!=SAVED_OUTPUTS[mode][out]:
+                    raise ValueError("The Maestro history evaluated a different expression for "+name+"/"+out)
                 if mode=="dc" and not math.isclose(float(value), direct[corner]["power_uW"], rel_tol=.002):
                     raise ValueError("Displayed ADE power differs from the measured supply power")
             log = (job/"psf/spectre.out").read_text(encoding="utf-8", errors="replace")

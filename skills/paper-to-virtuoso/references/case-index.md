@@ -9,6 +9,7 @@
 | 电路 | 工艺与工程形式 | 案例首页 |
 |---|---|---|
 | 跨工艺 ADC 偏置 | SKY130 / GF180，Xschem 与 ngspice | [跨工艺偏置](../../../examples/cross-pdk-current-mirror/README.md) |
+| 施密特触发器 | SKY130 / GF180，反相器与关闭反馈对照 | [迟滞、延迟及双向保持](../../../examples/cross-pdk-schmitt/README.md) |
 | ADC 偏置电流镜 | SKY130，Xschem 与 ngspice | [SKY130 电流镜](../../../examples/sky130-current-mirror/README.md) |
 | ADC 偏置电流镜 | SMIC18，Virtuoso 与 Maestro | [SMIC18 偏置电流镜](../../../examples/smic18-bias-mirror/README.md) |
 | 自启动、温度跟踪与多路偏置 | SMIC18，Virtuoso 与 Spectre | [从 10 µA 需求到故障对照](../../../examples/smic18-mos-stages/BIAS.md) |

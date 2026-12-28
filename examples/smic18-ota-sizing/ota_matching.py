@@ -12,9 +12,9 @@ from ota_native import audit, build, hierarchy
 from ota_range import replace_fixture_field
 from ota_robust import check_fullscale_bench, dynamic, load_design
 from ota_views import CMFB, INPUT
-from audit_native import spice_number
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from native_si import spice_number
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 PAIRS = {"input_pair":(INPUT,("MINP","MINN")), "cm_tails":(CMFB,("MCTP","MCTN")),

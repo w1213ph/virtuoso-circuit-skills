@@ -216,7 +216,12 @@ def experiment(si, codes=None, period=20, supply=1.2, ref=1., dt=20, sine=False,
     stop = format(2+period*len(codes)-.08, ".12g" if ramp or sine or len(codes) >= 500 else "g")
     extra = ""
     if noise is not None:
-        from spectre_run import transient_noise
+        import sys
+        from pathlib import Path
+        scripts = str(Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts")
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        from spectre_backend import transient_noise
         extra = " "+transient_noise(*noise)
     return body+"\n"+"\n".join([
         f"opt options temp={temperature:g} reltol=5e-4 vabstol=1e-6 iabstol=1e-12",

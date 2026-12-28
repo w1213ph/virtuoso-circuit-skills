@@ -36,8 +36,10 @@ STATIC_TRANSFER_METRICS = {
 
 
 def validate_noise(spec, unit):
-    if not isinstance(spec, dict) or set(spec) != {"method", "file", "axis", "density", "density_unit", "band_Hz"}:
+    if not isinstance(spec, dict) or set(spec)-{"interpolation"} != {"method", "file", "axis", "density", "density_unit", "band_Hz"}:
         raise ValueError("Specify method, file, axis, density, density_unit and band_Hz for raw replay")
+    if spec.get("interpolation","linear") not in ("linear","log-log"):
+        raise ValueError("Choose linear or log-log interpolation of noise power")
     if spec["method"] != "band_noise_rms" or unit not in NOISE_RMS_UNITS:
         raise ValueError("band_noise_rms requires a voltage RMS output unit")
     suffix = NOISE_DENSITIES.get(spec["density_unit"]) if isinstance(spec["density_unit"], str) else None
@@ -242,67 +244,11 @@ def loop_phase_margin(path, spec, _unit):
     """Measure a single descending 0 dB crossing in a sampled return ratio."""
     axis = "frequency_Hz"
     columns = (axis, spec["real"], spec["imag"])
-    sign = spec["return_sign"]
-    frequencies, log_frequencies, gains, phases = [], [], [], []
-    max_spacing = 0.0
-    ambiguous_phase = False
-    for row in measurement_rows(path, columns):
-        frequency, real, imag = (numeric_sample(row, column) for column in columns)
-        if frequency <= 0 or (frequencies and frequency <= frequencies[-1]):
-            raise ValueError("Return-ratio frequencies must be positive and strictly increasing")
-        magnitude = math.hypot(real, imag)
-        if not math.isfinite(magnitude) or magnitude == 0:
-            raise ValueError(f"Return-ratio phase is undefined at {frequency:g} Hz")
-        log_frequency = math.log10(frequency)
-        phase = math.degrees(math.atan2(sign * imag, sign * real))
-        if phases:
-            max_spacing = max(max_spacing, log_frequency - log_frequencies[-1])
-            phase += 360 * round((phases[-1] - phase) / 360)
-            ambiguous_phase |= math.isclose(abs(phase - phases[-1]), 180, abs_tol=1e-8, rel_tol=0)
-        frequencies.append(frequency)
-        log_frequencies.append(log_frequency)
-        gains.append(20 * math.log10(magnitude))
-        phases.append(phase)
-
-    low, high = spec["range_Hz"]
-    if (len(frequencies) < 2 or not math.isclose(frequencies[0], low, rel_tol=1e-6)
-            or not math.isclose(frequencies[-1], high, rel_tol=1e-6)):
-        raise ValueError(f"Return-ratio sweep must cover {low:g} to {high:g} Hz")
-    if max_spacing > spec["max_step_decades"] * (1 + 1e-6):
-        raise ValueError(f"Return-ratio frequency spacing is too large ({max_spacing:.6g} decades)")
-
-    crossings, contacts = [], []
-    for index, (left, right) in enumerate(zip(gains, gains[1:])):
-        if right == 0:
-            after = gains[index + 2] if index + 2 < len(gains) else 0
-            if left * after >= 0:
-                contacts.append(frequencies[index + 1])
-                continue
-            fraction = 1.0
-        elif left == 0 or (left > 0) == (right > 0):
-            continue
-        else:
-            fraction = left / (left - right)
-        frequency = (frequencies[index + 1] if fraction == 1.0 else
-                     10 ** (log_frequencies[index] + fraction * (log_frequencies[index + 1] - log_frequencies[index])))
-        phase = phases[index] + fraction * (phases[index + 1] - phases[index])
-        crossings.append({"frequency_Hz": frequency, "phase_deg": phase, "phase_margin_deg": 180 + phase,
-                          "direction": "down" if left > 0 else "up"})
-
-    problems = []
-    if abs(phases[0]) >= 90:
-        problems.append("Low-frequency phase is inconsistent with the declared probe sign")
-    if ambiguous_phase:
-        problems.append("A 180-degree phase jump between samples makes phase unwrapping ambiguous")
-    if not (gains[0] > 0 > gains[-1]):
-        problems.append("The sweep must start above unity gain and end below it")
-    if len(crossings) != 1 or crossings[0]["direction"] != "down" or contacts:
-        problems.append("Expected exactly one descending 0 dB crossing without a tangency or plateau")
-    detail = {"range_Hz": [frequencies[0], frequencies[-1]], "samples": len(frequencies),
-              "max_step_decades": max_spacing, "return_sign": sign, "low_frequency_gain_dB": gains[0],
-              "low_frequency_phase_deg": phases[0], "high_frequency_gain_dB": gains[-1],
-              "crossings": crossings, "unity_contacts_Hz": contacts, "problems": problems}
-    return (None if problems else crossings[0]["phase_margin_deg"]), detail
+    from transfer_measure import sampled_loop
+    rows = [tuple(numeric_sample(row,column) for column in columns)
+            for row in measurement_rows(path, columns)]
+    return sampled_loop(rows, sign=spec["return_sign"], expected_range=spec["range_Hz"],
+                        max_step_decades=spec["max_step_decades"])
 
 
 def complete_grid(path, axes, columns):
@@ -513,8 +459,22 @@ def terminal_voltage_margin(path, spec, unit):
                     "window_s": [start, stop]}
 
 
+def power_law_band(f0, p0, f1, p1, left, right):
+    """Integrate piecewise power-law PSD, including a clipped 1/f interval."""
+    if min(f0,p0,p1)<=0:
+        raise ValueError("Log-log interpolation needs positive frequencies and powers")
+    slope = (math.log(p1)-math.log(p0))/math.log1p((f1-f0)/f0)
+    width = math.log1p((right-left)/left)
+    at_left = math.exp(math.log(p0)+slope*math.log1p((left-f0)/f0))
+    area = width if slope == -1 else math.expm1((slope+1)*width)/(slope+1)
+    return left*at_left*area
+
+
 def band_noise_rms(path, spec, unit):
-    """Integrate a one-sided voltage PSD, linear in power versus Hz between samples."""
+    """Integrate one-sided PSD. Preserve declared linear-power archive arithmetic."""
+    validate_noise(spec,unit)
+    mode = spec.get("interpolation","linear")
+    alternate = []
     low, high = spec["band_Hz"]
     square = spec["density_unit"] == "V/sqrt(Hz)"
     first = previous = None
@@ -544,15 +504,25 @@ def band_noise_rms(path, spec, unit):
                     left_power = p0 + (power - p0) * ((left - f0) / (frequency - f0))
                     right_power = p0 + (power - p0) * ((right - f0) / (frequency - f0))
                     intervals.append((0.5 * left_power + 0.5 * right_power) * (right - left))
+                    if mode=="log-log" or min(f0,p0,power)>0:
+                        alternate.append(power_law_band(f0,p0,frequency,power,left,right))
             previous = frequency, power
             points += 1
     if points < 2 or first > low or previous[0] < high:
         raise ValueError("The measured spectrum does not cover both limits. Extend the sweep or change the specified band.")
-    value = math.sqrt(math.fsum(intervals)) * NOISE_RMS_UNITS[unit]
+    value = math.sqrt(math.fsum(alternate if mode=="log-log" else intervals)) * NOISE_RMS_UNITS[unit]
     if not math.isfinite(value):
         raise ValueError("Integrated noise exceeds the representable numeric range")
-    return value, {"method": spec["method"], "file": spec["file"], "density": spec["density"],
-                   "band_Hz": [low, high], "spectrum_points": points, "integrated_intervals": len(intervals)}
+    detail = {"method": spec["method"], "file": spec["file"], "density": spec["density"],
+              "band_Hz": [low, high], "spectrum_points": points, "integrated_intervals": len(intervals)}
+    if "interpolation" in spec:
+        detail["interpolation"] = mode
+    if len(alternate)==len(intervals):
+        other = math.sqrt(math.fsum(intervals if mode=="log-log" else alternate))*NOISE_RMS_UNITS[unit]
+        if not math.isclose(value,other,rel_tol=.01):
+            detail.update(alternate_rms=other, interpolation=mode,
+                          warning="RMS differs by over 1% between linear and log-log PSD. Refine the sweep.")
+    return value, detail
 
 
 def text_present(value):

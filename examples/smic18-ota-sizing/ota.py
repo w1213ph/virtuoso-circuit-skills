@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent/n) for n in ("smic18-bias-mirror","dynamic-comparator","sky130-current-mirror")]
-from bias import config_for_site
-from spectre_run import read_json, save_json, sha256
+sys.path.insert(0, str(HERE.parents[1] / "skills/paper-to-virtuoso/scripts"))
+from cadence_site import config_for_site
+from spectre_backend import read_json, save_json, sha256
 import ota_ade
 from ota_measure import LIMITS, measure
 from ota_native import audit, build
@@ -34,7 +34,12 @@ def main():
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--devices", type=Path, help="Reuse a complete characterize.py output, independently verified before sizing")
+    parser.add_argument("--recorded-out", type=Path,
+                        help="Verify a moved archive against the exact original absolute --out in ADE includes")
     args = parser.parse_args()
+    if args.recorded_out is not None and (args.action != "verify" or not args.recorded_out.is_absolute()
+                                         or ".." in args.recorded_out.parts):
+        parser.error("--recorded-out requires verify and an absolute original path without '..'")
     fresh = args.action=="run"
     root = args.out.expanduser().resolve()
     site = config_for_site(args.config.expanduser().resolve())
@@ -73,7 +78,9 @@ def main():
         stage = root/winner/"oa"
         if fresh:
             ota_ade.launch(stage,site,device["STATES"])
-        report["maestro"] = ota_ade.review(stage,site,device["STATES"],results[winner]["corners"])
+        recorded = args.recorded_out/winner/"oa" if args.recorded_out else None
+        report["maestro"] = ota_ade.review(stage,site,device["STATES"],results[winner]["corners"],
+                                           recorded_stage=recorded)
     if fresh:
         save_json(root/"summary.json",report)
         if winner:

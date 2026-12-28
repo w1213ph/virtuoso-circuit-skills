@@ -5,6 +5,55 @@ from math import isfinite
 from symbol_spacing import box_distance, grid_point
 
 
+def stagger_tap(wires, junction, bend, shift, *, fixed, obstacles=()):
+    """Convert an explicit four-arm junction into two tees, keeping the far pin fixed.
+
+    Use on draft two-point segments. Select a branch ending at a free corner,
+    shift it along the trunk, and extend its perpendicular leg. Supply all pin
+    and label anchors and any keep-out rectangles. Recheck against native SI.
+    """
+    def point(p):
+        if len(p)!=2 or not all(isfinite(x) for x in p):
+            raise ValueError("Expected a finite XY point")
+        return tuple(p)
+    j,b=point(junction),point(bend)
+    if not isfinite(shift) or not shift or (j[0]==b[0])==(j[1]==b[1]):
+        raise ValueError("Select a straight arm and a nonzero perpendicular shift")
+    along=int(j[0]==b[0])
+    across=1-along
+    adj=defaultdict(list)
+    for i,wire in enumerate(wires):
+        a,z=map(point,wire)
+        if (a[0]==z[0])==(a[1]==z[1]):
+            raise ValueError("Use nonzero Manhattan segments")
+        adj[a].append((i,z))
+        adj[z].append((i,a))
+    if (len(adj[j])!=4 or len(adj[b])!=2 or b not in [p for _,p in adj[j]]
+            or len({(p[0]>j[0],p[0]<j[0],p[1]>j[1]) for _,p in adj[j]})!=4):
+        raise ValueError("Expected a split four-arm junction and a free bend")
+    leg,end=next((i,p) for i,p in adj[b] if p!=j)
+    trunk,limit=next((i,p) for i,p in adj[j] if (p[across]-j[across])*shift>0)
+    if (end[along]!=b[along] or abs(shift)>=abs(limit[across]-j[across])
+            or (end[across]-j[across])*shift>0 and abs(shift)>=abs(end[across]-j[across])):
+        raise ValueError("Would collapse a segment or pass a tap")
+    def move(p):
+        q=list(p)
+        q[across]+=shift
+        return q
+    def touches(a,z):
+        return all(max(min(u,v),min(x,y))<=min(max(u,v),max(x,y))
+                   for u,v,x,y in zip(j,move(b),a,z))
+    local={i for i,_ in adj[j]} | {leg}
+    if (any(touches(p,p) for p in map(point,fixed))
+            or any(touches(point(a),point(z)) for a,z in obstacles)
+            or any(touches(*wire) for i,wire in enumerate(wires) if i not in local)):
+        raise ValueError("Tap movement blocked by a fixed anchor, shape or wire")
+    arm=next(i for i,p in adj[j] if p==b)
+    result=[[move(p) if (i in (arm,trunk) and tuple(p)==j or i in (arm,leg) and tuple(p)==b)
+             else list(p) for p in wire] for i,wire in enumerate(wires)]
+    return result+[[list(j),move(j)]]
+
+
 def series_order(stages, first_net, last_net=None):
     """Trace an input/output chain. A named sink selects one path even at fanout."""
     if last_net is not None:
@@ -116,6 +165,31 @@ def facing_origin(anchor, side, target, gap):
     if vector is None:
         raise ValueError("Pins must face each other")
     return tuple(a+gap*d-b for a, b, d in zip(anchor, target["xy"], vector))
+
+
+def ordered_pins(terminals, slots, approaches, side):
+    """Assign a new symbol's pins by their actual parent net approach order.
+
+    terminals maps pin names to nets. approaches maps those nets to the last
+    bend or far pin in parent coordinates. All slots are on one unrotated edge.
+    Keep terminal identities and polarity. Do not reorder an installed symbol.
+    """
+    if side not in ("left", "right", "up", "down"):
+        raise ValueError("Select one symbol edge")
+    normal = int(side in ("up", "down"))
+    along = 1-normal
+    if (not terminals or len(slots) != len(terminals)
+            or len(set(terminals.values())) != len(terminals)
+            or set(terminals.values()) != set(approaches) or not all(approaches)):
+        raise ValueError("Each terminal needs its own approaching net and slot")
+    for points in (slots, approaches.values()):
+        if (any(len(p) != 2 or not all(map(isfinite, p)) for p in points)
+                or len({p[along] for p in points}) != len(terminals)):
+            raise ValueError("Resolve ambiguous tracks before assigning pins")
+    if len({p[normal] for p in slots}) != 1:
+        raise ValueError("Expected slots on a single edge")
+    names = sorted(terminals, key=lambda pin: approaches[terminals[pin]][along])
+    return dict(zip(names, sorted(slots, key=lambda p: p[along])))
 
 
 def facing_bank(first, second, side):
@@ -272,3 +346,38 @@ def straight_routes(data, segments, issues, gap):
                        at=[[p/dbu for p in xy] for xy in (a, b)],
                        shapes=sorted({idx for idx, _, _, _ in edges}), label_shapes=keep,
                        segments=len(edges), length_dbu=length, direct_dbu=direct, saved_dbu=length-direct)
+
+
+def bulk_lead(gate, bulk, bbox, *, grid, clearance, return_to=None):
+    """Exit away from the gate before folding around the displayed parameters.
+
+    Use saved pin coordinates, including orientation, and the native instance
+    bounds. With no return point, put the rail label at the returned endpoint.
+    For a local body tie give the existing rail tap on the source/drain axis.
+    This proposes points only. Check nearby wires and labels in the parent.
+    """
+    from math import ceil
+    lo,hi = bbox
+    points = [gate,bulk,lo,hi] + ([] if return_to is None else [return_to])
+    if (not all(len(p)==2 and all(isfinite(x) for x in p) for p in points)
+            or not all(isfinite(x) and x>0 for x in (grid,clearance))
+            or any(lo[i]>=hi[i] or not lo[i]<=p[i]<=hi[i] for p in (gate,bulk) for i in (0,1))):
+        raise ValueError("Expected saved pins inside a finite box and a positive routing grid")
+    if (gate[0]==bulk[0])==(gate[1]==bulk[1]):
+        raise ValueError("Expected opposite gate and body along one axis")
+    if any(abs(x/grid-round(x/grid)) > 1e-7 for p in ([bulk] if return_to is None else [bulk,return_to]) for x in p):
+        raise ValueError("The body and rail tap must lie on the routing grid")
+    axis = int(gate[0]==bulk[0])
+    sign = 1 if bulk[axis]>gate[axis] else -1
+    start = list(bulk)
+    bend = start.copy()
+    edge = (hi if sign>0 else lo)[axis]
+    bend[axis] = sign*ceil((sign*edge+clearance)/grid)*grid
+    if return_to is None:
+        return [start,bend]
+    side = 1-axis
+    if (return_to[axis]!=bulk[axis] or lo[side]<=return_to[side]<=hi[side]):
+        raise ValueError("Return to the same column or row beyond the device")
+    corner = bend.copy()
+    corner[side] = return_to[side]
+    return [start,bend,corner,list(return_to)]

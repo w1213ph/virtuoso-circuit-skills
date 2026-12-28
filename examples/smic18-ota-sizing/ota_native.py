@@ -1,12 +1,19 @@
 """Build in a new OA library, inspect the saved terminal maps and export the native Spectre netlists."""
 import math
 import re
-from collections import Counter
+import sys
+from functools import wraps
 from itertools import product
+from pathlib import Path
 
-from audit_native import outward_leads, spice_number
-from schematic import q
-from spectre_run import execute, read_json
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from native_drawing import q
+from native_si import (by_name, cards, cdf_value, exported, hierarchy, netlist as _netlist,
+                       outward_leads, saved_values, spice_number)
+from smic18_devices import resistor_strip
+from spectre_backend import execute, read_json
 from ota_views import BIAS, CMFB, CORE, INPUT, OUTPUT, PROBED, TB, LIB, interfaces, sources
 
 
@@ -37,15 +44,11 @@ def build_without_symbol_artwork(source):
     return "".join(lines)
 
 
+# Keep the three-argument OTA call and let source-based runners inspect the
+# standalone implementation with an explicit library.
+@wraps(_netlist)
 def netlist(folder, site, cell, library=LIB):
-    target = folder / cell
-    target.mkdir()
-    (target / ".cdsinit").write_text("; Isolated SI export\n", encoding="utf-8")
-    (target / "si.env").write_text(
-        f'simLibName="{library}"\nsimCellName="{cell}"\nsimViewName="schematic"\nsimSimulator="spectre"\n'
-        'simNotIncremental=nil\nsimReNetlistAll=t\nsimViewList=list("spectre" "veriloga" "schematic")\n'
-        'simStopList=list("spectre" "veriloga")\nsimNetlistHier=t\n', encoding="utf-8")
-    execute([site["si"], "-batch", "-cdslib", folder / "cds.lib", "-command", "nl"], target, "si.stdout", 180)
+    return _netlist(folder, site, cell, library)
 
 
 def build(folder, site, sizes):
@@ -71,6 +74,8 @@ def views(folder, site, sizes):
         # Match a known historical presentation, including its parent wire locations.
         recorded_structure = build_without_symbol_artwork(recorded)
         revisions = ("legacy_passive_notes", "legacy_output_vss", "legacy_parent_layout", "legacy_sheet_layout")
+        if "Check paired values" not in recorded_structure:
+            revisions += ("legacy_measurement_notes",)
         if "source_trim" in sizes or sizes.get("fullscale_bench"):
             revisions += ("legacy_control_layout",)
         for flags in product((False, True), repeat=len(revisions)):
@@ -94,20 +99,20 @@ def views(folder, site, sizes):
             raise ValueError("Missing clean Check & Save for " + cell)
         data = read_json(folder / (cell + "-schematic.json"))
         interface = pin_maps.get(cell, {})
-        if {p["name"]:p["direction"] for p in data["ports"]} != {n:t[0] for n,t in interface.items()}:
+        if {p["name"]:p["direction"] for p in by_name(data["ports"]).values()} != {n:t[0] for n,t in interface.items()}:
             raise ValueError("Unexpected native ports in " + cell)
         if interface:
             symbol = read_json(folder / (cell + "-symbol.json"))
-            if {p["name"]:(p["direction"],p["xy"]) for p in symbol["ports"]} != {
+            if {p["name"]:(p["direction"],p["xy"]) for p in by_name(symbol["ports"]).values()} != {
                 n:(t[0],list(t[1])) for n,t in interface.items()
             }:
                 raise ValueError("Unexpected symbol anchors or directions in " + cell)
-        actual = {i["name"]:i for i in data["instances"] if i["lib"] != "basic"}
+        actual = by_name([i for i in data["instances"] if i["lib"] != "basic"])
         if actual.keys() != instances.keys():
             raise ValueError("Unexpected instance list in " + cell)
         for name, spec in instances.items():
             i = actual[name]
-            terms = {t["name"]:t["net"] for t in i["terms"]}
+            terms = {t["name"]:t["net"] for t in by_name(i["terms"]).values()}
             if (i["lib"],i["cell"],i["xy"],i["orient"],terms) != (
                 spec["lib"],spec["cell"],list(spec["xy"]),spec["orient"],spec["terms"]
             ):
@@ -116,87 +121,6 @@ def views(folder, site, sizes):
                 outward_leads(data["shapes"], i, {n:t[2] for n,t in pin_maps[spec["cell"]].items()})
         measured[cell] = actual
     return measured
-
-
-def exported(folder, cell):
-    target = folder / cell
-    if not re.search(r"(?m)^End netlisting ", (target / "si.stdout").read_text(encoding="utf-8", errors="replace")):
-        raise ValueError("SI did not complete for " + cell)
-    text = (target / "netlist").read_text(encoding="utf-8")
-    return re.sub(r"\\\r?\n\s*", " ", text)
-
-
-def cards(body):
-    result = {}
-    for line in body.splitlines():
-        if not line.strip() or line.lstrip().startswith(("//", "parameters ")):
-            continue
-        match = re.fullmatch(r"\s*(\w+)\s+\(([^)\n]*)\)\s+(\w+)\s*(.*?)\s*", line)
-        if not match or match[1] in result:
-            raise ValueError("Unexpected or duplicated native instance: " + line)
-        pairs = dict(re.findall(r"(\w+)=(\(?[^\s)]+\)?)", match[4]))
-        result[match[1]] = (match[2].split(), match[3], pairs)
-    return result
-
-
-def hierarchy(text):
-    defs = {}
-    pattern = re.compile(r"(?ms)^subckt (\w+) ([^\n]+)\n(.*?)^ends \1[ \t]*$")
-    for m in pattern.finditer(text):
-        if m[1] in defs:
-            raise ValueError("Duplicated subcircuit " + m[1])
-        defs[m[1]] = (m[2].split(), cards(m[3]))
-    return defs, cards(pattern.sub("", text))
-
-
-def cdf_value(props, key):
-    token = str(props[key])
-    for suffix, multiplier in (("k", 1e3), ("K", 1e3), ("M", 1e6), ("f", 1e-15)):
-        if token.endswith(suffix):
-            return float(token[:-1]) * multiplier
-    return spice_number(token)
-
-
-def resistor_strip(defs, master, params, spec, props):
-    device = spec["cell"]
-    order, resistors = defs[master]
-    if set(order) != {"PLUS","MINUS"} or spice_number(params["m"]) != 1:
-        raise ValueError("Unexpected resistor wrapper")
-    length, width = [spice_number(params[k]) * 1e6 for k in ("segL","segW")]
-    target_width = spice_number(spec["parameters"]["segW"])*1e6
-    if not (math.isclose(length, cdf_value(props,"segL")*1e6)
-            and math.isclose(width, target_width)
-            and ("segW" not in props or math.isclose(width, cdf_value(props,"segW")*1e6))):
-        raise ValueError("Resistor strip geometry differs")
-    # Walk from one end to the other. Reject parallel, disconnected and extra segments.
-    edges = []
-    for pair, model, p in resistors.values():
-        if model != device or p != {"m":"1","l":"segL","w":"segW"} or len(pair)!=2 or pair[0]==pair[1]:
-            raise ValueError("Unexpected process resistor model")
-        edges.append(pair)
-    count = spec["parameters"]["segments"]
-    degree = Counter(n for pair in edges for n in pair)
-    if (len(edges) != count or degree["PLUS"]!=1 or degree["MINUS"]!=1
-            or any(d!=2 for n,d in degree.items() if n not in order)):
-        raise ValueError("Unexpected series resistor structure")
-    node = "PLUS"
-    while True:
-        edge = next((e for e in edges if node in e), None)
-        if edge is None:
-            break
-        edges.remove(edge)
-        node = edge[1] if edge[0] == node else edge[0]
-    if edges or node != "MINUS":
-        raise ValueError("Open resistor chain")
-    resistance = cdf_value(props, "r")
-    if not math.isfinite(resistance) or resistance <= 0:
-        raise ValueError("Invalid CDF resistance")
-    if spec["parameters"].get("calculatedParam") == "Resistance":
-        if not math.isclose(length, spice_number(spec["parameters"]["segL"])*1e6):
-            raise ValueError("Requested resistor length differs from the effective SI value")
-    elif not math.isclose(resistance, float(spec["parameters"]["r"]), rel_tol=.001):
-        raise ValueError("CDF resistance differs from the sizing target")
-    return order, dict(ohm=resistance, segments=count, segment_length_um=length, segment_width_um=width)
 
 
 def audit(folder, site, sizes):
@@ -230,7 +154,7 @@ def audit(folder, site, sizes):
         for name, (nets, master, params) in instances.items():
             spec = plans[name]
             terminals = {k:("0" if v=="gnd!" else v) for k,v in spec["terms"].items()}
-            props = {k:v for k, _, v in actual[cell][name]["props"]}
+            props = saved_values(actual[cell][name])
             device = spec["cell"]
             if device in ("n18", "p18", "n18_ckt", "p18_ckt"):
                 order = list("DGSB")

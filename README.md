@@ -32,6 +32,8 @@ Tighten the input noise limit to **40 µV RMS** and only two candidates pass. In
 
 [See the input pair](examples/smic18-ota-sizing/input-pair.png) · [Inspect the common-mode feedback](examples/smic18-ota-sizing/cmfb-detector.png) · [Check the symbol](examples/smic18-ota-sizing/ota-symbol.png)
 
+**Can the agent distinguish delay from hysteresis?** [Compare eight Schmitt trigger designs on SKY130 and GF180](examples/cross-pdk-schmitt/README.md). All four approaches passed the same checks. The designs differed in gate area and hold current.
+
 ## A schematic you can read and reuse
 
 The drawing follows the signal path. Matched devices line up, feedback stays visible and each block has a symbol that shows its function. In this [10 µA bias circuit](docs/VALIDATION.en.md#self-starting-bias), follow the startup path into a testbench that powers the circuit down and starts it again.

@@ -1,7 +1,7 @@
 """Double-balanced current steering. The same role order drives all three views."""
 import math
 
-from schematic import draw_wire, note
+from stage_views import draw_wire, note
 
 
 def switching_quad(stage, pitch, label):

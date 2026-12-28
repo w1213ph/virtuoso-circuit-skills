@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from measure_psf import scalar_sweep
-from schematic import HERE, TOPOLOGY
+from schematic import HERE, TOPOLOGY, SCRIPTS
 from spectre_run import read_json, run_spectre, save_json, sha256
 
 
@@ -97,7 +97,7 @@ def characterize(folder, config, models, version, source=None):
     deck, specs = probe_deck(config, models)
     identity = {
         "deck_sha256": hashlib.sha256(deck.encode("utf-8")).hexdigest(),
-        "extractor_sha256": sha256(Path(__file__)), "reader_sha256": sha256(HERE / "measure_psf.py"),
+        "extractor_sha256": sha256(Path(__file__)), "reader_sha256": sha256(SCRIPTS / "spectre_psf.py"),
         "spectre": str(config["spectre"]), "spectre_version": version,
         "pdk_library": config["pdk_library"], "pdk_revision": config.get("pdk_revision"),
     }

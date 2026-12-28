@@ -14,9 +14,16 @@ from liu_views import HERE, q, sources
 from first_order_budget import capacitive_tree
 from trim_calibration import paired_transfer
 from stage_audit import audit, cdf_value, check_view, dimension, exported, hierarchy, same, saved
-from ota_native import netlist
-from spectre_run import (execute, mismatch_analysis, mismatch_traces, noise_readback, read_json, reference_draw,
+from native_si import netlist
+from spectre_backend import (execute, mismatch_analysis, mismatch_traces, noise_readback, read_json, reference_draw,
                          run_analysis, run_spectre, save_json, sha256)
+
+
+# Archived SAR scripts import spectre_run and schematic after importing liu.
+# Expose those legacy names only when this is a full examples tree.
+_legacy = HERE.parent / "dynamic-comparator"
+if (_legacy / "spectre_run.py").is_file() and str(_legacy) not in sys.path:
+    sys.path.append(str(_legacy))
 
 
 def nominal_kind(master):

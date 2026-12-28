@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 from pathlib import Path
 
 
@@ -11,7 +11,31 @@ Plate = namedtuple("Plate", "name plus minus")
 MASTERS = {"n18": "NMOS", "n18_ckt": "NMOS", "p18": "PMOS", "p18_ckt": "PMOS"}
 
 
-def components(data, masters=None):
+def map_master(row, models):
+    """Translate library-specific terminal names before doing graph analysis.
+
+    A library/cell key takes precedence over a generic cell. Keep the original
+    role-to-terminal correspondence explicit even for source and drain.
+    """
+    master = row["lib"]+"/"+row["cell"]
+    spec = models.get(master,models.get(row["cell"],"mim2" if row["cell"]=="mim2" else None))
+    terms = {t["name"]:t["net"] for t in row["terms"]}
+    if len(terms)!=len(row["terms"]):
+        raise ValueError("Duplicate terminal on "+row["name"])
+    if isinstance(spec,str):
+        return spec,terms
+    if not isinstance(spec,dict) or spec.get("type") not in ("NMOS","PMOS","R","C","probe"):
+        raise ValueError("Unsupported master "+master)
+    mapping = spec.get("terminals")
+    roles = set("DGSB") if spec["type"] in ("NMOS","PMOS") else {"PLUS","MINUS"}
+    if (not isinstance(mapping,dict) or set(mapping)!=roles or len(terms)!=len(roles)
+            or not all(isinstance(v,str) and v for v in mapping.values())
+            or set(mapping.values())!=set(terms)):
+        raise ValueError("Supply a one-to-one terminal map for "+master)
+    return spec["type"],{k:terms[v] for k,v in mapping.items()}
+
+
+def _terminal_rows(data, masters):
     """Read a topology.json or a saved schematic snapshot. Never guess unrecognised masters."""
     if isinstance(data, dict) and "resistors" in data:
         raise ValueError("Use plan() to keep the series bias network")
@@ -31,30 +55,112 @@ def components(data, masters=None):
         for row in data["instances"]:
             if row["lib"] == "basic" and row["cell"] in ("ipin", "opin", "iopin"):
                 continue
-            if row["cell"] not in models and row["cell"] != "mim2":
-                raise ValueError("Unsupported master " + row["cell"])
-            terms = {t["name"]: t["net"] for t in row["terms"]}
-            if len(terms) != len(row["terms"]):
-                raise ValueError("Duplicate terminal on " + row["name"])
-            rows.append((row["name"], models.get(row["cell"], "mim2"), terms))
-    result = []
-    plate = None
+            kind,terms = map_master(row,models)
+            rows.append((row["name"],kind,terms))
     seen = set()
     for name, kind, terms in rows:
         if not isinstance(name, str) or not name.strip() or name in seen:
             raise ValueError("Invalid or duplicate instance name")
         seen.add(name)
+        yield name, kind, terms
+
+
+def _parts(data, masters=None):
+    result = []
+    plates = []
+    for name, kind, terms in _terminal_rows(data, masters):
         if kind == "mim2":
-            if (plate or not isinstance(terms, dict) or set(terms) != {"PLUS", "MINUS"}
+            if (not isinstance(terms, dict) or set(terms) != {"PLUS", "MINUS"}
                     or any(not isinstance(n, str) or not n.strip() for n in terms.values())):
                 raise ValueError("Expected one two-terminal MIM capacitor")
-            plate = Plate(name, terms["PLUS"], terms["MINUS"])
+            plates.append(Plate(name, terms["PLUS"], terms["MINUS"]))
             continue
         if (kind not in ("NMOS", "PMOS") or not isinstance(terms, dict) or set(terms) != set("DGSB")
                 or any(not isinstance(n, str) or not n.strip() for n in terms.values())):
             raise ValueError("Expected a connected four-terminal MOS at " + name)
         result.append(Device(name, kind, *(terms[k] for k in "DGSB")))
-    return result, plate
+    return result, plates
+
+
+def components(data, masters=None):
+    rows, plates = _parts(data, masters)
+    if len(plates) > 1:
+        raise ValueError("Expected one two-terminal MIM capacitor")
+    return rows, plates[0] if plates else None
+
+
+def _feedback_network(data, masters):
+    models = {**MASTERS, "mim2": "C", "rhrpo": "R"} if masters is None else masters
+    if not isinstance(data, dict):
+        raise ValueError("Supply a topology or a schematic snapshot")
+    pins = {p.get("net",p["name"]) if isinstance(p, dict) else p for p in data.get("ports", {})}
+    uses, edges, mos = defaultdict(int), defaultdict(list), []
+    for name, kind, terms in _terminal_rows(data, models):
+        kind = {"mim2": "C", "rhrpo": "R"}.get(kind, kind)
+        if kind not in ("PMOS", "NMOS", "C", "R", "probe"):
+            raise ValueError("Unknown device type on " + name)
+        active = kind in ("PMOS", "NMOS")
+        keys = set("DGSB") if active else {"PLUS", "MINUS"}
+        if (not isinstance(terms, dict) or set(terms) != keys
+                or any(not isinstance(net, str) or not net.strip() for net in terms.values())):
+            raise ValueError("Incomplete terminal mapping on " + name)
+        for net in terms.values():
+            uses[net] += 1
+        if active:
+            mos.append(Device(name,kind,*(terms[k] for k in "DGSB")))
+        elif kind != "probe":
+            a, b = terms["PLUS"], terms["MINUS"]
+            if a != b:
+                edges[a].append((b, kind, name))
+                edges[b].append((a, kind, name))
+    def paths(gate, drain):
+        for mid, kind, first in sorted(edges[gate]):
+            if mid == drain and kind == "C":
+                yield dict(capacitor=first, resistor=None, via=[first], nets=[gate, drain])
+            elif mid not in pins and uses[mid] == 2:
+                for end, other, second in edges[mid]:
+                    if end == drain and kind != other:
+                        c, r = (first, second) if kind == "C" else (second, first)
+                        yield dict(capacitor=c, resistor=r, via=[first, second], nets=[gate, mid, drain])
+    return sorted(mos), paths
+
+
+def miller_paths(data, masters=None):
+    """Direct G-to-D candidates. Check inversion before applying a zero model."""
+    mos, paths = _feedback_network(data, masters)
+    return [dict(device=m.name, gate=m.g, drain=m.d, **path)
+            for m in mos if len({m.g,m.d,m.s})==3 for path in paths(m.g,m.d)]
+
+
+def output_feedback(data, outputs, masters=None):
+    """List sensing gates and capacitor returns on one or two stacked MOS devices.
+
+    Do not infer a loop sign or Miller zero from a shared gate. Probe pins count
+    as connections, never as a series R or a transparent short.
+    """
+    if len(outputs)!=2 or len(set(outputs))!=2:
+        raise ValueError("Give two distinct output nets")
+    if masters is None:
+        masters = {**MASTERS,"mim2":"C","rhrpo":"R","iprobe":"probe"}
+    mos, paths = _feedback_network(data, masters)
+    result = {}
+    for output in outputs:
+        drivers = [m for m in mos if m.d==output]
+        if not drivers:
+            raise ValueError("No MOS drain at "+output)
+        returns = []
+        for top in drivers:
+            stacks = [[top]] + [[top,lower] for lower in mos
+                                if lower.kind==top.kind and lower.d==top.s and lower.s not in (top.s,output)]
+            for stack in stacks:
+                gate = stack[-1].g
+                if gate in (output,stack[-1].s,stack[-1].d):
+                    continue
+                for path in paths(gate,output):
+                    returns.append(dict(stack=[m.name for m in stack], gate=gate, **path))
+        result[output] = dict(sensing_gates=[m.name for m in mos if m.g==output],returns=returns)
+    a,b = ({p["gate"] for p in result[n]["returns"]} for n in outputs)
+    return dict(outputs=result, shared_return_gates=sorted(a & b))
 
 
 def devices(data, masters=None):
@@ -63,6 +169,90 @@ def devices(data, masters=None):
     if plate:
         raise ValueError("Expected only four-terminal MOS devices")
     return rows
+
+
+def schmitt_plan(rows, drive):
+    """Trace a complementary restoring stage outward from the common drains.
+
+    Recover topology, not switching thresholds. A finite input ramp can
+    produce an apparent window even when there is no static state retention.
+    """
+    if not isinstance(drive,str) or not drive:
+        raise ValueError("Expected a single input net")
+    def unique(items,role):
+        choices = list(items)
+        if len(choices)!=1:
+            raise ValueError("Expected one "+role)
+        return choices[0]
+    kinds = ("PMOS","NMOS")
+    rails = [unique({m.b for m in rows if m.kind==k},k+" bulk rail") for k in kinds]
+    sides = [[m for m in rows if m.kind==k] for k in kinds]
+    drains = [{m.d for m in side if m.g==drive} for side in sides]
+    sense = unique(drains[0]&drains[1],"common drain of input devices")
+    inner = [unique((m for m in side if m.d==sense and m.g==drive),"input device") for side in sides]
+    taps = [m.s for m in inner]
+    used = {drive,sense,*rails,*taps}
+    if len(used)!=6:
+        raise ValueError("Shorted stack, input or power rail")
+    assigned = {m.name for m in inner}
+    stages, buffers = [sense], []
+    while True:
+        loads = [[m for m in side if m.g==stages[-1] and m.s==rails[i]]
+                 for i,side in enumerate(sides)]
+        targets = [{m.d for m in load} for load in loads]
+        if not targets[0]&targets[1]:
+            break
+        output = unique(targets[0]&targets[1],"restoring inverter")
+        if output in used:
+            raise ValueError("Cyclic or shorted buffer")
+        pair = [unique((m.name for m in load if m.d==output),"buffer transistor") for load in loads]
+        used.add(output)
+        assigned.update(pair)
+        stages.append(output)
+        buffers.append(pair)
+    legs = []
+    for i,side in enumerate(sides):
+        # The gate stack may consist of several series devices or terminate
+        # in a diode. Identify the parallel bypass by its actual gate.
+        rail,tap = rails[i],taps[i]
+        control = stages[1] if buffers else None
+        stack,midpoints = [],[]
+        node = tap
+        while node!=rail:
+            series = [m for m in side if m.d==node and m.g==drive]
+            if not series:
+                break
+            m = unique(series,"series input transistor")
+            stack.append(m.name)
+            node = m.s
+            if node!=rail:
+                if node in used:
+                    raise ValueError("Loop or short in input stack")
+                used.add(node)
+                midpoints.append(node)
+        diode = bypass = None
+        if node!=rail:
+            diode = unique((m.name for m in side if m.d==m.g==node and m.s==rail),"rail diode")
+            if stack:
+                bypass = unique((m.name for m in side if m.d==node and m.g==control and m.s==rail),
+                                "controlled diode bypass")
+        opposite = [m for m in side if m.g==sense and m.s==tap and m.d in (rails[1-i],taps[1-i])]
+        assist = [m for m in side if m.g==control and m.d==tap and m.s==rail]
+        feedback = unique(opposite+assist,"feedback device on "+tap)
+        roles = stack+[feedback.name]+[n for n in (diode,bypass) if n]
+        if assigned.intersection(roles) or len(set(roles))!=len(roles):
+            raise ValueError("Reused device")
+        assigned.update(roles)
+        legs.append(dict(stack=stack,midpoints=midpoints,diode=diode,bypass=bypass,
+                         feedback=feedback.name,feedback_gate=feedback.g,
+                         return_to=feedback.d if opposite else feedback.s,
+                         arrangement="cross" if opposite else "parallel"))
+    if len(assigned)!=len(rows):
+        raise ValueError("Unassigned device in feedback network")
+    nets = dict(input=drive,output=stages[-1],sense=sense,vdd=rails[0],vss=rails[1],
+                stack=taps,stages=stages)
+    groups = dict(inner=[m.name for m in inner],legs=legs,buffers=buffers)
+    return dict(topology="schmitt",groups=groups,nets=nets,inverting=len(stages)%2==1)
 
 
 def logic_plan(rows, inputs):
@@ -190,10 +380,97 @@ def self_bias(rows, strips):
     return dict(topology="self_bias", signals=[], groups=groups, nets=nets, outputs=outputs)
 
 
+def shunt_channels(data, inputs, masters):
+    """Resolve complementary gain cells with a parallel R and C from output to input.
+
+    Keep each output with the driven gate. Which input sees the sensor current
+    comes from the experiment, never from matching suffixes or device order.
+    """
+    if len(inputs) not in (1, 2) or len(set(inputs)) != len(inputs):
+        raise ValueError("Specify the sensor gate and optional reference gate in bench order")
+    bare = {k: v for k,v in data.items() if k != "resistors"}
+    rows = list(_terminal_rows(bare, masters))
+    active = [{"instance": name, "type": kind, "terminals": terms}
+              for name, kind, terms in rows if kind != "mim2"]
+    transistors = devices({"devices": active})
+    caps = [(n,t) for n,k,t in rows if k == "mim2"]
+    strips = [(r["instance"],r["terminals"]) for r in data["resistors"]]
+    names = [n for n,_ in strips] + [n for n,_,_ in rows]
+    if (len(set(names)) != len(names) or len(transistors) != 2*len(inputs)
+            or len(caps) != len(inputs) or len(strips) != len(inputs)):
+        raise ValueError("Expect one complementary pair and one distinct R and C per input")
+
+    def unique(items, role):
+        if len(items) != 1:
+            raise ValueError("Expected a unique "+role)
+        return items[0]
+
+    groups = dict(pullup=[], pulldown=[], feedback=[], compensation=[])
+    outputs, supplies = [], set()
+    for gate in inputs:
+        p, n = [unique([d for d in transistors if d.g == gate and d.kind == kind], kind+" at "+gate)
+                for kind in ("PMOS", "NMOS")]
+        if p.d != n.d or p.b != p.s or n.b != n.s:
+            raise ValueError("Check common drains and body ties at "+gate)
+        supplies.add((p.s, n.s))
+        outputs.append(p.d)
+        groups["pullup"].append(p.name)
+        groups["pulldown"].append(n.name)
+        for role, parts in (("feedback", strips), ("compensation", caps)):
+            choices = [name for name,t in parts if set(t) == {"PLUS","MINUS"}
+                       and {t["PLUS"],t["MINUS"]} == {gate,p.d}]
+            groups[role].append(unique(choices, role+" from "+p.d+" to "+gate))
+    vdd, vss = unique(list(supplies), "supply pair")
+    if len({*inputs,*outputs,vdd,vss}) != 2*len(inputs)+2:
+        raise ValueError("Each sensor channel needs independent input and output nets")
+    return dict(topology="shunt_tia", signals=list(inputs), outputs=outputs,
+                groups=groups, nets=dict(vdd=vdd, vss=vss))
+
+
+def sample_bank(rows, plates, inputs):
+    """Follow clock → local inverter → pass pair → grounded storage or input coupling."""
+    count = len(plates)
+    coupled = count == 1 and isinstance(inputs,(list,tuple)) and len(inputs)==3
+    if (count not in (1,2) or not isinstance(inputs,(list,tuple)) or len(inputs)!=count+1+coupled
+            or len(set(inputs))!=len(inputs) or len(rows)!=4*count):
+        raise ValueError("Specify the sampled signal followed by one or two independent clock nets")
+    signal, *clocks = [inputs[2], inputs[1]] if coupled else inputs
+    def one(items):
+        matches = list(items)
+        if len(matches)!=1:
+            raise ValueError("Expected unique pass pair, clock inverter and storage per lane")
+        return matches[0]
+    vdd, vss = [one({m.b for m in rows if m.kind==k}) for k in ("PMOS","NMOS")]
+    groups = {k:[] for k in ("inv_p","inv_n","pass_n","pass_p","hold")}
+    outputs, complements = [], []
+    for clk in clocks:
+        p,n = [one(m for m in rows if m.kind==k and m.g==clk and m.s==m.b)
+               for k in ("PMOS","NMOS")]
+        if p.d!=n.d:
+            raise ValueError("Local clock inverter has split drains")
+        a,b = [one(m for m in rows if m.kind==k and m.g==gate and signal in (m.s,m.d))
+               for k,gate in (("NMOS",clk),("PMOS",p.d))]
+        out = a.d if a.s==signal else a.s
+        if {b.s,b.d}!={signal,out}:
+            raise ValueError("Pass devices must share both signal endpoints")
+        cap = one(c for c in plates if {c.plus,c.minus}=={out,inputs[0] if coupled else vss})
+        for role,part in zip(groups,(p,n,a,b,cap)):
+            groups[role].append(part.name)
+        outputs.append(out)
+        complements.append(p.d)
+    if (len({vdd,vss,*inputs,*outputs,*complements})!=3+3*count+coupled or
+            len({name for group in groups.values() for name in group})!=5*count):
+        raise ValueError("Aliased sampling roles")
+    return dict(topology="dc_restore" if coupled else "sample_bank", signals=list(inputs), outputs=outputs, groups=groups,
+                nets=dict(vdd=vdd,vss=vss,complements=complements))
+
+
 def plan(data, inputs=None, *, masters=None, legacy=False):
     """Keep drive order independent of the side feeding the next stage."""
     if isinstance(data, dict) and "resistors" in data:
-        if inputs is not None or not isinstance(data["resistors"], list):
+        if inputs is not None and isinstance(data["resistors"], list):
+            return shunt_channels(data, inputs, masters)
+        if not isinstance(data["resistors"], list):
             raise ValueError("Self bias takes a resistor list and no external gate drive")
         rows = devices({k: v for k, v in data.items() if k != "resistors"}, masters)
         edges = {}
@@ -205,13 +482,18 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
                 raise ValueError("Invalid or duplicate reference resistor")
             edges[name] = terms
         return self_bias(rows, edges)
-    rows, plate = components(data, masters)
+    rows, plates = _parts(data, masters)
+    if len(plates)>1 or (plates and len(rows)==4):
+        return sample_bank(rows, plates, inputs)
+    plate = plates[0] if plates else None
     if plate and inputs is None:
         raise ValueError("Supply --inputs with the two gate nets in bench order")
     if plate and len(rows) not in (7, 8):
         raise ValueError("Expected the Miller capacitor across a common-source second stage")
     if inputs is not None and len(rows) in (2, 4):
         return logic_plan(rows, inputs)
+    if not plate and isinstance(inputs,(list,tuple)) and len(inputs)==1:
+        return schmitt_plan(rows,inputs[0])
 
     def one(matches, description):
         found = list(matches)
@@ -429,12 +711,20 @@ def plan(data, inputs=None, *, masters=None, legacy=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("circuit", type=Path, help="MOS topology JSON or saved schematic snapshot")
-    p.add_argument("--inputs", nargs="+", metavar="NET", help="Gate nets in bench order. Use RF+ RF- LO+ LO- for a mixer. Omit for a mirror")
-    p.add_argument("--masters", type=Path, help='JSON map from cell names to "NMOS" or "PMOS"')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--inputs", nargs="+", metavar="NET", help="Bench order. Sampler uses signal then clocks. Mixer uses RF+ RF- LO+ LO-. Omit for a mirror")
+    mode.add_argument("--miller-paths", action="store_true", help="Trace gate-to-drain C and RC paths without assigning a topology")
+    mode.add_argument("--output-feedback", nargs=2, metavar=("PLUS","MINUS"),
+                      help="Trace sensing gates and direct or cascoded C/RC returns at two outputs")
+    p.add_argument("--masters", type=Path, help='Cell names to NMOS or PMOS. For --miller-paths also map C and R')
     args = p.parse_args()
     try:
         models = json.loads(args.masters.read_text(encoding="utf-8")) if args.masters else None
-        result = plan(json.loads(args.circuit.read_text(encoding="utf-8")), args.inputs, masters=models)
+        data = json.loads(args.circuit.read_text(encoding="utf-8"))
+        if args.output_feedback:
+            result = output_feedback(data,args.output_feedback,models)
+        else:
+            result = miller_paths(data, models) if args.miller_paths else plan(data, args.inputs, masters=models)
     except (OSError, KeyError, ValueError, TypeError) as exc:
         p.exit(2, "Cannot assign MOS roles: " + str(exc) + "\n")
     print(json.dumps(result, indent=2))

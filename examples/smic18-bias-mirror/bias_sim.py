@@ -2,74 +2,25 @@
 
 import csv
 import math
-import re
 from pathlib import Path
 
 from measure import observation_ns, sample_metrics
-from measure_psf import scalar_sweep
-from spectre_run import read_json, run_spectre, save_json, sha256
+import sys
+
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_psf import scalar_sweep, read_psf
+from spectre_backend import analysis
+from smic18_conditions import STATES, model_header
 
 
-STATES = (("tt", 27, 1.8), ("ss", 85, 1.62), ("ff", -40, 1.8))
 LENGTHS = (0.5, 1.0)
 OP_FIELDS = ("gm", "gds", "vdsat", "cgg", "cgd")
 NODES = ("IOUT", "IREF", "VFORCE:p", "VSUP:p", "VDD")
 BRANCH_OP = tuple(
     "XDUT.{}:{}".format(name, field) for name in ("MREF", "MOUT") for field in ("gm", "gds", "vdsat")
 )
-
-
-def analysis(folder, deck, filename, site, tool=None):
-    names = (filename, "tran.tran.tran") if filename == "tran.tran" else (filename,)
-    if tool:
-        folder.mkdir()
-        (folder / "input.scs").write_text(deck, encoding="utf-8")
-        trace, deps, warnings = run_spectre(tool, folder, Path(site["model_file"]), names)
-        save_json(
-            folder / "job.json",
-            dict(
-                trace=trace.name,
-                raw_sha256=sha256(trace),
-                deck_sha256=sha256(folder / "input.scs"),
-                log_sha256=sha256(folder / "spectre.out"),
-                dependencies=deps,
-                warnings=warnings,
-            ),
-        )
-    job = read_json(folder / "job.json")
-    found = [folder / "psf" / name for name in names if (folder / "psf" / name).is_file()]
-    if len(found) != 1 or found[0].name != job["trace"]:
-        raise ValueError("Missing or ambiguous native analysis: " + str(folder))
-    trace = found[0]
-    log = (folder / "spectre.out").read_text(encoding="utf-8", errors="replace")
-    summary = re.search(r"spectre completes with (\d+) errors?, (\d+) warnings?", log, re.I)
-    loaded = set(re.findall(r"(?m)^Reading file:\s*([^\n]+)$", log))
-    if (
-        job["raw_sha256"] != sha256(trace)
-        or job["deck_sha256"] != sha256(folder / "input.scs")
-        or job["log_sha256"] != sha256(folder / "spectre.out")
-        or (folder / "input.scs").read_text(encoding="utf-8") != deck
-        or site["model_file"] not in job["dependencies"]
-        or job["dependencies"][site["model_file"]] != site["model_sha256"]
-        or not set(job["dependencies"]) <= loaded
-        or not summary
-        or int(summary[1])
-        or int(summary[2]) != job["warnings"]
-    ):
-        raise ValueError(
-            "Missing or inconsistent Spectre input, dependency, log or raw result: " + str(folder)
-        )
-    return trace
-
-
-def model_header(site, state):
-    return [
-        "simulator lang=spectre",
-        "global 0",
-        'include "{}" section={}'.format(site["model_file"], state[0]),
-        "simulator lang=spectre",
-        "opt options temp={} reltol=1e-5 vabstol=1e-7 iabstol=1e-13".format(state[1]),
-    ]
 
 
 def lookup_deck(site, state, cards):
@@ -174,7 +125,7 @@ def circuit_deck(site, state, native, req, mode):
 
 
 def waveform(path, axis, names):
-    columns = scalar_sweep(path.read_text(encoding="utf-8"), axis, names)
+    columns = read_psf(path, axis, names)
     return list(zip(columns[axis], *(columns[n] for n in NODES))), columns
 
 

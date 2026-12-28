@@ -6,11 +6,11 @@ import sys
 
 
 HERE = Path(__file__).resolve().parent
-SHARED = HERE.parent / "dynamic-comparator"
 TOOLS = HERE.parents[1] / "skills/paper-to-virtuoso/scripts"
-sys.path[:0] = [str(SHARED), str(TOOLS)]
+SHARED = TOOLS.parent / "assets"  # Legacy drawings read SHARED / "native_helpers.il".
+sys.path.insert(0, str(TOOLS))
 from plan_mos import plan
-from schematic import draw_wire, note, pin, place, pt, q, view_procedure
+from native_drawing import runtime, draw_wire, note, pin, place, pt, q, view_procedure
 from emit_audit_skill import SKILL, emit
 from gate_views import draw_gate, draw_outline, table, column_width
 
@@ -44,9 +44,11 @@ def prepare(data, inputs, *, legacy=False):
     mixer = kind == "gilbert"
     if kind == "clocked_latch":
         raise ValueError("Use the dedicated comparator generator for a clocked latch")
+    if kind == "schmitt":
+        raise ValueError("Schmitt connectivity identified. This SMIC18 generator has no Schmitt renderer.")
     specs = {d["instance"]: d for d in data["devices"]}
     mirror = kind == "current_mirror"
-    if kind == "self_bias":
+    if kind in ("self_bias", "shunt_tia", "sample_bank", "dc_restore"):
         vdd, vss = nets["vdd"], nets["vss"]
     elif logic:
         vdd, vss = nets["vdd"], nets["vss"]
@@ -61,6 +63,8 @@ def prepare(data, inputs, *, legacy=False):
         if row["type"] == "mim2":
             if set(row) != {"instance", "type", "terminals", "width_um", "length_um"}:
                 raise ValueError("Specify one MIM plate by width_um and length_um at " + name)
+            for net in row["terminals"].values():
+                identifier(net)
             for key in ("width_um", "length_um"):
                 number(row[key], name+"/"+key, positive=True)
             continue
@@ -79,6 +83,14 @@ def prepare(data, inputs, *, legacy=False):
             if type(row[key]) is not int or row[key] <= 0:
                 raise ValueError("Expected a positive integer at " + name+"/"+key)
 
+    if kind in ("sample_bank", "dc_restore"):
+        from hold_views import validate
+        validate(data, layout)
+        return layout
+    if kind == "shunt_tia":
+        from tia_views import validate
+        validate(data, layout)
+        return layout
     if kind == "self_bias":
         from self_bias_views import validate
         validate(data, layout)
@@ -209,7 +221,7 @@ def pitch(width):
 
 class Stage:
     """Coordinates are channel columns. Gate origins use the PDK's own audited offsets."""
-    def __init__(self, data, layout, pdk, *, legacy=False, tag_sizes=True):
+    def __init__(self, data, layout, pdk, *, legacy=False, tag_sizes=True, miller_value=True):
         self.data, self.pdk = data, pdk
         self.ports = data["ports"]
         self.rows = {d["instance"]: d for d in data["devices"]}
@@ -219,6 +231,7 @@ class Stage:
         self.crossings = []
         self.compact = not legacy and "input_pair" in self.roles
         self.tag_sizes = tag_sizes
+        self.miller_value = miller_value
 
     def at(self, x, level):
         # Invert the stack, never the MOS source and drain assignments.
@@ -465,6 +478,8 @@ class Stage:
         # finish before the vertical MIM branch, even with a long signal name.
         elbow = first+max(1.5, pitch(len(load)*.125+1.125))
         label_span = max(len(node), len(cap[0]) if cap else 0)
+        if cap and self.miller_value:
+            label_span = max(label_span,10)
         tap = max(first+input_span+.875, elbow+pitch(.125*label_span+.75))
         gap = max(2, self.margin([gain]), self.margin([bias]))
         if "output_bias" in nets:
@@ -504,7 +519,15 @@ class Stage:
             place(self.ops, self.items, name, self.pdk, "mim2", origin, orient, d["terminals"], props, use_cdf=True)
             self.wire((tap, 1.875), (tap, .875))
             self.wire((tap, .5), (tap, feedback_y), (x, feedback_y))
-            self.ops.append(label(*self.at(tap-.4375, .6875), name, "centerRight", .125))
+            if self.miller_value:
+                self.ops.append(label(*self.at(tap-.4375, .875), name, "centerRight", .1375))
+                self.ops.append(f'''let((v)
+                  v=cdfFindParamByName(cdfGetInstCDF(dbFindAnyInstByName(cv {q(name)})) "c")~>value
+                  unless(numberp(v) v=cdfParseFloatString(v))
+                  dbCreateLabel(cv list("text" "drawing") {pt(*self.at(tap-.4375,.5))}
+                    sprintf(nil "%.5g fF" v*1e15) "centerRight" "R0" "roman" .1375))''')
+            else:
+                self.ops.append(label(*self.at(tap-.4375, .6875), name, "centerRight", .125))
 
         if "output_bias" in nets:
             self.port(control, tap, -2.25, "R0")
@@ -1013,7 +1036,8 @@ def testbench(data, layout, pins, *, compact=False, feedback=None):
     return ops, items
 
 
-def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=False, tag_sizes=True):
+def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=False, tag_sizes=True,
+            miller_value=True):
     """Return the exact build and its expected terminal/parameter map."""
     identifier(pdk)
     layout = prepare(data, inputs, legacy=legacy)
@@ -1026,8 +1050,14 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
                                            output_plus=plus, output_minus=minus)
     if legacy and layout["topology"] in ("two_stage", "folded_cascode"):
         raise ValueError("No such drawing in the previous format")
-    stage = Stage(data, layout, pdk, legacy=legacy, tag_sizes=tag_sizes)
-    if layout["topology"] == "self_bias":
+    stage = Stage(data, layout, pdk, legacy=legacy, tag_sizes=tag_sizes, miller_value=miller_value)
+    if layout["topology"] in ("sample_bank", "dc_restore"):
+        from hold_views import sample_views
+        artwork, pins, bench, items = sample_views(stage, layout)
+    elif layout["topology"] == "shunt_tia":
+        from tia_views import transimpedance_views
+        artwork, pins, bench, items = transimpedance_views(stage, layout)
+    elif layout["topology"] == "self_bias":
         from self_bias_views import bias_views
         artwork, pins, bench, items = bias_views(stage, layout)
     elif "ideal_table" in layout:
@@ -1041,7 +1071,7 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         switching_quad(stage, pitch, label)
     else:
         stage.differential(layout)
-    if layout["topology"] != "self_bias":
+    if layout["topology"] not in ("self_bias", "shunt_tia", "sample_bank", "dc_restore"):
         artwork, pins = symbol(data["ports"], layout, data["bench"] if stage.compact else None)
     tap, auxiliary, calls = {}, [], ""
     if "select" in data["bench"]:
@@ -1052,7 +1082,7 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         from ldo_views import regulator
         reg, auxiliary, bench, items = regulator(data, layout, pins, pdk)
         calls = "regCore() regSymbol() "
-    elif layout["topology"] != "self_bias":
+    elif layout["topology"] not in ("self_bias", "shunt_tia", "sample_bank", "dc_restore"):
         bench, items = testbench(data, layout, pins, compact=stage.compact, feedback=tap)
     views = ((CORE, "schematic"), (CORE, "symbol"), (TB, "schematic"))
     if tap:
@@ -1068,9 +1098,9 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         extra.append((HERE/"refresh_sizes.il").read_text(encoding="utf-8"))
     if effective:
         keys = '\'("fw" "w" "l" "fingers" "m")'
-        if layout["topology"] == "self_bias":
+        if layout["topology"] in ("self_bias", "shunt_tia"):
             keys = 'if(member(ii~>cellName \'("n18" "p18")) '+keys+' \'("r" "segW" "segL" "m" "segments"))'
-        if "compensation" in layout["groups"] or "regulator" in layout:
+        if any(d["type"] == "mim2" for d in data["devices"]) or "regulator" in layout:
             keys = 'if(equal(ii~>cellName "mim2") \'("w" "l" "m" "c") '+keys+')'
         reader = (HERE/"effective.il").read_text(encoding="utf-8")
         if tap or "regulator" in layout:
@@ -1082,7 +1112,7 @@ def sources(data, inputs, pdk, *, effective=True, signed_outputs=True, legacy=Fa
         extra.append(reader.replace("@CDF_KEYS@", keys))
         readback += 'stageReadEffective({} {} {})'.format(q(LIB), q(CORE), q(pdk))
     code = "\n".join([
-        (SHARED/"native_helpers.il").read_text(encoding="utf-8"), SKILL, *extra,
+        runtime(), SKILL, *extra,
         view_procedure("stageCore", CORE, "schematic", stage.ops, LIB),
         view_procedure("stageSymbol", CORE, "symbol", artwork, LIB),
         *auxiliary, view_procedure("stageBench", TB, "schematic", bench, LIB),

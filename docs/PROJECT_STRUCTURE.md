@@ -30,3 +30,9 @@
 1. [初始化任务](TOOLS.md#建立一份任务记录)，让工具在新目录生成 `TASK.md`。确认规格后，在前仿计划里[展开工况](TOOLS.md#从规格生成前仿工况)。每个阶段结束后在 `TASK.md` 更新当前阶段、下一步和证据入口。
 2. 整理成公开案例时，建立 `examples/<案例>/README.md`。在 [按电路找工程](../skills/paper-to-virtuoso/references/case-index.md#按电路找工程) 登记这个首页。已有具体失效现象或设计方法时，可再链接到最直接的章节。
 3. 在仓库根目录运行 `python scripts/check_repo.py`。它会指出缺少首页登记的案例，并核对本地链接与发布文件哈希。
+
+## Release inventory · 发行清单
+
+Run `python scripts/check_repo.py` to compare the complete file list and hashes. Review added files and data permissions in a clean release tree before using `python scripts/check_repo.py --refresh-manifest`. Recheck the extracted archive with the default read-only command.
+
+默认检查同时报告漏登、重复、多余的路径与内容差异。刷新会把检查范围内的所有文件写入清单，包括尚未由 Git 跟踪的文件。先审核待发布目录，私人工程和仿真数据应留在目录外。打包后再对解压目录运行默认检查。

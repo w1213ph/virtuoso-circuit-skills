@@ -43,6 +43,16 @@ class Reader(unittest.TestCase):
         self.root = Path(tmp.name)
         self.d = self.root/"demo"
 
+    def test_remote_cad_directory_is_not_resolved_on_client(self):
+        prepare(self.d, "A/C", "B/TB/X", "foo", ["analogLib/gnd"], ["w"], cad_dir="/project/capture 4")
+        code = (self.d/"capture.il").read_text(encoding="utf-8")
+        for name in ("core.json","core-cdf.json","parent.png","READY","neighbor-0.json","detail.png"):
+            self.assertIn("/project/capture 4/"+name,code)
+        self.assertNotIn(str(self.root),code)
+        for invalid in ("D:/foo","/","../x","/desk/../x","//foo","/x\\test","/x\nz"):
+            with self.assertRaises(ValueError):
+                prepare(self.root/"bad","A/C","B/TB/X",None,cad_dir=invalid)
+
     def test_large_capture_resizes_the_live_read_only_view_before_zoom(self):
         prepare(self.d, "A/C", "B/TB/X", None, large=True)
         code = (self.d/"capture.il").read_text(encoding="utf-8")

@@ -6,13 +6,15 @@ import re
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / name) for name in ("smic18-bias-mirror", "dynamic-comparator", "sky130-current-mirror")]
-from measure_psf import scalar_sweep
-from spectre_run import read_json, run_spectre, save_json, sha256
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_psf import scalar_sweep
+from spectre_backend import read_json, run_spectre, save_json, sha256
+from smic18_conditions import STATES
 import pair_views
 
 
-STATES = (("tt", 27, 1.80), ("ss", 85, 1.62), ("ff", -40, 1.80))
 FIELDS = ("gm", "gds", "vdsat", "cgg", "cgd")
 
 
@@ -118,7 +120,7 @@ def evaluate(out, site, fresh):
 
 
 def main():
-    from bias import config_for_site
+    from cadence_site import config_for_site
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("run", "verify"))
     parser.add_argument("--out", type=Path, required=True)

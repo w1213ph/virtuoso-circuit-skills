@@ -2,7 +2,9 @@
 
 [Home](../README.md) · [Inspect the circuit evidence](VALIDATION.en.md) · [Run the drawing controls](#offline-drawing-controls) · [中文说明](#中文说明)
 
-**Independent agent trials have not started.** The examples in this repository were available during development. Replaying them can verify measurements and exercise tools. To measure the value of the skills, give two agents the same tools and an independently prepared problem.
+## SC-10 · what changed across two open processes?
+
+Four fresh contexts designed inverting Schmitt triggers on SKY130 and GF180. Plain, full project, text only and tools with examples each passed 6/6 independent simulations. The full project traded more gate area for lower hold current than plain. [Inspect eight designs, first attempts, failures and the two controls](../examples/cross-pdk-schmitt/README.md). A shared renderer drew the circuits after submission.
 
 ## Agent comparison
 
@@ -26,7 +28,7 @@
 4. **Freeze the two submissions.** Independently open the native parent, export netlists and recompute metrics from the raw results. For drawing tasks, hide the arm labels and ask a reviewer to trace signal, bias and feedback paths and locate sources and loads. Keep the viewer scale and visible annotations equal. Record specific ambiguities and wiring errors.
 5. **Show the denominator.** Publish each attempt including failures and timeouts. Use PASS only when all required checks pass. A missed limit or exhausted budget is FAIL. A missing dependency or unverifiable submission is BLOCKED. Keep blocked runs visible and report both totals. Never count an unattempted task as a success or failure.
 
-For the first diagnosis pair, give both arms the same failing specification, editable circuit and testbench. Include an untouched control with a different operating condition in the evaluator's private tests. Require a prediction **before** the proposed edit and a result **after** it. The public faults below are already disclosed and cannot be used as the hidden problem.
+For a held-out diagnosis, use an independently sourced circuit with no matching worked example. Give both arms the same failing specification, editable circuit and testbench. Include an untouched control in the evaluator's private tests. Require a prediction **before** the edit and a result **after** it.
 
 Record each attempt with this header. Keep credentials, proprietary PDK files and private designs out of the public record.
 
@@ -58,6 +60,6 @@ For seed 0 only, redirect each device terminal, including body and passive termi
 
 ## 中文说明
 
-第一张表预留基础 Agent 与加载本仓库两组结果。两组使用同一模型、PDK、连接工具、仿真器、任务和预算。验收者独立准备新题、冻结隐藏工况，并逐次记录人工干预。空白表示未测。首批建议从未知故障开始，再换一篇未参与开发的论文和另一套工艺。已有的 [LDO 开发题](LDO_TRIAL.md)与 [ADC 偏置试用](FIRST_USE_TRIAL.md)可用于练习。
+[双工艺设计盲测](../examples/cross-pdk-schmitt/README.md#中文复盘)比较原始、完整、仅文字和工具四种条件。
 
-第二张表是四类已知电路的离线绘图工具实验。32 组改名乱序保持端子与父级连接，24 组换向正确识别极性，1,504 种单端改接均未生成方案。拒绝生成可能源于超出支持范围，不能据此推断 Agent 能定位或修复未知故障。新拓扑能力、原生图面质量与真实电气性能需要分别验收。
+离线绘图实验覆盖四类已知电路。32 组改名乱序保持端子与父级连接，24 组换向正确识别极性，1,504 种单端改接均未生成方案。拒绝生成可能源于超出支持范围，不能据此推断 Agent 能定位或修复未知故障。新拓扑能力、原生图面质量与真实电气性能需要分别验收。

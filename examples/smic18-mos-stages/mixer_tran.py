@@ -3,7 +3,13 @@ import cmath
 from fractions import Fraction
 import math
 
-from measure_psf import scalar_sweep
+import sys
+from pathlib import Path
+
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from spectre_psf import scalar_sweep
 
 
 def grid(plan, bench):

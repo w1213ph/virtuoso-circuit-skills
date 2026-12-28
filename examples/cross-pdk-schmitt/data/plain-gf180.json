@@ -1,0 +1,124 @@
+{
+  "devices": [
+    {
+      "instance": "NA",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "in",
+        "S": "z0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "NB",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z0",
+        "G": "z3",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.4
+    },
+    {
+      "instance": "NF",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z0",
+        "G": "z0",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PA",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "in",
+        "S": "z1",
+        "B": "vdd"
+      },
+      "width_um": 0.55,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PB",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z1",
+        "G": "z3",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PF",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z1",
+        "G": "in",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.36
+    },
+    {
+      "instance": "NB1",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z2",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PB1",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z2",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "ND",
+      "type": "NMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.28
+    },
+    {
+      "instance": "PD",
+      "type": "PMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 1.2,
+      "length_um": 0.28
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+XDUT IN OUT VDD 0 SC10_TRIGGER
+VRAIL VDD 0 3.3
+VSTIM IN 0 PWL(0n 0 40n 0 50n 3.3 100n 3.3 110n 0 160n 0 560n 3.3 610n 3.3 1010n 0 1060n 0 1100n
++ 1.65 1280n 1.65 1320n 3.3 1375n 3.3 1415n 1.65 1595n 1.65 1635n 0 1690n 0)
+CLOAD OUT 0 150f m=1
+
+.subckt SC10_TRIGGER IN OUT VDD VSS
+XPT SENSE IN P_TAP VDD pmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XPB P_TAP IN VDD VDD pmos_3p3 w=0.5u l=0.36u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XPF VSS SENSE P_TAP VDD pmos_3p3 w=0.5u l=0.7u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XNT SENSE IN N_TAP VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XNB N_TAP IN N1 VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XND N1 N1 VSS VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XNS N1 Q1 VSS VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XNF P_TAP SENSE N_TAP VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XPA Q1 SENSE VDD VDD pmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XNA Q1 SENSE VSS VSS nmos_3p3 w=0.5u l=0.28u nf=1 ad=0.15p as=0.15p pd=1.6u ps=1.6u
+XPO OUT Q1 VDD VDD pmos_3p3 w=1.28u l=0.28u nf=1 ad=0.384p as=0.384p pd=3.16u ps=3.16u
+XNO OUT Q1 VSS VSS nmos_3p3 w=0.72u l=0.28u nf=1 ad=0.216p as=0.216p pd=2.04u ps=2.04u
+.ends
+
+.end

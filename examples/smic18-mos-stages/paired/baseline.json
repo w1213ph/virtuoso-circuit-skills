@@ -1,0 +1,124 @@
+{
+  "ports": {
+    "IP": "input",
+    "IN": "input",
+    "OP": "output",
+    "ON": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MNP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OP",
+        "G": "IP",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OP",
+        "G": "IP",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 9.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CFP",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "IP",
+        "MINUS": "OP"
+      },
+      "width_um": 10.0,
+      "length_um": 10.0
+    },
+    {
+      "instance": "MNN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "ON",
+        "G": "IN",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPN",
+      "type": "PMOS",
+      "terminals": {
+        "D": "ON",
+        "G": "IN",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 9.0,
+      "length_um": 0.5,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CFN",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "IN",
+        "MINUS": "ON"
+      },
+      "width_um": 10.0,
+      "length_um": 10.0
+    }
+  ],
+  "resistors": [
+    {
+      "instance": "RFP",
+      "type": "rhrpo",
+      "terminals": {
+        "PLUS": "IP",
+        "MINUS": "OP"
+      },
+      "width_um": 1.0,
+      "length_um": 24.645
+    },
+    {
+      "instance": "RFN",
+      "type": "rhrpo",
+      "terminals": {
+        "PLUS": "IN",
+        "MINUS": "ON"
+      },
+      "width_um": 1.0,
+      "length_um": 24.645
+    }
+  ],
+  "bench": {
+    "supply_v": 1.62,
+    "dark_uA": 1.5,
+    "ac_uA": 1.7,
+    "step_uA": 4.8,
+    "junction_pF": 1.24,
+    "load_pF": 0.75,
+    "reference": {
+      "ac_uA": 0.5,
+      "step_uA": 1.5,
+      "junction_pF": 0.92,
+      "load_pF": 0.48
+    }
+  }
+}

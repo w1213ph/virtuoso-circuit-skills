@@ -11,8 +11,8 @@ import sys
 from ota import candidates, config_for_site
 from ota_native import audit
 from ota_measure import LIMITS, NODES, OP_DEVICES, OP_SAVES, measure, samples
-from bias_sim import STATES, analysis, model_header
-from spectre_run import read_json, save_json, sha256
+from smic18_conditions import STATES, model_header
+from spectre_backend import analysis, read_json, save_json, sha256
 
 TRIALS = {
     "cm_forward": ("cm",False,0), "cm_reverse": ("cm",True,0),

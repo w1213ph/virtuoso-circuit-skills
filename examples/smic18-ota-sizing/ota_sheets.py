@@ -7,6 +7,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/script
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from plan_mos import plan
+from native_drawing import matched_value_note
 
 
 # Device connectivity is independent of placement. This five-device input
@@ -91,10 +92,18 @@ def output_pair(d):
     rail(d, 4, 7.5, 1.0625, .5, 0, "VSS")
     d.text(.625, 6.375, "Miller compensation", .175)
     d.text(8.625, 6.375, "W/L in um", .125)
-    d.text(4.5, 4, "CCP = CCN", .125)
-    d.text(4.5, 3.6875, "{:g} um square".format(d.sizes["plate_um"]), .125)
-    d.text(4.5, 3.125, "RZP = RZN", .125)
-    d.text(4.5, 2.8125, "{:.3g} kOhm".format(d.sizes["null_ohm"]/1000), .125)
+    plate = "{:g} um square".format(d.sizes["plate_um"])
+    if d.sizes.get("legacy_measurement_notes"):
+        d.text(4.5, 4, "CCP = CCN", .125)
+        d.text(4.5, 3.6875, plate, .125)
+        d.text(4.5, 3.125, "RZP = RZN", .125)
+        d.text(4.5, 2.8125, "{:.3g} kOhm".format(d.sizes["null_ohm"]/1000), .125)
+    else:
+        mid = (4 + 7.5) / 2
+        for y, caption in ((4.3125, "CCP = CCN"), (3.6875, plate), (3.125, "RZP = RZN")):
+            d.text(mid, y, caption, .125, justify="lowerCenter")
+        d.ops.append(matched_value_note(mid, 4, ("CCP", "CCN"), "c", 1e12, "pF"))
+        d.ops.append(matched_value_note(mid, 2.8125, ("RZP", "RZN"), "r", .001, "kOhm"))
 
 
 def detector(d):

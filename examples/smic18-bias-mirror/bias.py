@@ -14,25 +14,12 @@ import bias_views
 import bias_ade
 from mos_table import choose
 from run import load_requirements
-from run_native import load_config
+from cadence_site import config_for_site
 from spectre_run import read_json, save_json, sha256
 
 
 TARGETS = (12, 15, 18, 20)
 WIDTH_RANGE = (0.5, 20.0)
-
-
-def config_for_site(path):
-    raw = read_json(path)
-    allowed = {"cds_lib", "model_file", "pdk_library", "pdk_revision", "virtuoso", "si", "spectre"}
-    if (
-        not isinstance(raw, dict)
-        or set(raw) - allowed
-        or not isinstance(raw.get("pdk_revision"), str)
-        or raw["pdk_revision"].strip() in ("", "your-installed-revision")
-    ):
-        raise ValueError("Supply the local SMIC18 revision, tool paths, cds.lib and Spectre model file")
-    return load_config(path)
 
 
 def requirements(path):

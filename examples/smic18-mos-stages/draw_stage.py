@@ -7,9 +7,9 @@ import subprocess
 import sys
 
 from stage_views import CORE, TB, LIB, TAP, REG, q, sources
-from stage_audit import same, verify_views
-from ota_native import netlist
-from spectre_run import execute, save_json, sha256
+from stage_audit import same, verify_views, verify_source
+from native_si import netlist
+from spectre_backend import execute, save_json, sha256
 
 
 def read(path):
@@ -61,11 +61,11 @@ def verify(folder, replay):
     if type(signed) is not bool or (not replay and not signed):
         raise ValueError("Invalid differential port convention")
     revision = values.get("layout_version", 1)
-    if revision not in (1, 2, 3) or (not replay and revision != 3):
+    if revision not in (1, 2, 3, 4) or (not replay and revision != 4):
         raise ValueError("Unexpected drawing version")
     script, expected = sources(data, inputs, values["pdk"], effective=effective, signed_outputs=signed,
-                               legacy=revision == 1, tag_sizes=revision >= 3)
-    same((folder/"build.il").read_text(encoding="utf-8"), script, "drawing source")
+                               legacy=revision == 1, tag_sizes=revision >= 3, miller_value=revision >= 4)
+    verify_source(folder/"build.il", script)
     drawing = read(folder/"drawing.json")
     same(drawing, json.loads(json.dumps(expected)), "drawing plan")
     log = (folder/"build.log").read_text(encoding="utf-8", errors="replace")
@@ -76,6 +76,11 @@ def verify(folder, replay):
     if effective and (not isinstance(cdf, dict) or set(cdf) != set(drawing["devices"])):
         raise ValueError("Effective CDF and device list differ")
     result = verify_views(folder, data, inputs, drawing, cdf)
+    if "passive_selection" in values:
+        from passive_readback import compare_selection
+        result["passive_selection"] = compare_selection(data,values["passive_selection"],cdf)
+        for name,pair in result["passive_selection"].items():
+            print(name, "probe {id} -> stage CDF {probe:g} -> {stage:g} {unit}".format(**pair))
     result["files"] = {n: sha256(folder/n) for n in artifacts(effective, feedback)}
     if replay:
         same(receipt, json.loads(json.dumps(result)), "recomputed review")
@@ -88,7 +93,12 @@ def verify(folder, replay):
         print("Regulator pass MOS: total W = {pass_width_um:g} um, gate area = {pass_gate_um2:g} um^2.".format(**info))
         if "compensation_plate_um2" in info:
             print("Compensation: {compensation_plate_um2:g} um^2 total plate, {compensation_cdf_pF:g} pF CDF per unit.".format(**info))
-    if "mim_plate_um2" in info:
+    if "storage_pF" in info:
+        role = "Coupling" if drawing["plan"]["topology"] == "dc_restore" else "Storage"
+        print(role, "plates (um^2):", info["mim_plate_um2"], "effective pF:", info["storage_pF"])
+    elif "mim_each_pF" in info:
+        print("Feedback plates (um^2):", info["mim_plate_um2"], "effective pF:", info["mim_each_pF"])
+    elif "mim_plate_um2" in info:
         print("Miller MIM plate = {mim_plate_um2:g} um^2, effective CDF = {mim_pF:g} pF.".format(**info))
     print("Visual hints: {}. Read all {} views. No new simulation launched.".format(result["inspect"], len(views(feedback))))
     return drawing["plan"], data["bench"]
@@ -104,23 +114,62 @@ def native_site(args):
     return site
 
 
+def check_messages(folder):
+    """Report the SchCheck cause before shutdown dialogs bury the location."""
+    path = folder/"build.log"
+    if not path.is_file():
+        return ""
+    lines = path.read_text(encoding="utf-8",errors="replace").splitlines()
+    messages = [s.strip() for s in lines if any(k in s for k in
+                ("Warning:", "CMP_CHECK ", "ERROR (SCH-", "*Error*")) and "hiDisplayForm" not in s]
+    return "\n".join(messages[-6:])
+
+
 def build_views(folder, args, site, library, targets):
     (folder/"cds.lib").write_text("INCLUDE "+q(str(site))+"\n", encoding="utf-8")
     (folder/".cdsinit").write_text("; Local MOS stage work area\n", encoding="utf-8")
-    execute([args.virtuoso or "virtuoso", "-nograph", "-restore", folder/"build.il",
-             "-log", folder/"build.log"], folder, "build.stdout", 240)
+    try:
+        execute([args.virtuoso or "virtuoso", "-nograph", "-restore", folder/"build.il",
+                 "-log", folder/"build.log"], folder, "build.stdout", 240)
+    except RuntimeError as exc:
+        detail = check_messages(folder)
+        if detail:
+            raise RuntimeError(str(exc)+"\n"+detail) from exc
+        raise
     for cell in targets:
         netlist(folder, {"si": args.si or "si"}, cell, library=library)
+
+
+def probe(args):
+    import passive_probe as probe_view
+    from passive_readback import verify as verify_probe
+    folder = args.out.resolve()
+    site = native_site(args)
+    rows, origins = probe_view.candidates(read(args.circuit))
+    code, _ = probe_view.sources(rows,args.pdk,origins)
+    folder.mkdir(parents=True, exist_ok=False)
+    save_json(folder/"probe.json",dict(rows=rows,pdk=args.pdk,origins=origins))
+    (folder/"build.il").write_text(code,encoding="utf-8")
+    if site:
+        build_views(folder,args,site,probe_view.LIBRARY,[probe_view.CELL])
+        verify_probe(folder,False)
+    else:
+        print("Probe draft only. Use --cds-lib in a fresh --out to obtain effective values.")
 
 
 def create(args):
     folder = args.out.resolve()
     site = native_site(args)
     data = read(args.circuit)
+    provenance = {}
+    if args.use_probe:
+        from passive_readback import from_probe
+        data, provenance["passive_selection"] = from_probe(
+            data,Path(args.use_probe[0]),args.pdk,args.use_probe[1:])
     code, expected = sources(data, args.inputs, args.pdk)
     folder.mkdir(parents=True, exist_ok=False)
     save_json(folder/"input.json", dict(circuit=data, inputs=args.inputs, pdk=args.pdk, effective_cdf=True,
-                                        signed_outputs=True, layout_version=3))
+                                        signed_outputs=True, layout_version=4, **provenance))
     save_json(folder/"drawing.json", expected)
     (folder/"build.il").write_text(code, encoding="utf-8")
     (folder/"open.il").write_text(
@@ -155,21 +204,37 @@ def create(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("circuit", nargs="?", type=Path, help="MOS table and fixture, including supported passive branches")
-    parser.add_argument("--inputs", nargs="+", metavar="NET", help="Input gates in bench order. Mixer uses RF+ RF- LO+ LO-. Omit for a mirror or self-biased loop")
+    parser.add_argument("--inputs", nargs="+", metavar="NET", help="Bench order. Sampler uses signal then clocks. DC restore uses signal, reset, reference. Mixer uses RF+ RF- LO+ LO-. Omit for a mirror or self-biased loop")
     parser.add_argument("--out", type=Path, help="New directory for draft or native build")
     parser.add_argument("--pdk", help="SMIC18 library with n18/p18 and selected passives (default smic18mmrf)")
     parser.add_argument("--cds-lib", type=Path, help="Enable native build using this site cds.lib")
     parser.add_argument("--virtuoso", help="Path to site Virtuoso")
     parser.add_argument("--si", help="Path to site SI")
     parser.add_argument("--verify", type=Path, help="Recompute a saved native review without launching EDA tools")
+    passive = parser.add_mutually_exclusive_group()
+    passive.add_argument("--probe-passives", action="store_true", default=None,
+                         help="Probe single plates and strips from a stage or candidate list before sizing")
+    passive.add_argument("--use-probe", nargs="+", metavar="ITEM",
+                         help="Verified probe folder followed by explicit stage assignments such as C1=X2 R1=X3")
     analysis = parser.add_mutually_exclusive_group()
-    analysis.add_argument("--decks", "--ldo-decks", type=Path, help="With --verify, prepare bias, LDO or mixer analyses in a new folder. Supply local models.scs there")
-    analysis.add_argument("--psf", "--mixer-psf", type=Path, help="With --verify, read bias restart or mixer PSF ASCII and print JSON")
+    analysis.add_argument("--decks", "--ldo-decks", type=Path, help="With --verify, prepare bias, LDO, mixer or passive analyses in a new folder. Supply local models.scs there")
+    analysis.add_argument("--psf", "--mixer-psf", type=Path, help="With --verify, read bias restart, mixer or passive AC PSF ASCII and print JSON")
     args = parser.parse_args()
     try:
         if args.verify is not None:
             if any(v is not None for k, v in vars(args).items() if k not in ("verify", "decks", "psf")):
                 parser.error("--verify accepts the saved directory and optionally --decks or --psf")
+            if (args.verify/"probe.json").is_file():
+                import passive_readback
+                with redirect_stdout(sys.stderr if args.psf else sys.stdout):
+                    report = passive_readback.verify(args.verify,True)
+                if args.decks:
+                    args.decks.mkdir(parents=True,exist_ok=False)
+                    (args.decks/"passives.scs").write_bytes(passive_readback.ac_deck(args.verify,report).encode())
+                    print("Add local models.scs for the passive sections and run AC with PSF ASCII.")
+                if args.psf:
+                    print(json.dumps(passive_readback.measure(args.verify,report,args.psf),indent=2,allow_nan=False))
+                return 0
             with redirect_stdout(sys.stderr if args.psf else sys.stdout):
                 plan, bench = verify(args.verify, True)
             if args.psf:
@@ -197,7 +262,12 @@ def main():
             if not args.circuit or not args.out:
                 parser.error("Supply the circuit and --out, or use --verify")
             args.pdk = args.pdk or "smic18mmrf"
-            create(args)
+            if args.probe_passives:
+                if args.inputs:
+                    parser.error("Passive probes use independent AC sources, omit --inputs")
+                probe(args)
+            else:
+                create(args)
     except (OSError, KeyError, IndexError, TypeError, ValueError, OverflowError,
             RuntimeError, subprocess.SubprocessError) as e:
         print("Drawing stopped:", e, file=sys.stderr)

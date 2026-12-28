@@ -1,6 +1,12 @@
 """Native presentation for the FDOTA cells, on the existing terminal anchors."""
 
-from schematic import pt, q
+import sys
+from pathlib import Path
+
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from native_drawing import pt, q
 
 
 def symbol_graphics(cell, interface):
@@ -35,7 +41,7 @@ def symbol_graphics(cell, interface):
         for name, end in ends.items():
             line(interface[name][1], end)
 
-    kind = cell.removeprefix("FDOTA18_")
+    kind = cell[len("FDOTA18_"):] if cell.startswith("FDOTA18_") else cell
     wide = "T0" in interface and max(row[1][0] for row in interface.values()) > 4
     if wide:
         core = kind != "INPUT"
@@ -48,9 +54,9 @@ def symbol_graphics(cell, interface):
                 line((x, y), (x, edge(x, axis[1])))
         mark(1.0625, 2, True)
         mark(1.0625, 1)
-        if core:
-            mark(4.5, 2, True)
-            mark(4.5, 1)
+        # A rising INP sinks more current at XP. Only the complete OTA is noninverting.
+        mark(4.5, 2, core)
+        mark(4.5, 1, not core)
         label(2.75, 1.5625, "OTA" if core else "gm", .2125)
         label(2.75, 1.125, "4-bit trim", .125)
     elif kind in {"OTA", "OTA_STB", "INPUT"}:
@@ -67,6 +73,8 @@ def symbol_graphics(cell, interface):
             mark(2.625, 1)
         else:
             stems({"BN": (1.875, edge(1.875, -1)), "PG": (.875, edge(.875, -1))})
+            mark(2.625, 2)
+            mark(2.625, 1, True)
         mark(left+.225, 2, True)
         mark(left+.225, 1)
         label(1.91, 1.50, "OTA" if core else "gm")
@@ -83,28 +91,25 @@ def symbol_graphics(cell, interface):
             output_x = tip - .5 * (tip-left) / radius
         stems({"XP": (left, 2), "XN": (left, 1), "OUTP": (output_x, 2), "OUTN": (output_x, 1),
                "VDD": (2, edge(2, 1)), "BN": (1, edge(1, -1)), "VSS": (vss_x, edge(vss_x, -1))})
-        label(1.88, 1.50, "Av")
-    elif kind == "CMFB" and interface["PG"][2] == (-1, 0):
-        # Match the return direction at the parent. Both sense inputs have the
-        # same sign. The reference enters below the lower sense input.
-        edge = taper(3.2, .7, .975, 0)
-        stems({"OUTN": (3.2, 2), "OUTP": (3.2, 1), "PG": (.7, 1.5),
-               "VDD": (2, edge(2, 1)), "VCM": (3.125, edge(3.125, -1)),
-               "BN": (2.125, edge(2.125, -1)), "VSS": (1, edge(1, -1))})
-        mark(2.95, 2)
-        mark(2.95, 1)
-        mark(2.95, .7375, True)
-        label(2.125, 1.50, "CMFB")
+        label(1.88, 1.50, "-Av")
     elif kind == "CMFB":
-        # Both output-sense inputs lower PG, while the VCM input raises it.
-        edge = taper(.80, 3.30, .975, 0)
-        stems({"OUTP": (.80, 2), "OUTN": (.80, 1), "PG": (3.30, 1.5),
-               "VDD": (2, edge(2, 1)), "VCM": (.875, edge(.875, -1)),
-               "BN": (1.875, edge(1.875, -1)), "VSS": (3, edge(3, -1))})
-        mark(1.045, 2)
-        mark(1.045, 1)
-        mark(1.06, .75, True)
-        label(1.85, 1.50, "CMFB")
+        # Follow the parent return direction. The two outputs lower PG together.
+        # Keep the opposite sign near VCM inside the sloping outline.
+        direction = interface["PG"][2][0]
+        reference_x = interface["VCM"][1][0]
+        face = reference_x - direction * .075
+        tip = 2 + direction * 1.30
+        edge = taper(face, tip, 1.125, 0)
+        for name in ("OUTN", "OUTP"):
+            _, y = interface[name][1]
+            stems({name: (face, y)})
+            mark(face + direction * .375, y)
+        stems({"PG": (tip, 1.5)})
+        for name in ("VDD", "VCM", "BN", "VSS"):
+            _, (x, _), axis = interface[name]
+            stems({name: (x, edge(x, axis[1]))})
+        mark(reference_x + direction * .10, .6875, True)
+        label(2 - direction * .125, 1.50, "CMFB")
     elif kind == "BIAS":
         # Supply-fed resistor and diode-connected NMOS, drawn as functional
         # artwork. Only VDD, BN and VSS are real external pins.

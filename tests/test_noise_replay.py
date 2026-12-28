@@ -16,6 +16,25 @@ import check_prelayout as checks
 
 
 class NoiseReplay(unittest.TestCase):
+    def test_coarse_flicker_and_clipped_band(self):
+        with tempfile.TemporaryDirectory() as name:
+            p = Path(name)/"noise.csv"
+            spec = dict(method="band_noise_rms",file=p.name,axis="frequency_Hz",density="x_V2_per_Hz",
+                        density_unit="V2/Hz",band_Hz=[2,80])
+            p.write_text("frequency_Hz,x_V2_per_Hz\n1,1\n100,.01\n")
+            legacy,info = checks.band_noise_rms(p,spec,"V RMS")
+            accurate = math.sqrt(math.log(40))
+            self.assertGreater(legacy,3*accurate)
+            self.assertIn("warning",info)
+            self.assertAlmostEqual(info["alternate_rms"],accurate)
+            spec["interpolation"]="log-log"
+            self.assertAlmostEqual(checks.band_noise_rms(p,spec,"V RMS")[0],accurate)
+            p.write_text("frequency_Hz,x_V2_per_Hz\n1,1\n100,.0001\n")
+            self.assertAlmostEqual(checks.band_noise_rms(p,spec,"V RMS")[0],math.sqrt(.5-1/80))
+            p.write_text("frequency_Hz,x_V2_per_Hz\n1,1\n100,0\n")
+            with self.assertRaises(ValueError):
+                checks.band_noise_rms(p,spec,"V RMS")
+
     def test_frozen_transfer_cases(self):
         rows = bench.benchmark(bench.CHECKER)
         self.assertEqual(len(rows),12)

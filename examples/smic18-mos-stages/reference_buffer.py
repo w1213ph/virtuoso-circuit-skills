@@ -4,8 +4,8 @@ import json
 import math
 import re
 from pathlib import Path
-from stage_views import HERE, SHARED, SKILL, emit
-from schematic import note, draw_wire, place, view_procedure
+from stage_views import HERE, SKILL, emit
+from native_drawing import runtime, note, draw_wire, place, view_procedure
 from buffer_views import follower
 
 LIB, CORE, TB = "VREF18_DEMO", "VREF18_BUFFER", "TB_VREF18_BUFFER"
@@ -74,7 +74,7 @@ def sources(pdk, design):
     reader = (HERE/"effective.il").read_text().replace('outfile("effective.json")', f'outfile("{CORE}-cdf.json")')
     reader = reader.replace("@CDF_KEYS@", "if(equal(ii~>cellName \"mim2\") '(\"w\" \"l\" \"m\" \"c\") '(\"fw\" \"w\" \"l\" \"fingers\" \"m\"))")
     targets = [(CORE, "schematic"), (CORE, "symbol"), (TB, "schematic")]
-    code = [(SHARED/"native_helpers.il").read_text(), SKILL, reader, *methods, tb]
+    code = [runtime(), SKILL, reader, *methods, tb]
     reads = [emit(LIB, n, v, n+"-"+v+"-geometry.json", True)[len(SKILL):] for n, v in targets]
     code.append(f'''procedure(liuBuild() let((lib dest)
         cmpCheckPDK("{pdk}")
@@ -204,7 +204,7 @@ if __name__ == "__main__":
         data = json.loads((args.verify/"expected.json").read_text(encoding="utf-8"))
         source, _, rebuilt = sources(args.pdk, data["design"])
         audit.same(data, json.loads(json.dumps(rebuilt)), "draft and expected geometry")
-        audit.same((args.verify/"build.il").read_text(encoding="utf-8"), source, "draft source")
+        audit.verify_source(args.verify/"build.il", source)
         print(json.dumps(verify(args.verify, data), indent=2))
         if args.analysis:
             body = loop_deck(audit.exported(args.verify, TB), data["design"])

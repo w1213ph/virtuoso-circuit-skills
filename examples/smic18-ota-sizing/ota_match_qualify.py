@@ -9,8 +9,8 @@ from ota_cmfb import GATE_AREA_UM2, ICM, joint_grid, performance_at, persist
 from ota_robust import fullscale_delivery, load_design
 from ota_mismatch import COUNT, SEEDS, coverage, nominal_control, record
 from ota_native import audit
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"skills/paper-to-virtuoso/scripts"))
 from paired_outcomes import compare_passes

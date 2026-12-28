@@ -26,13 +26,15 @@
 
 ## 从空目录交付可编辑工程
 
-在有 Virtuoso IC6.1.8、SI、Spectre 和已授权 SMIC18 工艺的 Linux 主机上填写站点配置，下面的命令从仓库根目录运行。实例使用该工艺的四端 `n18`、`p18`、高阻多晶硅电阻 `rhrpo` 和 `mim2`。三个工况分别加载同角的 MOS、电阻、MIM 模型段。此案例在 SMIC18 V1.11_3 上验证。[站点配置示例](../smic18-bias-mirror/cadence.example.json)
+在有 Virtuoso IC6.1.8、SI、Spectre 和已授权 SMIC18 工艺的 Linux 主机上填写站点配置，下面的命令从仓库根目录运行。实例使用该工艺的四端 `n18`、`p18`、高阻多晶硅电阻 `rhrpo` 和 `mim2`。三个工况分别加载同角的 MOS、电阻、MIM 模型段。此案例在 SMIC18 V1.11_3 上验证。[站点配置示例](../../skills/paper-to-virtuoso/assets/smic18-site.example.json)
 
 ```sh
 python3 examples/smic18-ota-sizing/ota.py run --config cadence.local.json --out work/fdota
 python3 examples/smic18-ota-sizing/ota.py verify --config cadence.local.json --out work/fdota
 sh work/fdota/open.sh
 ```
+
+单独使用时保留仓库相对位置，只需 `examples/smic18-ota-sizing` 和 `skills/paper-to-virtuoso`。相对模型和库文件路径从配置文件所在目录解析。原位复核沿用上面的 `verify`。整个归档移到新目录后，可在 `verify` 后追加 `--recorded-out /original/absolute/fdota`，此值必须与仿真时的输出根目录一致。工具只把它用于比对原生网表中保存信号文件的路径，从当前目录读证据，仍核对完整模型路径、信号内容、历史和摘要。原有打开脚本可能指向旧工程，移动后勿直接执行。
 
 首次运行会生成四张器件图、重扫 8,688 个 MOS 工作点、搭建八套完整候选，并为选中方案保存和运行 Maestro。已有本机完整器件表时，给两条 Python 命令都加上 `--devices work/fdota-devices`。程序先从原始器件扫描复算，再按 TT 电流密度取尺寸，各管的几何尺寸在三个工况保持一致。[gm/ID 扫描和管长预算](README.md)
 

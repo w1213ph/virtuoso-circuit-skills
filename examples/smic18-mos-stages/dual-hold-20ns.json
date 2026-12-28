@@ -1,0 +1,155 @@
+{
+  "ports": {
+    "VIN": "input",
+    "CKA": "input",
+    "CKB": "input",
+    "HA": "output",
+    "HB": "output",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MNDRVA",
+      "type": "NMOS",
+      "terminals": {
+        "D": "BA",
+        "G": "CKA",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPDRVA",
+      "type": "PMOS",
+      "terminals": {
+        "D": "BA",
+        "G": "CKA",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MNSWA",
+      "type": "NMOS",
+      "terminals": {
+        "D": "HA",
+        "G": "CKA",
+        "S": "VIN",
+        "B": "VSS"
+      },
+      "total_width_um": 1.5,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPSWA",
+      "type": "PMOS",
+      "terminals": {
+        "D": "HA",
+        "G": "BA",
+        "S": "VIN",
+        "B": "VDD"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CHA",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "HA",
+        "MINUS": "VSS"
+      },
+      "width_um": 23,
+      "length_um": 23
+    },
+    {
+      "instance": "MNDRVB",
+      "type": "NMOS",
+      "terminals": {
+        "D": "BB",
+        "G": "CKB",
+        "S": "VSS",
+        "B": "VSS"
+      },
+      "total_width_um": 2,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPDRVB",
+      "type": "PMOS",
+      "terminals": {
+        "D": "BB",
+        "G": "CKB",
+        "S": "VDD",
+        "B": "VDD"
+      },
+      "total_width_um": 4,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MNSWB",
+      "type": "NMOS",
+      "terminals": {
+        "D": "HB",
+        "G": "CKB",
+        "S": "VIN",
+        "B": "VSS"
+      },
+      "total_width_um": 1.5,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "MPSWB",
+      "type": "PMOS",
+      "terminals": {
+        "D": "HB",
+        "G": "BB",
+        "S": "VIN",
+        "B": "VDD"
+      },
+      "total_width_um": 3.0,
+      "length_um": 0.18,
+      "fingers": 1,
+      "multiplier": 1
+    },
+    {
+      "instance": "CHB",
+      "type": "mim2",
+      "terminals": {
+        "PLUS": "HB",
+        "MINUS": "VSS"
+      },
+      "width_um": 23,
+      "length_um": 23
+    }
+  ],
+  "bench": {
+    "supply_v": 1.8,
+    "low_v": 0.45,
+    "high_v": 1.35,
+    "source_ohm": 120,
+    "load_fF": 35,
+    "track_ns": 20,
+    "period_ns": 80,
+    "edge_ns": 0.4
+  }
+}

@@ -2,7 +2,7 @@
 import re
 
 from stage_views import LIB, CORE, REG, Stage, finish_symbol, identifier, number, pitch
-from schematic import draw_wire, note, pin, place, pt, q, view_procedure
+from native_drawing import draw_wire, note, pin, place, pt, q, view_procedure
 
 
 def value(owner, kind, x, y, size=.1375, align="centerLeft"):

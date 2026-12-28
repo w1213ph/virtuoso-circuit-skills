@@ -9,8 +9,8 @@ from ota_noise import NOISE, TRIM_GROUPS, assess, export_csv, noise_test, spectr
 from ota_range import replace_fixture_field
 from ota_robust import load_design
 from ota_trim import BANKS, applied, physical_bank
-from bias_sim import STATES
-from spectre_run import read_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import read_json, sha256
 
 
 def local_transfer(folder,net,state,site,icm,reference,fresh):

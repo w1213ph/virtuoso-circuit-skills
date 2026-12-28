@@ -90,13 +90,15 @@ class NativeComparatorTests(unittest.TestCase):
             (stage / name).mkdir(parents=True)
         common = self.root / "common"
         common.mkdir()
-        for name in ("testbench.scs", "measure_psf.py", "transient.txt", "model-dependencies.json", "tool.json"):
+        for name in ("testbench.scs", "measure_psf.py", "spectre_psf.py", "transient.txt", "model-dependencies.json", "tool.json"):
             (common / name).write_text("test")
         (stage / "netlists/netlist").write_text("test")
         save_json(stage / "acceptance.json", {})
         case = run_native.cases(self.config)[0]
         with patch.object(run_native, "run_spectre", side_effect=RuntimeError("solver stopped")), redirect_stdout(io.StringIO()):
             run_native.simulate_variant(stage, self.config, [case], "test", {})
+        plan = read_json(stage / "prelayout.json")
+        self.assertIn("../common/spectre_psf.py", plan["reference_inputs"])
         before = read_json(stage / "evidence/before-simulation.json")
         plan = read_json(stage / "prelayout.json")
         for key, result in plan["results"].items():

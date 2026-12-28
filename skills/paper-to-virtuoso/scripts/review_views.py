@@ -2,7 +2,7 @@
 import argparse
 import base64
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import secrets
 import struct
 import zlib
@@ -103,7 +103,7 @@ procedure(vcsViewParams(cv path keys)
     return "\n".join(lines)
 
 
-def prepare(folder, core, parent, detail, neighbors=(), cdf=(), large=False):
+def prepare(folder, core, parent, detail, neighbors=(), cdf=(), large=False, cad_dir=None):
     target = dict(core=split_target(core, 2), parent=split_target(parent, 3),
                   detail=detail, token=secrets.token_hex(12))
     if detail is not None:
@@ -119,7 +119,16 @@ def prepare(folder, core, parent, detail, neighbors=(), cdf=(), large=False):
     masters = [tuple(k) for k in [target["core"]]+target["neighbors"]]
     if len(set(masters)) != len(masters):
         raise ValueError("Each master is needed only once")
-    source = capture(target, folder.resolve())
+    directory = folder.resolve()
+    if cad_dir is not None:
+        raw = str(cad_dir)
+        directory = PurePosixPath(raw)
+        if (not raw.startswith("/") or raw.startswith("//") or "\\" in raw
+                or ".." in directory.parts or directory == PurePosixPath("/")):
+            raise ValueError("Choose a new absolute POSIX capture directory on the CAD host")
+    elif directory.drive:
+        print("Local Windows paths selected. Use --cad-dir /absolute/directory for a Linux CAD host.")
+    source = capture(target, directory)
     folder.mkdir(parents=True, exist_ok=False)
     (folder/"target.json").write_text(json.dumps(target, indent=2)+"\n", encoding="utf-8")
     (folder/"capture.il").write_text(source, encoding="utf-8")
@@ -316,7 +325,8 @@ def main():
                      help="Read these effective instance CDF keys in both schematic views")
     pre.add_argument("--detail", help="Additional close-up of this instance in the core")
     pre.add_argument("--large", action="store_true", help="Use a large review display for small CDF text (2960 px export)")
-    pre.add_argument("--out", required=True, type=Path, help="New folder accessible from Virtuoso")
+    pre.add_argument("--out", required=True, type=Path, help="New local folder for capture.il and target.json")
+    pre.add_argument("--cad-dir", help="Absolute POSIX output directory on the CAD host (default shares --out)")
     view = commands.add_parser("page", help="Embed real captures and pin mappings in a new local HTML file")
     view.add_argument("--after", required=True, type=Path)
     view.add_argument("--before", type=Path)
@@ -328,7 +338,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == "prepare":
-            prepare(args.out, args.core, args.parent, args.detail, args.neighbor, args.cdf, args.large)
+            prepare(args.out, args.core, args.parent, args.detail, args.neighbor, args.cdf, args.large, args.cad_dir)
         elif args.action == "page":
             page(args.after, args.before, args.title, args.out)
         elif args.action == "book":

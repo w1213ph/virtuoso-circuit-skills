@@ -5,9 +5,14 @@ import math
 import re
 from pathlib import Path
 
-from audit_native import outward_leads, spice_number
-from schematic import draw_wire, note, pin, place, pt, q, view_procedure
-from spectre_run import execute, read_json
+import sys
+
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from native_drawing import runtime, draw_wire, note, pin, place, pt, q, view_procedure
+from native_si import outward_leads, spice_number, by_name, parameters, saved_values
+from spectre_backend import execute, read_json
 
 
 LIB = "BIAS18_BENCH"
@@ -16,8 +21,7 @@ TB = "TB_BIAS18_MIRROR"
 PORTS = {"IREF": "input", "IOUT": "output", "VSS": "inputOutput"}
 ANCHORS = {"IREF": (0, 1.375), "IOUT": (3, 1.375), "VSS": (1.5, 0)}
 OUTWARD = {"IREF": (-1, 0), "IOUT": (1, 0), "VSS": (0, -1)}
-SHARED = Path(__file__).resolve().parents[1] / "dynamic-comparator"
-CLASSIC_TEMPLATES = SHARED.parents[1] / "skills/paper-to-virtuoso/assets/classic-symbols.json"
+CLASSIC_TEMPLATES = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/assets/classic-symbols.json"
 VIEWS = ((CORE, "schematic"), (CORE, "symbol"), (TB, "schematic"))
 
 
@@ -243,7 +247,7 @@ def sources(pdk, width, length, req, *, archived=False):
     text = (
         "\n".join(
             [
-                (SHARED / "native_helpers.il").read_text(encoding="utf-8"),
+                runtime(),
                 view_procedure("biasCore", CORE, "schematic", core_ops, LIB),
                 view_procedure("biasSymbol", CORE, "symbol", symbol_ops, LIB),
                 view_procedure("biasBench", TB, "schematic", bench_ops, LIB),
@@ -356,16 +360,16 @@ def readback(folder, pdk, width, length, req):
     if len(components) != len(fixture) + 1 or {c[0] for c in components} != set(fixture) | {"XDUT"}:
         raise ValueError("Unexpected top-level SI components")
     for name, nets, master, pairs in components:
-        if name != "XDUT" and (nets, master, dict(p.split("=", 1) for p in pairs.split())) != fixture[name]:
+        if name != "XDUT" and (nets, master, parameters(pairs)) != fixture[name]:
             raise ValueError("SI fixture differs from the agreed schematic: " + name)
     native_devices = re.findall(r"(?m)^\s*(\w+)\s+\(([^)]+)\)\s+(\w+)\s*(.*?)$", definition[2])
     if {d[0] for d in native_devices} != {"MREF", "MOUT"} or len(native_devices) != 2:
         raise ValueError("Expected exactly two native MOS instances")
     for cell in (CORE, TB):
         view = views[cell, "schematic"]
-        actual = {i["name"]: i for i in view["instances"] if i["lib"] != "basic"}
+        actual = by_name([i for i in view["instances"] if i["lib"] != "basic"])
         if actual.keys() != expected[cell].keys() or {
-            t["name"]: (t["direction"], t["net"]) for t in view["ports"]
+            t["name"]: (t["direction"], t["net"]) for t in by_name(view["ports"]).values()
         } != ({k: (v, k) for k, v in PORTS.items()} if cell == CORE else {}):
             raise ValueError("Native instance or port inventory differs: " + cell)
         for name, entry in actual.items():
@@ -375,9 +379,9 @@ def readback(folder, pdk, width, length, req):
                 plan["cell"],
                 list(plan["xy"]),
                 plan["orient"],
-            ) or {t["name"]: t["net"] for t in entry["terms"]} != plan["terms"]:
+            ) or {t["name"]: t["net"] for t in by_name(entry["terms"]).values()} != plan["terms"]:
                 raise ValueError("OA master, placement or terminal mismatch: " + name)
-            props = {key: value for key, _kind, value in entry["props"]}
+            props = saved_values(entry)
             if cell == TB and any(str(props.get(k)) != str(v) for k, v in plan["parameters"].items()):
                 raise ValueError("Saved testbench parameter differs: " + name)
             if cell == CORE:
@@ -394,9 +398,9 @@ def readback(folder, pdk, width, length, req):
         next(i for i in views[TB, "schematic"]["instances"] if i["name"] == "XDUT"),
         OUTWARD,
     )
-    for name, nets, model, parameters in native_devices:
+    for name, nets, model, fields in native_devices:
         expected_nets = [expected[CORE][name]["terms"][p] for p in "DGSB"]
-        values = dict(re.findall(r"\b(\w+)=([^\s]+)", parameters))
+        values = parameters(fields)
         if (
             model != "n18"
             or nets.split() != expected_nets

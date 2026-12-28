@@ -1,15 +1,15 @@
 """Cross-check saved cells and both native SI exports against the supplied MOS table."""
 import math
-import sys
+import hashlib
 
 from stage_views import LIB, CORE, TB, TAP, REG, HERE
 from audit_schematic_geometry import audit
 from plan_mos import plan
-from spectre_run import read_json
+from spectre_backend import read_json
 from symbol_spacing import by_name
 
-sys.path.insert(0, str(HERE.parent / "smic18-ota-sizing"))
-from ota_native import cdf_value, exported, hierarchy, resistor_strip
+from native_si import cdf_value, exported, hierarchy, saved_values
+from smic18_devices import resistor_strip
 
 
 def same(observed, intended, what):
@@ -17,11 +17,41 @@ def same(observed, intended, what):
         raise ValueError("Unexpected " + what + ": " + str(observed)[:160])
 
 
+def verify_source(path, expected):
+    """Allow precisely the pre-handle-cleanup reader in an otherwise identical archive."""
+    from emit_audit_skill import SKILL
+    actual = path.read_text(encoding="utf-8")
+    if actual == expected:
+        return
+    if expected.count(SKILL)==1:
+        before, after = expected.split(SKILL)
+        if actual.startswith(before) and actual.endswith(after):
+            embedded = actual[len(before):len(actual)-len(after)]
+            old = "0ba354c22afd11d2b399a60508c50e4cdfa82c077cb66284d5a2bd04ec2b93ef"
+            if hashlib.sha256(embedded.encode()).hexdigest()==old:
+                return
+    raise ValueError("Unexpected archived drawing source in "+str(path))
+
+
 def dimension(props, key, intended, name):
     v = cdf_value(props, key)
     # SI can write engineering suffixes or decimal units for the same number.
     if not math.isclose(v, intended, rel_tol=1e-8, abs_tol=1e-22):
         raise ValueError("Check {} / {} ({} instead of {})".format(name, key, v, intended))
+
+
+def check_plate(name, requested, effective):
+    """Report the full realized plate when a callback changed any dimension."""
+    changes = []
+    for key in ("w", "l", "m"):
+        target, actual = (cdf_value(p, key) for p in (requested, effective))
+        if not math.isclose(actual, target, rel_tol=1e-8, abs_tol=1e-22):
+            scale, unit = (1, "") if key == "m" else (1e6, " um")
+            changes.append(f"{key}: {target*scale:g} -> {actual*scale:g}{unit}")
+    if changes:
+        pf = cdf_value(effective, "c")*1e12
+        raise ValueError(f"{name} requested -> effective CDF ({', '.join(changes)}), {pf:g} pF. "
+                         "Check callback limits and the exported SI before ranking this point.")
 
 
 def saved(folder, cell, view, library=LIB):
@@ -67,7 +97,7 @@ def check_view(data, ports, devices, cdf=None, library=LIB):
         same({k: t["net"] for k, t in terms.items()}, wanted["terms"], name+" terminal nets")
         for key, t in terms.items():
             same(t["anchors"], [t["xy"]], name+"/"+key+" anchors")
-        props = {k: v for k, _, v in item["props"]}
+        props = saved_values(item)
         if cdf is not None and item["lib"] not in (library, "analogLib"):
             # The OA instance may omit parameters equal to PDK defaults.
             # Verify the actual effective value, plus any explicit override.
@@ -84,9 +114,9 @@ def check_view(data, ports, devices, cdf=None, library=LIB):
                         dimension(props, key, target, name)
                 continue
             if item["cell"] in ("mim2", "mim2_ckt"):
+                check_plate(name, wanted["parameters"], effective)
                 for key in ("w", "l", "m"):
                     target = cdf_value(wanted["parameters"], key)
-                    dimension(effective, key, target, name)
                     if key in props:
                         dimension(props, key, target, name)
                 capacitance = cdf_value(effective, "c")
@@ -164,7 +194,7 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
             feedback.update(compensation_cdf_pF=round(cdf_value(cc, "c")*1e12, 9),
                             compensation_plate_um2=round(cdf_value(cc, "l")*cdf_value(cc, "w")*cdf_value(cc, "m")*1e12, 9))
     elif "resistors" in data:
-        same({k: v for k, v in defs.items() if k != CORE}, sub, "bias resistor wrappers")
+        same({k: v for k, v in defs.items() if k != CORE}, sub, "resistor wrappers")
         seen, strips = set(), {}
         for row in data["resistors"]:
             name = row["instance"]
@@ -173,8 +203,8 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
             order, strips[name] = resistor_strip(sub, master, params, spec, core_cdf[name])
             same(nodes, [row["terminals"][t] for t in order], name+" strip terminals")
             seen.add(master)
-        same(seen, set(sub), "used bias resistor wrappers")
-        feedback["bias_resistors"] = strips
+        same(seen, set(sub), "used resistor wrappers")
+        feedback["feedback_resistors" if expected["plan"]["topology"] == "shunt_tia" else "bias_resistors"] = strips
     else:
         same(set(defs), {CORE}, "parent subcircuits")
     pins, inst = defs[CORE]
@@ -190,7 +220,8 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
             same((nodes, model), ([nets["PLUS"], nets["MINUS"]], "mim2"), name+" MIM plates")
             for key, target in (("w", d["width_um"]*1e-6), ("l", d["length_um"]*1e-6), ("m", 1)):
                 dimension(values, key, target, name)
-            plate["mim_plate_um2"] = round(cdf_value(values, "w")*cdf_value(values, "l")*1e12, 12)
+            plate["mim_plate_um2"] = round(plate.get("mim_plate_um2", 0) +
+                                           cdf_value(values, "w")*cdf_value(values, "l")*1e12, 12)
             continue
         same(nodes, [nets[k] for k in "DGSB"], name+" D/G/S/B")
         same(model, "n18" if d["type"] == "NMOS" else "p18", name+" model")
@@ -210,6 +241,9 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
         if child in (CORE, TAP, REG):
             same((model, params), (child, {}), name+" subcircuit")
             continue
+        if child == "iprobe":
+            same((model, params), ("iprobe", {}), name+" current probe")
+            continue
         if child == "res":
             same(model, "resistor", name+" resistor")
             dimension(params, "r", cdf_value(device["parameters"], "r"), name)
@@ -226,6 +260,10 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
         if child in ("ipulse", "vpulse"):
             prefix = child[0]
             same((model, params.get("type")), (prefix+"source", "pulse"), name+" pulse")
+            if "acm" in device["parameters"]:
+                dimension(params, "mag", cdf_value(device["parameters"], "acm"), name)
+                if "phase" in params:
+                    dimension(params, "phase", 0, name)
             for prop, key in ((prefix+"dc", "dc"), (prefix+"1", "val0"), (prefix+"2", "val1"), ("td", "delay"),
                               ("tr", "rise"), ("tf", "fall"), ("pw", "width"), ("per", "period")):
                 if key == "dc" and prop not in device["parameters"] and key not in params:
@@ -237,7 +275,7 @@ def check_si(data, expected, core, parent, tap=None, tap_cdf=None, core_cdf=None
         if key != "c":
             same(params.get("type"), "dc", name+" source type")
         dimension(params, "c" if key == "c" else "dc", cdf_value(device["parameters"], key), name)
-    passive = int(bool(plate))+len(data.get("resistors", []))
+    passive = sum(d["type"] == "mim2" for d in data["devices"]) + len(data.get("resistors", []))
     count = len(mos)-passive
     return dict(mos_count=count, terminals=4*count+2*passive, gate_area_um2=round(area, 12),
                 port_order=pins, bench_cards=len(bench), **plate, **feedback)
@@ -330,8 +368,15 @@ def verify_views(folder, data, inputs, expected, cdf=None):
     same(plan(observed, inputs), plan(data, inputs), "saved MOS branch roles")
     evidence = check_si(data, expected, exported(folder, CORE), exported(folder, TB), tap, tap_cdf, cdf)
     if "mim_plate_um2" in evidence:
-        cap, = expected["plan"]["groups"]["compensation"]
-        evidence["mim_pF"] = round(cdf_value(cdf[cap], "c")*1e12, 12)
+        groups = expected["plan"]["groups"]
+        caps = groups["hold"] if "hold" in groups else groups["compensation"]
+        values = {cap: round(cdf_value(cdf[cap], "c")*1e12, 12) for cap in caps}
+        if "hold" in groups:
+            evidence["storage_pF"] = values
+        elif len(caps) == 1:
+            evidence["mim_pF"] = values[caps[0]]
+        else:
+            evidence["mim_each_pF"] = values
     result[TB] = audit(parent, directions, symbols=symbols, clearance_dbu=15, viewport=(1580, 1030))
     for cell, info in result.items():
         check_routing(cell, info, expected.get("crossings", ()) if cell == CORE else ())

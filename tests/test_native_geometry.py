@@ -27,7 +27,11 @@ class NativeGeometryTest(unittest.TestCase):
         program = emit("test_lib", "test_cell", "schematic", r'a\b"c.json', True)
         self.assertIn('dbOpenCellViewByType(lib cell view "" "r")', program)
         self.assertTrue(program.endswith('vcsAuditSnapshot("test_lib" "test_cell" "schematic" "a\\\\b\\"c.json" t)\n'))
-        for write in ("dbSave(", "schCheck(", "dbClose(", "geClose(", "dbCreate"):
+        self.assertLess(program.index("isFile(path)"),program.index("dbOpenCellViewByType("))
+        self.assertLess(program.index("unwindProtect("),program.index("outfile(path)"))
+        self.assertIn("unwindProtect(when(out close(out)) dbClose(cv))",program)
+        self.assertEqual(program.count("dbClose("),1)
+        for write in ("dbSave(", "schCheck(", "dbPurge(", "geClose(", "dbCreate"):
             self.assertNotIn(write, program)
         with self.assertRaises(ValueError):
             skill_string("ordered\nescape")

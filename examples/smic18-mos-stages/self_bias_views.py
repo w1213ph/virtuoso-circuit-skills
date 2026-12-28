@@ -1,7 +1,7 @@
 """Place the two rails, opposing mirrors, sensed startup and the actual degeneration chain."""
 import re
 from stage_views import CORE, LIB, finish_symbol, identifier, label, number, pitch
-from schematic import draw_wire, note, place, pt, q
+from native_drawing import draw_wire, note, place, pt, q
 
 
 STRIPS = ("rhrpo", "rnposab", "rpposab", "rnwaa", "rpdifsab", "rndifsab")
@@ -215,7 +215,7 @@ def fixture(b, layout, pins):
 def bias_views(stage, layout):
     core(stage, layout)
     art, pins = interface(stage.ports, layout)
-    return art, pins, *fixture(stage.data["bench"], layout, pins)
+    return (art, pins, *fixture(stage.data["bench"], layout, pins))
 
 
 def analysis_decks(plan, bench, native):
@@ -251,7 +251,7 @@ def analysis_decks(plan, bench, native):
 
 def measure(plan, bench, text):
     """Measure the two loaded plateaux. No current target or pass threshold is implied."""
-    from measure_psf import scalar_sweep
+    from spectre_psf import scalar_sweep
     from settling_diagnosis import settling_window
     rail = plan["nets"]["vdd"]
     outputs = plan["outputs"]

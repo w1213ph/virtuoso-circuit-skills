@@ -13,6 +13,31 @@ from ota_views import CMFB, CORE, OUTPUT, PROBED, TB, interfaces, sources
 
 
 class CommonModeDetector(unittest.TestCase):
+    def test_sense_and_reference_marks_fit_both_return_directions(self):
+        from symbol_graphics import symbol_graphics
+        import re
+        for sizes in ({}, {"legacy_sheet_layout": True}):
+            pins = interfaces(sizes)[CMFB]
+            strokes = []
+            for item in symbol_graphics(CMFB, pins):
+                if item.startswith("dbCreateLine"):
+                    strokes.append([(float(a),float(b)) for a,b in
+                                    re.findall(r"list\(([\d.]+) ([\d.]+)\)",item)])
+            (face, low), (_, high), (tip, mid), _ = strokes[0]
+            marks = [(a,b) for a,b in strokes[1:] if max(abs(x-y) for x,y in zip(a,b)) < .15]
+            self.assertEqual(len(marks),4)
+            for a,b in marks:
+                for x,y in (a,b):
+                    ratio = (x-tip)/(face-tip)
+                    self.assertTrue(0 < ratio < 1)
+                    self.assertLess(abs(y-mid),ratio*(high-low)/2)
+            plus = next(a[0] for a,b in marks if a[0]==b[0])
+            self.assertLess(abs(plus-pins["VCM"][1][0]),.15)
+            for name in ("OUTP","OUTN"):
+                x,y = pins[name][1]
+                self.assertGreaterEqual(abs(face-x),.75)
+                self.assertTrue(any(a[1]==b[1]==y for a,b in marks))
+
     native = ("subckt FDOTA18_CMFB BN OUTN OUTP PG VCM VDD VSS\n"
               "MDETP (PG OUTP TCP VSS) n18 w=1u\nends FDOTA18_CMFB\n"
               "subckt FDOTA18_OTA_STB INP INN OUTP OUTN VDD VSS\n"

@@ -11,6 +11,7 @@ SCRIPTS = HERE.parents[1] / "skills/paper-to-virtuoso/scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from plan_mos import plan
+from smic18_devices import MOS_MASTERS
 
 
 LIB = "CMP18_BENCH"
@@ -20,48 +21,17 @@ TOPOLOGY = json.loads((HERE / "topology.json").read_text(encoding="utf-8"))
 PORTS = TOPOLOGY["ports"]
 
 
-def q(value):
-    return json.dumps(value)
-
-
-def pt(x, y):
-    return f"list({x:g} {y:g})"
-
-
-def draw_wire(points, net=None, at=None, justification="lowerLeft"):
-    path = "list(" + " ".join(pt(*p) for p in points) + ")"
-    if net is None:
-        return f"cmpWire({path} nil nil nil)"
-    return f"cmpWire({path} {q(net)} {pt(*(at or points[0]))} {q(justification)})"
-
-
-def note(x, y, text, size=0.14):
-    return f'dbCreateLabel(cv list("text" "drawing") {pt(x, y)} {q(text)} "lowerLeft" "R0" "roman" {size})'
+# Preserve the historical comparator defaults only at this entry point.
+from native_drawing import (draw_wire, matched_value_note, note, place, pt, q,
+                            pin as _pin, view_procedure as _view_procedure)
 
 
 def pin(name, origin, orient, ports=PORTS):
-    direction = ports[name]
-    master = {"input": "ipin", "output": "opin", "inputOutput": "iopin"}[direction]
-    return (f'schCreatePin(cv dbOpenCellViewByType("basic" {q(master)} "symbol" "" "r")'
-            f' {q(name)} {q(direction)} nil {pt(*origin)} {q(orient)})')
+    return _pin(name, origin, orient, ports)
 
 
-def place(operations, instances, name, library, master, origin, orient, connections, parameters, use_cdf=False):
-    operations.append(f'cmpInst({q(library)} {q(master)} {q(name)} {pt(*origin)} {q(orient)})')
-    instances[name] = {
-        "lib": library, "cell": master, "xy": origin, "orient": orient,
-        "terms": connections, "parameters": parameters,
-    }
-    if use_cdf:
-        pairs = " ".join(f"list({q(k)} {q(v)})" for k, v in parameters.items())
-        operations.append(f"cmpSetParams(cv {q(name)} list({pairs}))")
-    else:
-        for key, value in parameters.items():
-            operations.append(f'cmpProperty({q(name)} {q(key)} {q(value)})')
-
-
-MOS_MASTERS = {"nominal": {"NMOS": "n18", "PMOS": "p18"},
-               "statistical": {"NMOS": "n18_ckt", "PMOS": "p18_ckt"}}
+def view_procedure(name, cell, view, ops, library=LIB):
+    return _view_procedure(name, cell, view, ops, library)
 
 
 WIDTH_GROUPS = plan(TOPOLOGY, ("INP", "INN"))["groups"]
@@ -302,31 +272,6 @@ def testbench():
             note(7.875, 6.5, "Hold high >= 0.8 VDD", .125),
             note(7.875, 6.1875, "and low <= 0.2 VDD", .125)]
     return ops, instances
-
-
-def view_procedure(name, cell, view, ops, library=LIB):
-    view_type = "schematicSymbol" if view == "symbol" else "schematic"
-    lines = [
-        f"procedure({name}() let((cv result)",
-        f'when(ddGetObj("{library}" "{cell}" "{view}") error("View already exists"))',
-        f'cv=dbOpenCellViewByType("{library}" "{cell}" "{view}" "{view_type}" "w")',
-        'unless(cv && cv~>DBUPerUU==160 error("This drawing requires 160 DBU/UU"))',
-        *ops,
-    ]
-    if view == "schematic":
-        lines.extend([
-            'result=schCheck(cv)',
-            f'printf("CMP_CHECK {cell} %L\\n" result)',
-            'unless(equal(result list(0 0)) error("Review Check & Save errors or warnings"))',
-        ])
-    lines.extend([
-        'unless(dbSave(cv) error("Cannot save cell view"))',
-        'dbClose(cv)',
-        f'cv=dbOpenCellViewByType("{library}" "{cell}" "{view}" "" "r")',
-        f'cmpReadView(cv "{cell}-{view}.json")',
-        'dbClose(cv) t))',
-    ])
-    return "\n".join(lines)
 
 
 def write_build(stage, variant, pdk, mos_family="nominal", candidate_widths_um=None):

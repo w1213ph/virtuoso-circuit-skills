@@ -8,20 +8,13 @@ from schematic import HERE, LIB, TB, q
 from spectre_run import execute, read_json, save_json, sha256
 from measure_psf import scalar_sweep
 from audit_native import check_family
+from ade_history import device_lines, history_tests as _history_tests
 
 
 def variables(case):
     return [("VDDVAL", "{:g}".format(case["vdd_V"])), ("VCM", "{:g}".format(case["vcm_V"])),
             ("VDIFF", "{:g}m".format(case["delta_mV"])), ("RSRC", "1k"),
             ("CLVAL", "{:g}f".format(case["cload_fF"])), ("TRSUP", "{:g}n".format(case["ramp_ns"]))]
-
-
-def device_lines(deck):
-    # The circuit and its parent are emitted by the same Cadence netlister.
-    # Keep scope delimiters, device order, every terminal and all instance parameters.
-    joined = re.sub(r"\\\r?\n\s*", " ", deck)
-    return [line.split() for line in joined.splitlines()
-            if re.match(r"^\s*(?:subckt\s|ends\s|\w+\s+\()", line)]
 
 
 def check_deck(deck, control, case, model, saves):
@@ -50,18 +43,7 @@ def check_deck(deck, control, case, model, saves):
 
 
 def history_tests(folder, expected, library=LIB, cell=TB):
-    history = (folder / "maestro-evidence/maestro-history.txt").read_text(encoding="utf-8").splitlines()
-    token = re.fullmatch(r'"([A-Za-z0-9_-]+\.\d+)"', history[0] if history else "")
-    if not token:
-        raise ValueError("Cannot identify the completed Maestro history")
-    root = folder / "maestro-results" / library / cell / "maestro/results/maestro" / token[1]
-    points = [p for p in root.iterdir() if p.is_dir() and p.name.isdigit()]
-    if len(points) != 1 or points[0].name != "1":
-        raise ValueError("Expected one native Maestro design point for the fixed test matrix")
-    observed = {p.name: p for p in points[0].iterdir() if p.is_dir() and not p.name.startswith(".")}
-    if set(observed) != set(expected):
-        raise ValueError("Missing or unexpected native Maestro tests")
-    return token[1], observed
+    return _history_tests(folder, expected, library, cell)
 
 
 def review_view(stage, config, cases, measure, metrics):

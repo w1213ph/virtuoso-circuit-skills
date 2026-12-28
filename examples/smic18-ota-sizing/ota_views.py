@@ -1,8 +1,13 @@
 """Draw a differential two-stage OTA, its feedback probe variant and its loaded bench."""
-import math
+import sys
 from pathlib import Path
 
-from schematic import MOS_MASTERS, draw_wire, note, pin, place, pt, q, view_procedure
+_SHARED = Path(__file__).resolve().parents[2] / "skills/paper-to-virtuoso/scripts"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+from native_drawing import pin, pt, pulse_levels, pulse_timing, q, runtime, view_procedure
+from smic18_devices import DeviceSheet
+from native_si import spice_number
 from symbol_graphics import symbol_graphics
 from ota_sheets import detector, input_pair, output_pair
 
@@ -12,7 +17,6 @@ BIAS, INPUT, OUTPUT, CMFB, CORE, PROBED = (
     "FDOTA18_" + name for name in ("BIAS", "INPUT", "OUTPUT", "CMFB", "OTA", "OTA_STB")
 )
 TB = "TB_FDOTA18_OTA"
-SHARED = Path(__file__).resolve().parents[1] / "dynamic-comparator"
 LEFT, RIGHT, TOP, BOTTOM = (-1, 0), (1, 0), (0, 1), (0, -1)
 
 
@@ -90,20 +94,11 @@ def dimensions(lookup, length, current_scale, plate_um):
                 null_ohm=1e6 / (output * row["output_P"]["gm_id_V"]))
 
 
-class Drawing:
+class Drawing(DeviceSheet):
     def __init__(self, cell, pdk, sizes):
-        self.cell, self.pdk, self.sizes = cell, pdk, sizes
+        super().__init__(pdk)
+        self.cell, self.sizes = cell, sizes
         self.interface = interfaces(sizes)
-        self.ops, self.instances = [], {}
-        self.wire_label_size = None
-
-    def wire(self, *points, net=None, label=None, justify="lowerLeft"):
-        if net is not None and self.wire_label_size:
-            self.ops.append(draw_wire(points))
-            self.ops.append('schCreateWireLabel(cv nil {} {} {} "R0" "roman" {} nil)'.format(
-                pt(*(label or points[0])), q(net), q(justify), self.wire_label_size))
-        else:
-            self.ops.append(draw_wire(points, net, label, justify))
 
     def input_stage_lead(self, start, end, name, label):
         if "source_trim" in self.sizes:
@@ -111,14 +106,8 @@ class Drawing:
         else:
             self.wire(start,end)
 
-    def text(self, x, y, text, size=0.14):
-        self.ops.append(note(x, y, text, size))
-
     def port(self, name, x, y, orientation):
         self.ops.append(pin(name, (x, y), orientation, {n: v[0] for n, v in self.interface[self.cell].items()}))
-
-    def device(self, name, lib, cell, xy, orientation, terms, props=None, cdf=False):
-        place(self.ops, self.instances, name, lib, cell, xy, orientation, terms, props or {}, use_cdf=cdf)
 
     def mos(self, name, kind, x, y, gate_side, nets, group, pair=None, geometry=None, caption_size=.1125):
         # x is the channel column. Mirroring exchanges the side of the gate and body stubs.
@@ -126,13 +115,7 @@ class Drawing:
         if group=="cm_input":
             length = self.sizes.get("cm_length_um",length)
         width,length = geometry if geometry is not None else self.sizes.get("paired_geometry",{}).get(pair,(self.sizes[group],length))
-        master = MOS_MASTERS[self.sizes.get("mos_family","nominal")][{"n":"NMOS","p":"PMOS"}[kind]]
-        self.device(name, self.pdk, master, (x + 0.25 * gate_side, y), "R0" if gate_side < 0 else "MY",
-                    dict(zip(("D", "G", "S", "B"), nets)),
-                    dict(l="{:g}u".format(length), fw="{:g}u".format(width),
-                         fingers="1", m="1"), True)
-        end = (x - gate_side * 0.75, y)
-        self.wire((x, y), end, net=nets[3], label=end, justify="lowerRight" if gate_side > 0 else "lowerLeft")
+        self.transistor(name, kind, x, y, gate_side, nets, width, length, self.sizes.get("mos_family", "nominal"))
         if caption_size is None:
             return
         caption = "{}  {:g}/{:g}".format(name, width, length)
@@ -147,10 +130,7 @@ class Drawing:
                             f'{q(caption)} {q(side)} "R0" "roman" {caption_size})')
 
     def resistor(self, name, xy, plus, minus, value, label_x=None, width_um=2, label_size=.1):
-        segments = math.ceil(value / 45000)
-        self.device(name, self.pdk, "rhrpo", xy, "R0", {"PLUS": plus, "MINUS": minus},
-                    dict(segments=segments, connection="Series", calculatedParam="Length", m="1",
-                         segW="{:g}u".format(width_um), r="{:.7g}".format(value)), True)
+        self.series_resistor(name, xy, plus, minus, value, width_um)
         if name == "RB":
             self.text(xy[0]+1.1, xy[1]-0.125, "{}  {:.3g} MOhm".format(name, value/1e6), 0.115)
         elif previous_sheets(self.sizes) or name not in ("RZP", "RZN"):
@@ -508,7 +488,8 @@ def amplifier(d):
         d.device("PCM", "analogLib", "iprobe", (6.375+extra, 2.6875), "MY", {"PLUS": "CMG", "MINUS": "PG"})
         d.wire(start, (6.4375+extra, 2.375), net="CMG", label=(6.75+extra, 2.375), justify="upperLeft")
         start = (6.3125+extra, 2.375)
-        d.text(5.6875+extra, 1.8125, "CM loop probe", .125)
+        caption = "CM loop probe" if d.sizes.get("legacy_measurement_notes") else "PCM   CM loop"
+        d.text(5.6875+extra, 1.8125, caption, .125)
     d.wire(start, (5.375, 2.375), (5.375, 5+rise), net="PG", label=(5.375, 3.625))
     d.text(.5, 3.875, "Gate bias", .175)
     d.text(.5, 3.4375, "BN drives the tails and sinks.", .1375)
@@ -587,6 +568,7 @@ def archived_bench(d):
 
 
 def bench(d):
+    show_timing = not (previous_sheets(d.sizes) or d.sizes.get("legacy_measurement_notes"))
     trimmed = "source_trim" in d.sizes
     full = bool(d.sizes.get("fullscale_bench"))
     amplitude, common = ("300m", "0") if full else ("50m", "20m")
@@ -595,13 +577,15 @@ def bench(d):
     terms = {n: n for n in d.interface[CORE]}
     terms["VSS"] = "gnd!"
     d.block("XDUT", PROBED, origin, terms)
+    load = "2p"
+    load_note = f"{spice_number(load)*1e12:g} pF"
     for letter, y, x in (("P", 5.625, 12.5), ("N", 4.625, 11.375)):
         x += extra
         net = "OUT" + letter
         d.wire((10.25+extra, y), (x, y), (x, 3.75), net=net, label=(10.5+extra, y))
-        d.device("CL"+letter, "analogLib", "cap", (x, 3.75), "R0", {"PLUS": net, "MINUS": "gnd!"}, {"c": "2p"})
+        d.device("CL"+letter, "analogLib", "cap", (x, 3.75), "R0", {"PLUS": net, "MINUS": "gnd!"}, {"c": load})
         if previous_sheets(d.sizes):
-            d.text(x+.175, 3.475, "2 pF", .102)
+            d.text(x+.175, 3.475, load_note, .102)
         ground(d, x, 3.375, "L"+letter, distance=.5)
     def anchor(port):
         dx, dy = d.interface[PROBED][port][1]
@@ -622,10 +606,15 @@ def bench(d):
         if previous_sheets(d.sizes):
             d.text(x+.625, 7.375, caption, .106)
         else:
-            d.text(x+.75, 7.625, caption, .125)
-            values = {"VSUP": "1 us rise", "VD": "+/-300 mV" if full else "+/-50 mV",
-                      "VOFF": "0 V" if full else "0 to 20 mV"}
-            d.text(x+.75, 7.3125, values[name], .1125)
+            # Keep the timing line above the DUT supply stem, including its net label.
+            y = 8.0625 if show_timing else 7.625
+            d.text(x+.75, y, caption, .125)
+            level = (f"{spice_number(props['tr'])*1e6:g} us rise" if name == "VSUP"
+                     else pulse_levels(props))
+            d.text(x+.75, y-.3125, level, .1125)
+            if show_timing and (name == "VD" or (name == "VOFF" and not full)):
+                timing = pulse_timing(props, show_fall=name == "VD")
+                d.text(x+.75, y-.625, timing, .1125)
     d.text(.5, 8.5, "Full-scale differential settling" if full else "Loaded differential OTA", .194)
 
     controls = (
@@ -659,7 +648,7 @@ def bench(d):
         bench_trim(d, *origin)
     d.device("PDM", "analogLib", "iprobe", (3.375, 2), "R0", {"PLUS": "SUM", "MINUS": "ERR"})
     d.stub((3.4375, 1.6875), RIGHT, "ERR", .5)
-    d.text(.5, 2.55, "Differential return", .132)
+    d.text(.5, 2.55, "PDM   Differential return" if show_timing else "Differential return", .132)
     d.text(5.125, 2.55, "VCM reference" if trimmed else "Common-mode reference", .132)
     if previous_sheets(d.sizes):
         d.text(.5, .5, "BETA = 0: differential gain. BETA = 1: feedback and step response.", .105)
@@ -671,12 +660,12 @@ def bench(d):
         d.text(.5, .5, "ERR = CMD - BETA (OUTP - OUTN)", .1125)
         d.text(5.125, .5, "VCM = 0.5 VDD + OFF", .1125)
         if trimmed:
-            d.text(7.125, 8.5, "Read OUTP - OUTN     2 pF to ground per output", .1375)
+            d.text(7.125, 8.5, f"Read OUTP - OUTN     {load_note} to ground per output", .1375)
             d.text(.5, .125, "BETA = 1   Closed-loop step" if full else
                    "BETA = 0   Open-loop gain     BETA = 1   Closed-loop step", .1125)
             return
         d.text(9, 2.25, "Read OUTP - OUTN", .15)
-        d.text(9, 1.8125, "2 pF to ground per output", .125)
+        d.text(9, 1.8125, load_note+" to ground per output", .125)
         if not full:
             d.text(9, 1.25, "BETA = 0   Open-loop gain", .125)
         d.text(9, .875, "BETA = 1   Closed-loop step", .125)
@@ -688,7 +677,7 @@ def ground(d, x, y, name, *, distance=.625):
 
 
 def sources(pdk, sizes, *, archived_symbols=False):
-    scripts = [(SHARED / "native_helpers.il").read_text(encoding="utf-8")]
+    scripts = [runtime()]
     expected, calls = {}, []
     draw_symbol = legacy_symbol if archived_symbols else symbol
     if archived_symbols:

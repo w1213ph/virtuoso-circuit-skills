@@ -14,8 +14,8 @@ from ota_native import audit, build, hierarchy
 from ota_noise import GROUPS, NOISE, assess, export_csv, noise_test, spectrum
 from ota_range import STEP_COUNT, covers, measure_ranges, replace_fixture_field
 from ota_views import CMFB, PROBED
-from bias_sim import STATES, analysis
-from spectre_run import read_json, save_json, sha256
+from smic18_conditions import STATES
+from spectre_backend import analysis, read_json, save_json, sha256
 
 
 BASE = "l150-i06-c275"

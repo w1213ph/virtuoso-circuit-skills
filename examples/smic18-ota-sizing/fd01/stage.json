@@ -1,0 +1,85 @@
+{
+  "ports": {
+    "XP": "input",
+    "OUTP": "output",
+    "XN": "input",
+    "OUTN": "output",
+    "BN": "input",
+    "VDD": "inputOutput",
+    "VSS": "inputOutput"
+  },
+  "devices": [
+    {
+      "instance": "MON",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OUTN",
+        "B": "VDD",
+        "G": "XN",
+        "S": "VDD"
+      }
+    },
+    {
+      "instance": "MOP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "OUTP",
+        "B": "VDD",
+        "G": "XP",
+        "S": "VDD"
+      }
+    },
+    {
+      "instance": "MSN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OUTN",
+        "B": "VSS",
+        "G": "BN",
+        "S": "VSS"
+      }
+    },
+    {
+      "instance": "MSP",
+      "type": "NMOS",
+      "terminals": {
+        "D": "OUTP",
+        "B": "VSS",
+        "G": "BN",
+        "S": "VSS"
+      }
+    },
+    {
+      "instance": "CCN",
+      "type": "C",
+      "terminals": {
+        "MINUS": "ZN",
+        "PLUS": "XN"
+      }
+    },
+    {
+      "instance": "CCP",
+      "type": "C",
+      "terminals": {
+        "MINUS": "ZP",
+        "PLUS": "XP"
+      }
+    },
+    {
+      "instance": "RZN",
+      "type": "R",
+      "terminals": {
+        "MINUS": "OUTN",
+        "PLUS": "ZN"
+      }
+    },
+    {
+      "instance": "RZP",
+      "type": "R",
+      "terminals": {
+        "MINUS": "OUTP",
+        "PLUS": "ZP"
+      }
+    }
+  ]
+}

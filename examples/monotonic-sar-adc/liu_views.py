@@ -9,8 +9,8 @@ from liu_sim import tone_frequency, tone_plan
 HERE = Path(__file__).resolve().parent
 STAGES = HERE.parent / "smic18-mos-stages"
 sys.path.insert(0, str(STAGES))
-from stage_views import SHARED, SKILL, emit, finish_symbol
-from schematic import q, pt, draw_wire, note, pin, place, view_procedure
+from stage_views import SKILL, emit, finish_symbol
+from native_drawing import runtime, q, pt, draw_wire, note, pin, place, view_procedure
 from gate_views import draw_outline
 from straight_routes import cross_coupled_returns, facing_bank, facing_origin, mirrored_pair, series_order, series_rows
 
@@ -1127,7 +1127,7 @@ def sources(pdk, baseline=False, staged=False, latch=False, mim=False, tuned=Fal
     switch = ' "mismod"' if statistical else ""
     cdf = cdf.replace("@CDF_KEYS@", f'if(equal(ii~>cellName "{mim_master}") \'("w" "l" "m" "c") '
                                     f'\'("fw" "w" "l" "fingers" "m"{switch}))')
-    helpers = (SHARED/"native_helpers.il").read_text(encoding="utf-8")
+    helpers = runtime()
     if statistical:
         for name in ("p18", "n18"):
             helpers = helpers.replace(q(name), q(name+"_ckt"))

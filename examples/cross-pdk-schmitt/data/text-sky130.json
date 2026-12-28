@@ -1,0 +1,124 @@
+{
+  "devices": [
+    {
+      "instance": "A1N",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z0",
+        "G": "in",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.25
+    },
+    {
+      "instance": "A2N",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "in",
+        "S": "z0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "FN",
+      "type": "NMOS",
+      "terminals": {
+        "D": "vdd",
+        "G": "z2",
+        "S": "z0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.52
+    },
+    {
+      "instance": "A1P",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z1",
+        "G": "in",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "A2P",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z2",
+        "G": "in",
+        "S": "z1",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "FP",
+      "type": "PMOS",
+      "terminals": {
+        "D": "0",
+        "G": "z2",
+        "S": "z1",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.24
+    },
+    {
+      "instance": "B1N",
+      "type": "NMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z2",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "B1P",
+      "type": "PMOS",
+      "terminals": {
+        "D": "z3",
+        "G": "z2",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "B2N",
+      "type": "NMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "0",
+        "B": "0"
+      },
+      "width_um": 0.5,
+      "length_um": 0.15
+    },
+    {
+      "instance": "B2P",
+      "type": "PMOS",
+      "terminals": {
+        "D": "out",
+        "G": "z3",
+        "S": "vdd",
+        "B": "vdd"
+      },
+      "width_um": 0.95,
+      "length_um": 0.15
+    }
+  ]
+}
